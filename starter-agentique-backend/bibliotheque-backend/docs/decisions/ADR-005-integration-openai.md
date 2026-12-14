@@ -1,0 +1,26 @@
+# ADR-005 — Intégration d'OpenAI limitée à la recommandation d'emprunts
+
+Date : 2026-12-11 · Statut : proposé, à valider
+
+## Contexte
+
+L'application appelle OpenAI pour recommander des livres à partir des emprunts précédents et de leurs catégories. Le backend doit garder la clé, définir et limiter les actions effectuées, ne transmettre que le strict nécessaire et résister aux réponses inattendues.
+
+## Décision
+
+- Un seul module (`src/integrations/openaiClient.js`) appelle l'API Chat Completions d'OpenAI via `fetch` natif, vers `https://api.openai.com` uniquement.
+- Modèle configuré par `OPENAI_MODEL` ; `max_tokens` borné ; timeout `OPENAI_TIMEOUT_MS` ; sortie au format JSON structuré.
+- Entrée construite par le serveur : catégories et titres des livres empruntés (50 max), livres candidats du catalogue non encore empruntés, de préférence dans les catégories du client (100 max, ISBN + titre + catégorie). Aucune donnée d'identification du client.
+- Sortie attendue : `{ "recommendations": [ { "isbn": "...", "reason": "..." } ] }` (10 max, `reason` ≤ 200 caractères), validée par schéma puis filtrée contre les candidats.
+- Prompts et réponses non journalisés.
+
+## Alternatives écartées
+
+- SDK officiel `openai` : pratique mais dépendance supplémentaire ; `fetch` suffit pour un seul appel.
+- Laisser l'IA proposer des livres hors catalogue : impossible à emprunter, risque d'inventions.
+- Endpoint générique de relais de prompt : contraire à « définir et limiter les actions ».
+
+## Conséquences
+
+- L'humain vérifie les conditions de traitement des données d'OpenAI (non-utilisation pour l'entraînement, rétention, transferts hors UE, contrat de sous-traitance) avant tout usage avec des données réelles, et met à jour le registre des traitements.
+- Les tests simulent OpenAI ; un test manuel avec une vraie clé et des données fictives est prévu.

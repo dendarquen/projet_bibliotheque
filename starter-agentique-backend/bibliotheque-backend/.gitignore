@@ -1,0 +1,24 @@
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+
+# Dépendances
+node_modules/
+
+# Journaux applicatifs (peuvent contenir des données de contexte)
+logs/
+*.log
+
+# Couverture de tests et builds
+coverage/
+dist/
+
+# Exports de base de données (données personnelles)
+*.dump
+*.sql.gz
+backups/
+
+# Fichiers système et d'éditeur
+.DS_Store
+Thumbs.db
