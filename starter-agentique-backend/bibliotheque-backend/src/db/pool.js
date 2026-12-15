@@ -11,7 +11,8 @@ import pg from 'pg';
 
 let pool;
 
-export function createPool(databaseUrl) {
+// `logger` est facultatif (scripts, tests) ; l'API lui passe son journal JSON.
+export function createPool(databaseUrl, logger) {
   pool = new pg.Pool({
     connectionString: databaseUrl,
     // Pourquoi borner : protège PostgreSQL si l'API reçoit un pic de requêtes.
@@ -29,7 +30,8 @@ export function createPool(databaseUrl) {
   // serveur ; sans ce gestionnaire, Node arrêterait tout le processus. Le pool
   // remplace la connexion ; on se contente de le signaler, sans détail sensible.
   pool.on('error', (error) => {
-    console.error(`Connexion PostgreSQL inactive perdue : ${error.message}`);
+    if (logger) logger.error({ event: 'db_idle_connection_lost', message: error.message });
+    else console.error(`Connexion PostgreSQL inactive perdue : ${error.message}`);
   });
 
   return pool;

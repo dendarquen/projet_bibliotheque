@@ -10,8 +10,8 @@
 // Node (`--env-file-if-exists=../../.env` dans package.json) ; aucun secret n'est
 // écrit dans le code.
 //
-// Les secrets des jalons suivants (SESSION_SECRET, DATA_ENCRYPTION_KEY, OPENAI_*)
-// seront validés ici quand le code qui les utilise sera ajouté : exiger dès
+// Les secrets des jalons suivants (DATA_ENCRYPTION_KEY pour l'API, OPENAI_*)
+// seront exigés ici quand le code qui les utilise sera ajouté : exiger dès
 // maintenant une valeur inutilisée pousserait à y mettre un faux secret.
 
 const NODE_ENVIRONMENTS = ['development', 'test', 'production'];
@@ -97,6 +97,38 @@ function readEncryptionKey(env, problems) {
   return key;
 }
 
+// Secret de signature du cookie de session (ADR-004).
+// Pourquoi 32 caractères minimum : un secret court se devine hors ligne à
+// partir d'un cookie intercepté, ce qui permettrait de forger des sessions.
+function readSessionSecret(env, problems) {
+  const value = env.SESSION_SECRET;
+  if (!value || value.length < 32) {
+    problems.push('SESSION_SECRET est obligatoire et doit compter au moins 32 caractères aléatoires.');
+  }
+  return value;
+}
+
+// Niveau de journalisation. « silent » sert aux tests automatisés.
+const LOG_LEVELS = ['error', 'warn', 'info', 'silent'];
+function readLogLevel(env, problems) {
+  const value = env.LOG_LEVEL || 'info';
+  if (!LOG_LEVELS.includes(value)) problems.push(`LOG_LEVEL doit valoir ${LOG_LEVELS.join(', ')}.`);
+  return value;
+}
+
+// Nombre de proxys de confiance devant l'API (0 en développement).
+// Pourquoi : derrière un proxy HTTPS, Express doit savoir combien de sauts
+// croire pour connaître la vraie IP du client (limitation par IP) et savoir que
+// la connexion d'origine était chiffrée (cookie Secure). Faire confiance à
+// tous les en-têtes permettrait à un attaquant de falsifier son IP.
+function readTrustProxy(env, problems) {
+  const value = Number(env.TRUST_PROXY ?? 0);
+  if (!Number.isInteger(value) || value < 0 || value > 5) {
+    problems.push('TRUST_PROXY doit être un entier entre 0 et 5.');
+  }
+  return value;
+}
+
 function throwIfProblems(problems) {
   if (problems.length > 0) throw new ConfigError(problems);
 }
@@ -109,6 +141,9 @@ export function loadAppConfig(env = process.env) {
     port: readPort(env, problems),
     frontendOrigin: readFrontendOrigin(env, problems),
     databaseUrl: readPostgresUrl(env, 'DATABASE_URL', problems),
+    sessionSecret: readSessionSecret(env, problems),
+    logLevel: readLogLevel(env, problems),
+    trustProxy: readTrustProxy(env, problems),
   };
   throwIfProblems(problems);
   // Pourquoi figer l'objet : la configuration ne doit pas être modifiée en cours

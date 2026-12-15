@@ -11,6 +11,7 @@ const validEnv = {
   PORT: '3000',
   FRONTEND_ORIGIN: 'http://localhost:5173',
   DATABASE_URL: 'postgres://app:motdepassefictif@localhost:5432/bibliotheque',
+  SESSION_SECRET: 'secret-de-test-fictif-de-plus-de-32-caracteres',
 };
 
 describe('loadAppConfig', () => {
@@ -33,6 +34,13 @@ describe('loadAppConfig', () => {
 
   it("refuse une origine frontend avec chemin (elle servira à CORS et au contrôle d'Origin)", () => {
     assert.throws(() => loadAppConfig({ ...validEnv, FRONTEND_ORIGIN: 'http://localhost:5173/app' }), ConfigError);
+  });
+
+  it('refuse un secret de session trop court', () => {
+    assert.throws(
+      () => loadAppConfig({ ...validEnv, SESSION_SECRET: 'court' }),
+      (error) => error instanceof ConfigError && error.message.includes('SESSION_SECRET') && !error.message.includes('court'),
+    );
   });
 
   it("n'affiche jamais la valeur d'une URL invalide", () => {

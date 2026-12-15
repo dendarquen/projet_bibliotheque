@@ -136,3 +136,36 @@ select:focus-visible {
   outline: 3px solid #f2b705;
   outline-offset: 2px;
 }
+
+/* --- Connexion et compte --- */
+
+/* Zone du compte poussée à droite de l'en-tête. */
+.account-area {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  margin-left: auto;
+  color: #ffffff;
+}
+
+/* Pourquoi un fond clair : le rouge des erreurs serait illisible sur le bleu
+   foncé de l'en-tête (contraste insuffisant). */
+.account-area .error-message {
+  margin: 0;
+  padding: 0 0.5rem;
+  background: #ffffff;
+}
+
+/* Libellé au-dessus de chaque champ : lecture et clic plus faciles, y compris
+   sur mobile. */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+
+.login-form button {
+  margin-top: 1rem;
+  align-self: flex-start;
+}

@@ -4,27 +4,72 @@
 // l'interrogent en mémoire (supertest) sans ouvrir de port ni dépendre de
 // l'ordre de démarrage.
 //
-// Socle du jalon 1 : les protections suivantes (Helmet, CORS, sessions,
-// vérification d'Origin, limitation de débit) s'ajoutent ici aux jalons 3 et 7.
+// L'ORDRE des middlewares est une décision de sécurité :
+//   1. journal et en-têtes de sécurité, pour toutes les réponses (même d'erreur) ;
+//   2. CORS, limite de corps, contrôle d'Origin, AVANT toute route ;
+//   3. routes publiques explicitement listées dans le contrat d'API ;
+//   4. requireAuth pour TOUT le reste : une route ajoutée plus tard est protégée
+//      par défaut, même si son auteur oublie de le faire (règle A01).
 
+import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
+import { loginRateLimiter } from './middlewares/rateLimiters.js';
+import { requestLogger } from './middlewares/requestLogger.js';
+import { requireAuth } from './middlewares/requireAuth.js';
+import { createSessionMiddleware, sessionCookieName, sessionCookieOptions } from './middlewares/session.js';
+import { verifyOrigin } from './middlewares/verifyOrigin.js';
+import { protectedAuthRouter, publicAuthRouter } from './routes/auth.js';
 import { catalogRouter } from './routes/catalog.js';
 import { healthRouter } from './routes/health.js';
 
-export function createApp() {
+// config : configuration validée (src/config.js) ; logger : journal pino ;
+// sessionStore : magasin des sessions (PostgreSQL en vrai, mémoire en test) ;
+// options : réglages réduits pour les tests (limites, durée absolue).
+export function createApp({ config, logger, sessionStore, options = {} }) {
   const app = express();
 
   // Pourquoi : l'en-tête X-Powered-By annonce « Express » et facilite le choix
   // d'une attaque ciblée ; il n'apporte rien au client.
   app.disable('x-powered-by');
+  // Nombre de proxys de confiance (voir TRUST_PROXY dans src/config.js).
+  app.set('trust proxy', config.trustProxy);
+
+  app.use(requestLogger(logger));
+  // En-têtes de sécurité par défaut de Helmet (nosniff, HSTS, frameguard,
+  // CSP restrictive…) : l'API ne sert que du JSON, rien ne doit s'y exécuter.
+  app.use(helmet());
+  // Pourquoi CORS limité à une origine exacte avec credentials : seul le
+  // frontend peut lire les réponses d'une requête accompagnée du cookie ;
+  // jamais d'origine générique « * » (règle A02). Pourquoi une liste plutôt
+  // qu'une chaîne : avec une liste, l'en-tête n'est renvoyé qu'à l'origine
+  // autorisée ; une autre origine ne reçoit aucune indication.
+  app.use(cors({ origin: [config.frontendOrigin], credentials: true }));
 
   // Pourquoi une limite de 10 ko : aucune requête du contrat n'en a besoin de
   // plus ; un corps énorme ne sert qu'à épuiser la mémoire (AB14, A06).
   app.use(express.json({ limit: '10kb' }));
+  app.use('/api', verifyOrigin(config.frontendOrigin));
+  app.use(
+    '/api',
+    createSessionMiddleware({ nodeEnv: config.nodeEnv, secret: config.sessionSecret, store: sessionStore }),
+  );
 
+  // Routes publiques : santé, consultation du catalogue, connexion.
   app.use('/api', healthRouter);
   app.use('/api', catalogRouter);
+  app.use('/api', publicAuthRouter({ loginLimiter: loginRateLimiter(options.loginRateLimit) }));
+
+  // Refus par défaut : tout ce qui suit exige une session valide.
+  app.use('/api', requireAuth({ absoluteTimeoutMs: options.absoluteTimeoutMs }));
+  app.use(
+    '/api',
+    protectedAuthRouter({
+      cookieName: sessionCookieName(config.nodeEnv),
+      cookieOptions: sessionCookieOptions(config.nodeEnv),
+    }),
+  );
 
   // Toujours en dernier : ils reçoivent ce qu'aucune route n'a traité.
   app.use(notFoundHandler);

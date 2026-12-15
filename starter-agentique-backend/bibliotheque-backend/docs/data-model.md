@@ -70,7 +70,9 @@ Concerne    = (#Id_Emprunt, #Id_Exemplaire, Date_Retour DATE NULL,
 
 Compte      = (Id_Compte UUID, Email VARCHAR(254) UNIQUE, Mot_De_Passe_Hash VARCHAR(255),
                Role VARCHAR(20) CHECK IN ('client','bibliothecaire'), Actif BOOLEAN,
-               #Id_Client NULL, Date_Creation TIMESTAMPTZ, Derniere_Connexion TIMESTAMPTZ NULL);
+               #Id_Client NULL, Date_Creation TIMESTAMPTZ, Derniere_Connexion TIMESTAMPTZ NULL,
+               Echecs_Connexion SMALLINT ≥ 0, Verrouille_Jusqu_A TIMESTAMPTZ NULL);
+               -- deux dernières colonnes : migration 003, verrouillage après 5 échecs (AB9)
 
 Suggestions = (Id_Suggestion INT GENERATED ALWAYS AS IDENTITY,
                Date_Heure TIMESTAMPTZ, Nombre_Demande_Suggestion SMALLINT CHECK 1..3,

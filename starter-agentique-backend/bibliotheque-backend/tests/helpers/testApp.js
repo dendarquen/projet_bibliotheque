@@ -1,0 +1,45 @@
+// Construction de l'application pour les tests.
+//
+// Comment : configuration fictive (aucun secret réel), journal capturé en
+// mémoire pour pouvoir vérifier ce qui y est écrit, magasin de sessions au
+// choix (mémoire pour les tests sans base, PostgreSQL sinon).
+// Pourquoi capturer le journal : la règle « aucun mot de passe, cookie ou
+// e-mail dans les journaux » doit être prouvée par un test, pas supposée.
+
+import { randomBytes } from 'node:crypto';
+import { Writable } from 'node:stream';
+import session from 'express-session';
+import { createApp } from '../../src/app.js';
+import { loadAppConfig } from '../../src/config.js';
+import { createLogger } from '../../src/security/logger.js';
+
+export const TEST_ORIGIN = 'http://localhost:5173';
+
+export function buildTestConfig(databaseUrl = 'postgres://inutilise:inutilise@127.0.0.1:1/inutilise') {
+  return loadAppConfig({
+    NODE_ENV: 'test',
+    PORT: '3000',
+    FRONTEND_ORIGIN: TEST_ORIGIN,
+    DATABASE_URL: databaseUrl,
+    SESSION_SECRET: randomBytes(32).toString('hex'),
+    LOG_LEVEL: 'info',
+  });
+}
+
+// Renvoie { app, logLines } ; logLines contient chaque ligne JSON écrite.
+export function createTestApp({ sessionStore = new session.MemoryStore(), options } = {}) {
+  const logLines = [];
+  const destination = new Writable({
+    write(chunk, encoding, callback) {
+      logLines.push(chunk.toString());
+      callback();
+    },
+  });
+  const app = createApp({
+    config: buildTestConfig(),
+    logger: createLogger({ level: 'info', destination }),
+    sessionStore,
+    options,
+  });
+  return { app, logLines };
+}

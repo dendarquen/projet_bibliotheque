@@ -5,6 +5,7 @@
 // aucune trace de pile, requête SQL ou version ne fuit vers le client (A02/A10).
 
 import { AppError } from '../errors.js';
+import { describeError } from '../security/logger.js';
 
 // Pourquoi une réponse JSON pour les routes inconnues : sans elle, Express
 // renvoie une page HTML qui révèle le framework et casse le format attendu par
@@ -38,9 +39,9 @@ export function errorHandler(error, req, res, next) {
     return;
   }
 
-  // Erreur inattendue : détail côté serveur seulement, message neutre au client.
-  // Journalisation provisoire sur la sortie d'erreur ; le logger structuré avec
-  // masquage des champs sensibles arrive au jalon 3 (T3).
-  console.error(error);
+  // Erreur inattendue : détail dans le journal du serveur seulement (avec
+  // l'identifiant de requête pour la retrouver), message neutre au client.
+  // describeError écarte le « detail » PostgreSQL, qui peut contenir des valeurs.
+  req.log?.error({ event: 'unexpected_error', error: describeError(error) });
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Une erreur inattendue est survenue.' } });
 }

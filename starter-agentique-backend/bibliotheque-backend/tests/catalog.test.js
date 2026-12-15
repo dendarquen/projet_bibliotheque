@@ -6,16 +6,16 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import request from 'supertest';
-import { createApp } from '../src/app.js';
 import { closePool, createPool } from '../src/db/pool.js';
 import { BOOKS, CATEGORIES, isbnFor } from '../src/db/seed/dataset.js';
 import { seedDatabase } from '../src/db/seed/seedDatabase.js';
 import { createTempDatabase, createTestSeedSecrets, skipWithoutDatabase as skip } from './helpers/tempDatabase.js';
+import { createTestApp } from './helpers/testApp.js';
 
 const visibleBooks = BOOKS.filter((book) => !book.retire);
 
 describe('API catalogue (publique)', { skip }, () => {
-  const app = createApp();
+  const { app } = createTestApp();
   let tempDatabase;
 
   before(async () => {

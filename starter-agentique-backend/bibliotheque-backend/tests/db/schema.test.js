@@ -40,7 +40,7 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
 
   before(async () => {
     tempDatabase = await createTempDatabase();
-    assert.deepEqual(tempDatabase.applied, ['001_schema_initial.sql', '002_recherche_sans_accents.sql']);
+    assert.deepEqual(tempDatabase.applied, ['001_schema_initial.sql', '002_recherche_sans_accents.sql', '003_verrouillage_comptes.sql']);
     ownerUrl = tempDatabase.ownerUrl;
 
     appDb = new pg.Client({ connectionString: tempDatabase.appUrl });
