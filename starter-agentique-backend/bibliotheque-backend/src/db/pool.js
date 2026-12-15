@@ -55,3 +55,22 @@ export async function closePool() {
     pool = undefined;
   }
 }
+
+// Exécute `work(client)` dans une transaction : tout est validé, ou rien.
+// Pourquoi : créer un livre ET ses liens d'auteurs, ou vérifier puis supprimer,
+// doit être atomique ; une erreur au milieu ne laisse jamais un état partiel.
+// Le client est toujours rendu au pool, même en cas d'erreur.
+export async function withTransaction(work) {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}

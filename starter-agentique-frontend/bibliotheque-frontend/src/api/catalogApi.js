@@ -13,7 +13,8 @@ export function fetchCategories(options) {
   return http.get('/categories', options);
 }
 
-export function buildBooksQuery({ q, category, page = 1, pageSize = CATALOG_PAGE_SIZE }) {
+// includeRetired : variante réservée au bibliothécaire (livres retirés inclus).
+export function buildBooksQuery({ q, category, page = 1, pageSize = CATALOG_PAGE_SIZE, includeRetired = false }) {
   const params = new URLSearchParams();
   // URLSearchParams encode les caractères spéciaux (&, #, espaces…) : un texte
   // saisi ne peut pas ajouter de paramètre à la requête.
@@ -21,9 +22,25 @@ export function buildBooksQuery({ q, category, page = 1, pageSize = CATALOG_PAGE
   if (category) params.set('category', String(category));
   params.set('page', String(page));
   params.set('pageSize', String(pageSize));
+  if (includeRetired) params.set('includeRetired', 'true');
   return params.toString();
 }
 
 export function fetchBooks(criteria, options) {
   return http.get(`/books?${buildBooksQuery(criteria)}`, options);
+}
+
+// Pourquoi encodeURIComponent : l'ISBN vient de l'URL de la page, modifiable à
+// la main ; encodé, il ne peut pas changer le chemin appelé (« ../ », « ? »).
+export function fetchBook(isbn, { includeRetired = false } = {}, options) {
+  const query = includeRetired ? '?includeRetired=true' : '';
+  return http.get(`/books/${encodeURIComponent(isbn)}${query}`, options);
+}
+
+export function fetchAuthors({ q, page = 1, pageSize = CATALOG_PAGE_SIZE } = {}, options) {
+  const params = new URLSearchParams();
+  if (q && q.trim()) params.set('q', q.trim());
+  params.set('page', String(page));
+  params.set('pageSize', String(pageSize));
+  return http.get(`/authors?${params}`, options);
 }

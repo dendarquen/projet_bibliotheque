@@ -1,0 +1,145 @@
+// Gestion des auteurs : recherche paginée, ajout, modification, suppression.
+//
+// Pourquoi la suppression peut échouer (409) : un auteur lié à des livres est
+// conservé ; sinon son nom disparaîtrait de ces livres. Le message de l'API
+// l'explique tel quel.
+
+import { useState } from 'react';
+import { createAuthor, deleteAuthor, updateAuthor } from '../../api/catalogAdminApi.js';
+import { fetchAuthors } from '../../api/catalogApi.js';
+import { ConfirmButton } from '../../components/ConfirmButton.jsx';
+import { ErrorMessage } from '../../components/ErrorMessage.jsx';
+import { fieldErrorsOf, TextField } from '../../components/FormField.jsx';
+import { Pagination } from '../../components/Pagination.jsx';
+import { useApiData } from '../../hooks/useApiData.js';
+
+function AuthorForm({ idPrefix, initial, submitLabel, onSubmit, onCancel }) {
+  const [lastName, setLastName] = useState(initial.lastName);
+  const [firstName, setFirstName] = useState(initial.firstName);
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState(false);
+  const fields = fieldErrorsOf(error);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      await onSubmit({ lastName, firstName });
+    } catch (caught) {
+      setError(caught);
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="inline-form" onSubmit={handleSubmit} noValidate>
+      {error && <ErrorMessage>{error.message}</ErrorMessage>}
+      <TextField id={`${idPrefix}-last`} label="Nom" error={fields.lastName} value={lastName}
+        onChange={(event) => setLastName(event.target.value)} required maxLength={100} />
+      <TextField id={`${idPrefix}-first`} label="Prénom (facultatif)" error={fields.firstName} value={firstName}
+        onChange={(event) => setFirstName(event.target.value)} maxLength={100} />
+      <span className="inline-actions">
+        <button type="submit" disabled={pending}>{submitLabel}</button>
+        {onCancel && <button type="button" onClick={onCancel}>Annuler</button>}
+      </span>
+    </form>
+  );
+}
+
+const fullName = (author) => `${author.firstName} ${author.lastName}`.trim();
+
+export function ManageAuthorsPage() {
+  const [criteria, setCriteria] = useState({ q: '', page: 1 });
+  const authors = useApiData((signal) => fetchAuthors(criteria, { signal }), [criteria.q, criteria.page]);
+  const [editingId, setEditingId] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [addKey, setAddKey] = useState(0);
+
+  async function remove(author) {
+    setActionError(null);
+    try {
+      await deleteAuthor(author.id);
+      authors.reload();
+    } catch (caught) {
+      setActionError(caught.message);
+    }
+  }
+
+  return (
+    <section>
+      <h1>Auteurs</h1>
+      <h2>Ajouter un auteur</h2>
+      <AuthorForm
+        key={addKey}
+        idPrefix="new-author"
+        initial={{ lastName: '', firstName: '' }}
+        submitLabel="Ajouter l'auteur"
+        onSubmit={async (values) => {
+          await createAuthor(values);
+          setAddKey((value) => value + 1);
+          authors.reload();
+        }}
+      />
+
+      <h2>Liste des auteurs</h2>
+      <form
+        className="catalog-search"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setCriteria({ q: String(new FormData(event.currentTarget).get('q') ?? ''), page: 1 });
+        }}
+      >
+        <label htmlFor="authors-q">Nom ou prénom</label>
+        <input id="authors-q" name="q" type="search" maxLength={100} />
+        <button type="submit">Rechercher</button>
+      </form>
+      {authors.status === 'error' && <ErrorMessage>{authors.error.message}</ErrorMessage>}
+      {actionError && <ErrorMessage>{actionError}</ErrorMessage>}
+      {authors.data && (
+        <>
+          <ul className="entity-list">
+            {authors.data.items.map((author) => (
+              <li key={author.id}>
+                {editingId === author.id ? (
+                  <AuthorForm
+                    idPrefix={`author-${author.id}`}
+                    initial={author}
+                    submitLabel="Enregistrer"
+                    onSubmit={async (values) => {
+                      await updateAuthor(author.id, values);
+                      setEditingId(null);
+                      authors.reload();
+                    }}
+                    onCancel={() => setEditingId(null)}
+                  />
+                ) : (
+                  <>
+                    <span>{fullName(author)}</span>
+                    <span className="inline-actions">
+                      <button type="button" onClick={() => setEditingId(author.id)}>
+                        Modifier {fullName(author)}
+                      </button>
+                      <ConfirmButton
+                        label={`Supprimer ${fullName(author)}`}
+                        confirmLabel="Confirmer la suppression"
+                        onConfirm={() => remove(author)}
+                      />
+                    </span>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          <Pagination
+            page={authors.data.page}
+            pageSize={authors.data.pageSize}
+            total={authors.data.total}
+            onPageChange={(page) => setCriteria((current) => ({ ...current, page }))}
+          />
+        </>
+      )}
+    </section>
+  );
+}

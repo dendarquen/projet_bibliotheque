@@ -27,20 +27,57 @@ function positiveIntParam(max, message) {
     .pipe(z.number().int().min(1, { error: message }).max(max, { error: message }));
 }
 
-const bookSearchSchema = z.strictObject({
-  // Une recherche vide ou faite d'espaces est traitée comme absente.
-  q: z
-    .string({ error: 'Une seule valeur texte est attendue.' })
-    .max(MAX_SEARCH_LENGTH, { error: `${MAX_SEARCH_LENGTH} caractères au maximum.` })
-    .transform((text) => text.trim() || undefined)
-    .optional(),
-  category: positiveIntParam(MAX_SMALLINT, 'Identifiant de catégorie invalide.').optional(),
+// Une recherche vide ou faite d'espaces est traitée comme absente.
+const searchText = z
+  .string({ error: 'Une seule valeur texte est attendue.' })
+  .max(MAX_SEARCH_LENGTH, { error: `${MAX_SEARCH_LENGTH} caractères au maximum.` })
+  .transform((text) => text.trim() || undefined)
+  .optional();
+
+const pagination = {
   page: positiveIntParam(MAX_PAGE, `Entier entre 1 et ${MAX_PAGE} attendu.`).default(1),
   pageSize: positiveIntParam(MAX_PAGE_SIZE, `Entier entre 1 et ${MAX_PAGE_SIZE} attendu.`).default(DEFAULT_PAGE_SIZE),
+};
+
+// Booléen d'URL : uniquement « true » ou « false », rien d'autre (pas « 1 »,
+// « oui »…), pour qu'une faute de frappe soit refusée plutôt que mal comprise.
+export const booleanParam = z
+  .enum(['true', 'false'], { error: 'true ou false attendu.' })
+  .transform((value) => value === 'true');
+
+const bookSearchSchema = z.strictObject({
+  q: searchText,
+  category: positiveIntParam(MAX_SMALLINT, 'Identifiant de catégorie invalide.').optional(),
+  ...pagination,
 });
 
+// Variante réservée au bibliothécaire : elle peut inclure les livres retirés.
+// Pourquoi deux schémas : sur la route publique, includeRetired reste un
+// paramètre inconnu (400) ; un visiteur ne peut pas lister les livres retirés.
+const librarianBookSearchSchema = bookSearchSchema.extend({ includeRetired: booleanParam.default(false) });
+
 // Renvoie les critères au format attendu par le service du catalogue.
-export function parseBookSearchQuery(query) {
-  const { q, category, page, pageSize } = parseOrThrow(bookSearchSchema, query, 'Paramètres de recherche invalides.');
-  return { search: q, categoryId: category, page, pageSize };
+export function parseBookSearchQuery(query, { librarian = false } = {}) {
+  const schema = librarian ? librarianBookSearchSchema : bookSearchSchema;
+  const { q, category, page, pageSize, includeRetired = false } = parseOrThrow(
+    schema,
+    query,
+    'Paramètres de recherche invalides.',
+  );
+  return { search: q, categoryId: category, page, pageSize, includeRetired };
+}
+
+const authorSearchSchema = z.strictObject({ q: searchText, ...pagination });
+
+// GET /api/authors?q=&page=&pageSize=
+export function parseAuthorSearchQuery(query) {
+  const { q, page, pageSize } = parseOrThrow(authorSearchSchema, query, 'Paramètres de recherche invalides.');
+  return { search: q, page, pageSize };
+}
+
+const bookDetailQuerySchema = z.strictObject({ includeRetired: booleanParam.optional() });
+
+// GET /api/books/:isbn?includeRetired=true (bibliothécaire uniquement).
+export function parseBookDetailQuery(query) {
+  return parseOrThrow(bookDetailQuerySchema, query, 'Paramètres invalides.');
 }

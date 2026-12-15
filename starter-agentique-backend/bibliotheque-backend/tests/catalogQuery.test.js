@@ -20,17 +20,23 @@ function fieldsOf(query) {
 
 describe('parseBookSearchQuery', () => {
   it('applique les valeurs par défaut', () => {
-    assert.deepEqual(parseBookSearchQuery({}), { search: undefined, categoryId: undefined, page: 1, pageSize: 20 });
+    assert.deepEqual(parseBookSearchQuery({}), { search: undefined, categoryId: undefined, page: 1, pageSize: 20, includeRetired: false });
   });
 
   it('accepte une recherche complète et retire les espaces superflus', () => {
     assert.deepEqual(parseBookSearchQuery({ q: '  brume ', category: '2', page: '3', pageSize: '50' }), {
-      search: 'brume', categoryId: 2, page: 3, pageSize: 50,
+      search: 'brume', categoryId: 2, page: 3, pageSize: 50, includeRetired: false,
     });
   });
 
   it('traite une recherche vide comme absente', () => {
     assert.equal(parseBookSearchQuery({ q: '   ' }).search, undefined);
+  });
+
+  it('refuse includeRetired sur la route publique, l\'accepte pour le bibliothécaire', () => {
+    assert.ok(fieldsOf({ includeRetired: 'true' }).includeRetired);
+    assert.equal(parseBookSearchQuery({ includeRetired: 'true' }, { librarian: true }).includeRetired, true);
+    assert.throws(() => parseBookSearchQuery({ includeRetired: 'oui' }, { librarian: true }));
   });
 
   it('refuse un paramètre inconnu', () => {

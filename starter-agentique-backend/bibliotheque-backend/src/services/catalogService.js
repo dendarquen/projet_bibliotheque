@@ -1,24 +1,59 @@
 // Règles de consultation du catalogue.
 //
 // Pourquoi une couche service : elle traduit les lignes SQL (noms français du
-// MLD) vers les champs du contrat d'API (anglais), et c'est ici que vivra la
-// logique du catalogue aux jalons suivants. Les routes ne voient jamais le SQL,
-// et le SQL ne voit jamais le format HTTP.
+// MLD) vers les champs du contrat d'API (anglais). Les routes ne voient jamais
+// le SQL, et le SQL ne voit jamais le format HTTP.
 
-import { countBooks, findAllCategories, findBooksPage } from '../repositories/catalogRepository.js';
+import { AppError } from '../errors.js';
+import {
+  countAuthors,
+  countBooks,
+  findAllCategories,
+  findAuthorsPage,
+  findBookByIsbn,
+  findBooksPage,
+  findCopiesByIsbn,
+} from '../repositories/catalogRepository.js';
+
+export const bookNotFound = () => new AppError(404, 'NOT_FOUND', 'Livre introuvable.');
+
+export const toCategory = (row) => ({ id: row.id_categorie, name: row.libelle });
+export const toAuthor = (row) => ({ id: row.id_auteur, firstName: row.prenom, lastName: row.nom });
+export const toCopy = (row) => ({
+  id: row.id_exemplaire,
+  copyNumber: row.numero_exemplaire,
+  publisher: row.maison_edition,
+  available: row.disponible,
+});
+
+// `retired` n'est exposé qu'au bibliothécaire : pour le public, un livre
+// retiré n'existe plus (404), le champ n'aurait donc aucun sens.
+export function toBookDetail(row, { librarian = false } = {}) {
+  return {
+    isbn: row.isbn,
+    title: row.titre,
+    category: { id: row.id_categorie, name: row.categorie },
+    authors: row.auteurs,
+    available: row.exemplaires_disponibles > 0,
+    availableCopies: row.exemplaires_disponibles,
+    totalCopies: row.exemplaires_total,
+    ...(librarian && { retired: row.retire }),
+  };
+}
 
 export async function listCategories() {
   const rows = await findAllCategories();
-  return { items: rows.map((row) => ({ id: row.id_categorie, name: row.libelle })) };
+  return { items: rows.map(toCategory) };
 }
 
 // Pourquoi compter puis lire la page : le frontend a besoin du total pour
 // afficher le nombre de pages, y compris quand la page demandée est vide
 // (au-delà de la dernière).
-export async function searchBooks({ search, categoryId, page, pageSize }) {
+export async function searchBooks({ search, categoryId, page, pageSize, includeRetired = false }) {
+  const criteria = { categoryId, search, includeRetired };
   const [total, rows] = await Promise.all([
-    countBooks({ categoryId, search }),
-    findBooksPage({ categoryId, search, limit: pageSize, offset: (page - 1) * pageSize }),
+    countBooks(criteria),
+    findBooksPage({ ...criteria, limit: pageSize, offset: (page - 1) * pageSize }),
   ]);
 
   return {
@@ -28,9 +63,33 @@ export async function searchBooks({ search, categoryId, page, pageSize }) {
       category: row.categorie,
       authors: row.auteurs,
       available: row.disponible,
+      ...(includeRetired && { retired: row.retire }),
     })),
     page,
     pageSize,
     total,
   };
+}
+
+// Détail public : un livre retiré répond 404, comme un ISBN inconnu.
+// Le bibliothécaire (includeRetired) le voit, avec le champ `retired`.
+export async function getBook(isbn, { includeRetired = false } = {}) {
+  const row = isbn ? await findBookByIsbn(isbn) : undefined;
+  if (!row || (row.retire && !includeRetired)) throw bookNotFound();
+  return toBookDetail(row, { librarian: includeRetired });
+}
+
+// Exemplaires d'un livre, retiré ou non (route réservée au bibliothécaire).
+export async function listCopies(isbn) {
+  if (!isbn || !(await findBookByIsbn(isbn))) throw bookNotFound();
+  const rows = await findCopiesByIsbn(isbn);
+  return { items: rows.map(toCopy) };
+}
+
+export async function searchAuthors({ search, page, pageSize }) {
+  const [total, rows] = await Promise.all([
+    countAuthors({ search }),
+    findAuthorsPage({ search, limit: pageSize, offset: (page - 1) * pageSize }),
+  ]);
+  return { items: rows.map(toAuthor), page, pageSize, total };
 }

@@ -14,10 +14,15 @@ import { AuthProvider } from './auth/AuthContext.jsx';
 import { RequireRole } from './auth/RequireRole.jsx';
 import { ROLES } from './auth/roles.js';
 import { Layout } from './components/Layout.jsx';
+import { BookDetailPage } from './pages/BookDetailPage.jsx';
 import { CatalogPage } from './pages/CatalogPage.jsx';
 import { ClientHomePage } from './pages/ClientHomePage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
-import { LibrarianHomePage } from './pages/LibrarianHomePage.jsx';
+import { BookFormPage } from './pages/librarian/BookFormPage.jsx';
+import { LibrarianHomePage } from './pages/librarian/LibrarianHomePage.jsx';
+import { ManageAuthorsPage } from './pages/librarian/ManageAuthorsPage.jsx';
+import { ManageBooksPage } from './pages/librarian/ManageBooksPage.jsx';
+import { ManageCategoriesPage } from './pages/librarian/ManageCategoriesPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { PATHS } from './paths.js';
@@ -28,12 +33,20 @@ export function AppRoutes() {
       <Route element={<Layout />}>
         <Route path={PATHS.home} element={<HomePage />} />
         <Route path={PATHS.catalog} element={<CatalogPage />} />
+        <Route path={`${PATHS.catalog}/:isbn`} element={<BookDetailPage />} />
         <Route path={PATHS.login} element={<LoginPage />} />
         <Route element={<RequireRole roles={[ROLES.client]} />}>
           <Route path={PATHS.clientHome} element={<ClientHomePage />} />
         </Route>
         <Route element={<RequireRole roles={[ROLES.librarian]} />}>
           <Route path={PATHS.librarianHome} element={<LibrarianHomePage />} />
+          <Route path={PATHS.librarianBooks} element={<ManageBooksPage />} />
+          {/* Chemin fixe « nouveau » prioritaire sur « :isbn » (react-router
+              classe les segments statiques avant les paramètres). */}
+          <Route path={PATHS.librarianNewBook} element={<BookFormPage />} />
+          <Route path={`${PATHS.librarianBooks}/:isbn`} element={<BookFormPage />} />
+          <Route path={PATHS.librarianAuthors} element={<ManageAuthorsPage />} />
+          <Route path={PATHS.librarianCategories} element={<ManageCategoriesPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

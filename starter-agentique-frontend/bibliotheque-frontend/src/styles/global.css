@@ -169,3 +169,99 @@ select:focus-visible {
   margin-top: 1rem;
   align-self: flex-start;
 }
+
+/* --- Gestion du catalogue --- */
+
+/* Libellé au-dessus de chaque champ, erreurs juste en dessous : le message
+   reste visuellement attaché au champ qu'il concerne. */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.form-check {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.entity-form {
+  max-width: 36rem;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: flex-end;
+}
+
+/* Pourquoi rouge foncé + texte : le message reste lisible (contraste) et ne
+   repose pas sur la couleur seule. */
+.field-error {
+  margin: 0;
+  color: #8a1c1c;
+  font-weight: 600;
+}
+
+input[aria-invalid='true'],
+select[aria-invalid='true'] {
+  border: 2px solid #8a1c1c;
+}
+
+.notice {
+  color: #1d5a2c;
+  font-weight: 600;
+}
+
+.inline-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button.danger {
+  color: #8a1c1c;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 1rem;
+}
+
+.data-table caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #d0d0d0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.entity-list li,
+.author-picker li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+}
+
+.author-picker {
+  margin-bottom: 1rem;
+}
+
+.book-detail dt {
+  font-weight: 600;
+}
+
+.book-detail dd {
+  margin: 0 0 0.5rem;
+}

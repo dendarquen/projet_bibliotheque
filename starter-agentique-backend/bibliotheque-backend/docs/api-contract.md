@@ -35,7 +35,7 @@ Statut : **proposé — à valider**. Ce fichier est identique dans les deux pro
 |---|---|---|
 | GET | `/api/health` | `{ "status": "ok" }` — aucune information de version ni de configuration |
 | POST | `/api/auth/login` | Corps `{ email, password }` → 200 `{ user }` + cookie ; 401 `Identifiants incorrects.` identique pour e-mail inconnu, mauvais mot de passe, compte verrouillé (5 échecs → 15 min) ou désactivé ; 429 `RATE_LIMITED` si trop de tentatives depuis la même IP |
-| GET | `/api/categories`, `/api/books`, `/api/books/:isbn`, `/api/authors` | Consultation du catalogue (voir « Catalogue »), en lecture seule |
+| GET | `/api/categories`, `/api/books`, `/api/books/:isbn`, `/api/authors` | Consultation du catalogue (voir « Catalogue »), en lecture seule. Avec `includeRetired`, `/api/books` et `/api/books/:isbn` deviennent des routes bibliothécaire (401 sans session, 403 pour un client) |
 
 Pourquoi la consultation du catalogue est publique (décision du 2026-12-15) : elle ne contient aucune donnée personnelle, et toute modification reste réservée au bibliothécaire. Les livres retirés n'y apparaissent pas.
 
@@ -54,15 +54,24 @@ Session : expiration après 30 min d'inactivité et au plus tard 8 h après la c
 |---|---|---|---|
 | GET | `/api/categories` | public | Liste triée par nom : `{ "items": [{ "id": 1, "name": "Roman" }] }` |
 | GET | `/api/books?q=&category=&page=&pageSize=` | public | Livres non retirés, paginés, triés par titre : `{ isbn, title, category, authors[], available }`. `q` (≤ 100 caractères) cherche dans le titre et le nom des auteurs ; `category` est l'`id` d'une catégorie ; `available` vaut `true` si au moins un exemplaire est disponible. Paramètre inconnu ou invalide → 400 |
-| GET | `/api/books/:isbn` | public | Détail d'un livre |
-| POST | `/api/books` | bibliothécaire | Crée `{ isbn, title, categoryId, authorIds[] }` |
-| PUT | `/api/books/:isbn` | bibliothécaire | Modifie |
-| DELETE | `/api/books/:isbn` | bibliothécaire | Retire (409 si emprunts liés → marqué retiré) |
-| GET | `/api/books/:isbn/copies` | bibliothécaire | Liste les exemplaires et leur disponibilité |
-| POST | `/api/books/:isbn/copies` | bibliothécaire | Crée `{ copyNumber, publisher }` |
-| GET | `/api/authors?q=` | public | Auteurs |
-| POST | `/api/authors` | bibliothécaire | Crée `{ lastName, firstName }` |
-| PUT | `/api/authors/:id` | bibliothécaire | Modifie |
+| GET | `/api/books?includeRetired=true&…` | bibliothécaire | Même liste, livres retirés compris ; chaque élément ajoute `retired` (booléen) |
+| GET | `/api/books/:isbn` | public | Détail : `{ isbn, title, category: { id, name }, authors: [{ id, firstName, lastName }], available, availableCopies, totalCopies }`. Livre retiré ou ISBN inconnu/mal formé → 404. L'ISBN peut contenir des tirets |
+| GET | `/api/books/:isbn?includeRetired=true` | bibliothécaire | Même détail, livre retiré compris, avec `retired` |
+| POST | `/api/books` | bibliothécaire | Crée `{ isbn, title, categoryId, authorIds[] }` → 201 + détail (avec `retired`). ISBN-10 ou ISBN-13 (978/979) avec clé de contrôle, tirets et espaces acceptés puis retirés. Catégorie ou auteur inconnu → 400 sur le champ ; livre déjà présent, y compris sous son autre écriture (ISBN-10 ↔ ISBN-13 en 978) → 409 |
+| PUT | `/api/books/:isbn` | bibliothécaire | Remplace `{ title, categoryId, authorIds[], retired }` (tous obligatoires ; ISBN non modifiable) → 200 + détail. `retired: true` retire le livre du catalogue (plus visible ni empruntable, retours toujours possibles) ; `false` le remet en service |
+| DELETE | `/api/books/:isbn` | bibliothécaire | Suppression physique → 204, seulement si le livre n'a jamais été emprunté ni suggéré (ses exemplaires sont supprimés avec lui). Sinon 409 `CONFLICT` et **rien n'est modifié** : le retirer avec PUT `retired: true` (décision du 2026-12-15) |
+| GET | `/api/books/:isbn/copies` | bibliothécaire | `{ "items": [{ id, copyNumber, publisher, available }] }` triés par numéro (livre retiré compris) |
+| POST | `/api/books/:isbn/copies` | bibliothécaire | Crée `{ copyNumber, publisher }` → 201 + exemplaire. `copyNumber` entier 1–999999, unique pour le livre (sinon 409) ; livre retiré → 409 |
+| PUT | `/api/copies/:id` | bibliothécaire | Remplace `{ copyNumber, publisher }` → 200 + exemplaire |
+| DELETE | `/api/copies/:id` | bibliothécaire | 204 si l'exemplaire n'a jamais été emprunté, sinon 409 (historique conservé) |
+| POST | `/api/categories` | bibliothécaire | Crée `{ name }` (1–50 caractères) → 201 `{ id, name }` ; nom déjà pris, casse ignorée → 409 |
+| PUT | `/api/categories/:id` | bibliothécaire | Renomme `{ name }` → 200 `{ id, name }` ; mêmes règles. Pas de suppression de catégorie |
+| GET | `/api/authors?q=&page=&pageSize=` | public | `{ "items": [{ id, firstName, lastName }], page, pageSize, total }`, triés par nom puis prénom ; `q` cherche dans « prénom nom », sans tenir compte des accents ni de la casse |
+| POST | `/api/authors` | bibliothécaire | Crée `{ lastName, firstName? }` (`lastName` 1–100 caractères ; `firstName` facultatif, chaîne vide par défaut) → 201 `{ id, firstName, lastName }` |
+| PUT | `/api/authors/:id` | bibliothécaire | Remplace `{ lastName, firstName? }` → 200 |
+| DELETE | `/api/authors/:id` | bibliothécaire | 204 si l'auteur n'est lié à aucun livre, sinon 409 |
+
+Règles communes à la gestion : corps stricts (tout champ non prévu → 400 `Paramètre inconnu.`), erreurs par champ dans `fields` (y compris `authorIds.0` pour un élément de liste) ; identifiant d'URL mal formé → 404.
 
 ## Clients (bibliothécaire)
 

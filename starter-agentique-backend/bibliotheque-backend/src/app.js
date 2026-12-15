@@ -22,6 +22,7 @@ import { createSessionMiddleware, sessionCookieName, sessionCookieOptions } from
 import { verifyOrigin } from './middlewares/verifyOrigin.js';
 import { protectedAuthRouter, publicAuthRouter } from './routes/auth.js';
 import { catalogRouter } from './routes/catalog.js';
+import { catalogAdminRouter } from './routes/catalogAdmin.js';
 import { healthRouter } from './routes/health.js';
 
 // config : configuration validée (src/config.js) ; logger : journal pino ;
@@ -70,6 +71,8 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
       cookieOptions: sessionCookieOptions(config.nodeEnv),
     }),
   );
+  // Gestion du catalogue : chaque route exige en plus le rôle bibliothécaire.
+  app.use('/api', catalogAdminRouter);
 
   // Toujours en dernier : ils reçoivent ce qu'aucune route n'a traité.
   app.use(notFoundHandler);
