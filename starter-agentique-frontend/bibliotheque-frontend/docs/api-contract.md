@@ -77,19 +77,29 @@ Règles communes à la gestion : corps stricts (tout champ non prévu → 400 `P
 
 | Méthode | Route | Description |
 |---|---|---|
-| GET | `/api/clients?q=&page=` | Liste paginée `{ id, lastName, firstName, email, city }` (sans numéro national) |
-| GET | `/api/clients/:id` | Détail ; numéro national masqué (`"••••••••-123"`) |
-| POST | `/api/clients` | Crée la fiche et le compte client `{ nationalNumber, lastName, firstName, street, number, postalCode, city, email }` |
-| PUT | `/api/clients/:id` | Modifie |
+| GET | `/api/clients?q=&page=&pageSize=` | Liste paginée `{ id, lastName, firstName, email, city }` (sans numéro national), triée par nom. `q` cherche dans le nom, le prénom et l'e-mail ; si `q` est un numéro national complet et valide, recherche **exacte** par empreinte (un fragment de numéro ne trouve rien) |
+| GET | `/api/clients/:id` | Détail `{ id, lastName, firstName, street, number, postalCode, city, email, maskedNationalNumber, createdAt }` ; `maskedNationalNumber` = `"••••••••-123"` (3 derniers chiffres). Identifiant inconnu ou mal formé → 404 |
+| POST | `/api/clients` | Crée la fiche et le compte client `{ nationalNumber, lastName, firstName, street, number, postalCode, city, email }` → 201 `{ client: <détail>, temporaryPassword }` (en-tête `Cache-Control: no-store`). Le mot de passe provisoire (24 caractères aléatoires) n'est renvoyé **qu'une fois**, jamais stocké en clair ni journalisé (décision du 2026-12-15, en attendant le lien à usage unique d'ADR-004). E-mail déjà utilisé par un compte (casse ignorée) ou numéro national déjà inscrit → 409 avec `fields` |
+| PUT | `/api/clients/:id` | Remplace les mêmes champs ; `nationalNumber` facultatif (absent : numéro conservé). L'e-mail de connexion du compte suit l'e-mail de la fiche → 200 + détail |
+
+Validation : numéro national belge de 11 chiffres (séparateurs acceptés) avec clé de contrôle modulo 97 ; code postal à 4 chiffres (1000–9999) ; numéro de maison commençant par un chiffre ; e-mail ≤ 254 caractères, enregistré en minuscules.
+
+## Fiche du client connecté
+
+| Méthode | Route | Rôle | Description |
+|---|---|---|---|
+| GET | `/api/me` | client | Sa propre fiche, même format que `GET /api/clients/:id` (numéro masqué). Identité tirée de la session uniquement |
 
 ## Emprunts
 
 | Méthode | Route | Rôle | Description |
 |---|---|---|---|
-| GET | `/api/loans?status=open\|closed&page=` | bibliothécaire | Tous les emprunts |
-| POST | `/api/loans` | bibliothécaire | `{ isbn, clientId, loanDate }` → 201 ; sélectionne un exemplaire disponible ; 409 si aucun exemplaire disponible |
-| PATCH | `/api/loans/:id/return` | bibliothécaire | `{ returnDate }` → 200 ; met à jour `Concerne.Date_Retour` |
-| GET | `/api/me/loans?page=` | client | Ses propres emprunts `{ id, isbn, copyNumber, title, category, loanDate, returnDate }` |
+| GET | `/api/loans?status=open\|closed&clientId=&page=&pageSize=` | bibliothécaire | Lignes d'emprunt (un exemplaire d'un emprunt), les plus récentes d'abord : `{ loanId, number, client: { id, lastName, firstName }, isbn, title, copyId, copyNumber, loanDate, returnDate }` (`returnDate` = `null` si en cours) |
+| POST | `/api/loans` | bibliothécaire | `{ isbn, clientId, loanDate, copyId? }` → 201 + ligne. Sans `copyId`, le premier exemplaire disponible (plus petit numéro) est choisi. Aucun exemplaire disponible, exemplaire déjà sorti ou livre retiré → 409. Client ou livre inconnu, exemplaire d'un autre livre, date future ou invalide → 400 sur le champ |
+| PATCH | `/api/loans/:id/copies/:copyId/return` | bibliothécaire | `{ returnDate }` → 200 + ligne ; met à jour `Concerne.Date_Retour` de cette ligne seulement. Date future ou antérieure à l'emprunt → 400 ; déjà rendu → 409 ; ligne inconnue → 404 |
+| GET | `/api/me/loans?status=&page=&pageSize=` | client | Ses propres emprunts `{ id, isbn, copyNumber, title, category, loanDate, returnDate }`. Identité tirée de la session : tout autre paramètre (ex. `clientId`) → 400 |
+
+Modèle (décision du 2026-12-15) : un emprunt est créé pour un livre à la fois ; les retours se font par ligne, car un emprunt peut regrouper plusieurs exemplaires (données existantes). Dates au format `AAAA-MM-JJ` ; « aujourd'hui » est la date du serveur de base de données. Deux prêts simultanés du même exemplaire : un seul réussit, l'autre reçoit 409.
 
 ## Recommandations (client)
 

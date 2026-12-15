@@ -1,6 +1,6 @@
 // Accueil de l'espace bibliothécaire (protégé par RequireRole).
 // Pourquoi une page d'entrée : elle regroupe les outils de gestion ; les
-// emprunts et clients s'y ajouteront au jalon 5.
+// clients et emprunts (jalon 5) s'ajoutent au catalogue (jalon 4).
 
 import { Link } from 'react-router-dom';
 import { PATHS } from '../../paths.js';
@@ -10,6 +10,12 @@ export function LibrarianHomePage() {
     <section>
       <h1>Gestion</h1>
       <ul className="link-list">
+        <li>
+          <Link to={PATHS.librarianLoans}>Emprunts et retours</Link>
+        </li>
+        <li>
+          <Link to={PATHS.librarianClients}>Clients</Link>
+        </li>
         <li>
           <Link to={PATHS.librarianBooks}>Livres et exemplaires</Link>
         </li>

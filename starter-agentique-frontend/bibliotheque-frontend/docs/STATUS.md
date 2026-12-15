@@ -4,19 +4,16 @@ Dernière mise à jour : 2026-12-15
 
 ## En cours
 
-- [ ] Jalon 3 (PLANNING_IMPLEMENTATION.md) — parcours d'authentification écrit et contrôlé contre le backend réel ; **relecture et feu vert humain attendus** avant le jalon 4.
+- [ ] Jalon 3 — authentification : contrôlé contre le backend réel ; relecture humaine attendue.
+- [ ] Jalon 4 — détail public d'un livre (`/catalogue/:isbn`), gestion des livres, exemplaires, auteurs et catégories (`/gestion/...`) : **écrit, tests d'interface réussis ; non contrôlé contre le backend réel** (`.env` racine vide).
+- [ ] Jalon 5 — clients (`/gestion/clients`), emprunts et retours (`/gestion/emprunts`), « Mes emprunts » (`/mon-espace`) : **écrit, tests d'interface réussis ; non contrôlé contre le backend réel**.
 - [ ] Validation par l'humain des ADR-001 à ADR-003 et du contrat d'API (catalogue public validé le 2026-12-15)
 
 ## À faire
 
 - [ ] T2 (suite) — Règle ESLint contre `dangerouslySetInnerHTML` (ESLint pas encore installé)
 - [ ] T4 (suite) — `errorReporter` et envoi à `/api/client-errors` (jalon 7)
-- [ ] T6 (suite) — Détail d'un livre (jalon 4)
-- [ ] T7 — Mes emprunts (F3)
 - [ ] T8 — Mes recommandations : quota, demande, affichage, messages 422/429/503, historique (F4)
-- [ ] T9 — Gestion des livres et auteurs (F5)
-- [ ] T10 — Gestion des clients (F6)
-- [ ] T11 — Emprunts et retours (F7)
 - [ ] T12 — Revue accessibilité, `npm audit`, vérification de la CSP sur le build
 
 ## Terminé
@@ -29,6 +26,13 @@ Dernière mise à jour : 2026-12-15
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Jalons 4 et 5 — vérifications (2026-12-15)
+
+- `npm test` : 63 tests réussis (dont 11 du jalon 4 et 9 du jalon 5, Testing Library), aucun avertissement : erreurs de l'API affichées sous chaque champ (`aria-invalid` + `aria-describedby`), 409 affichés tels quels, suppression confirmée en deux temps, mot de passe provisoire affiché une seule fois et rien dans le stockage du navigateur, numéro national jamais prérempli ni renvoyé s'il n'est pas modifié, « Mes emprunts » sans identifiant de client, date du jour locale (pas UTC).
+- `npm run build` réussi ; `npm audit` : 0 vulnérabilité.
+- Test de compatibilité du contrat étendu (`tests/integration/` : détail d'un livre, auteurs, `includeRetired` refusé à un visiteur) — **non exécuté** faute de backend en marche.
+- **Non vérifié** : parcours réels contre l'API (création de livre et d'exemplaires, prêt, retour, inscription d'un client) et rendu dans un navigateur.
 
 ## Vérifications du jalon 3 (2026-12-15)
 

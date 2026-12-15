@@ -23,6 +23,10 @@ vi.mock('../src/api/catalogApi.js', () => ({
   fetchBooks: vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 10, total: 0 }),
 }));
 vi.mock('../src/api/healthApi.js', () => ({ fetchHealth: vi.fn().mockResolvedValue({ status: 'ok' }) }));
+// Espace client (jalon 5) : liste d'emprunts vide, sans réseau.
+vi.mock('../src/api/loansApi.js', () => ({
+  fetchMyLoans: vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 20, total: 0 }),
+}));
 const { fetchCurrentUser, login, logout } = await import('../src/api/authApi.js');
 
 const CLIENT = { id: 'c1', role: 'client', firstName: 'Alice' };

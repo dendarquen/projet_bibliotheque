@@ -12,6 +12,8 @@ const validEnv = {
   FRONTEND_ORIGIN: 'http://localhost:5173',
   DATABASE_URL: 'postgres://app:motdepassefictif@localhost:5432/bibliotheque',
   SESSION_SECRET: 'secret-de-test-fictif-de-plus-de-32-caracteres',
+  // 32 octets nuls en base64 : valeur de test, ne chiffre rien de réel.
+  DATA_ENCRYPTION_KEY: Buffer.alloc(32).toString('base64'),
 };
 
 describe('loadAppConfig', () => {

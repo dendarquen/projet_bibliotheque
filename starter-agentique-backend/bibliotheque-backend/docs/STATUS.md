@@ -4,15 +4,14 @@ Dernière mise à jour : 2026-12-15
 
 ## En cours
 
-- [ ] Jalon 3 (PLANNING_IMPLEMENTATION.md) — API de base et parcours d'authentification : code écrit et vérifié sur une base jetable ; **relecture et feu vert humain attendus** avant le jalon 4.
+- [ ] Jalon 3 — API de base et authentification : vérifié sur une base jetable (PostgreSQL 17) ; relecture humaine attendue.
+- [ ] Jalon 4 — Catalogue, auteurs, catégories, exemplaires (T7 suite, T8) : **code et tests écrits, tests unitaires réussis ; tests d'intégration NON exécutés** (base locale PostgreSQL 19 choisie le 2026-12-15, `.env` racine encore vide).
+- [ ] Jalon 5 — Clients, emprunts et retours (T9, T10) : **code et tests écrits, tests unitaires réussis ; tests d'intégration NON exécutés** (même raison). Commencé à la demande de l'humain avant la vérification du jalon 4.
+- [ ] À faire dès que le `.env` est renseigné : `npm test` sur PostgreSQL 19 (`tests/catalogAdmin.test.js`, `tests/clientsLoans.test.js` et suites existantes), chaîne réelle `db:roles` → `db:migrate` → `db:seed -- --reset` → serveur, contrôle via le proxy Vite, puis ADR-002 « vérifié sur 19 ».
 - [ ] Validation par l'humain des ADR-001, ADR-004 à ADR-006 et du contrat d'API (ADR-002, ADR-003 et MLD complété validés le 2026-12-14 ; catalogue public validé le 2026-12-15)
 
 ## À faire
 
-- [ ] T7 (suite) — `GET /api/books/:isbn` et `GET /api/authors` (publics, jalon 4)
-- [ ] T8 — Gestion des livres et auteurs par le bibliothécaire (F3)
-- [ ] T9 — Gestion des clients (F4) — chiffrement et empreinte du numéro national prêts (`src/security/fieldCrypto.js`)
-- [ ] T10 — Emprunts et retours, emprunts du client connecté (F5)
 - [ ] T11 — Historique des suggestions et quota (F6) — tables `suggestions` et `associer` créées par la migration 001
 - [ ] T12 — Service de quota (transaction + verrou) et `GET /api/me/recommendations/quota` (F6)
 - [ ] T13 — Client OpenAI (fetch, timeout, schéma de réponse) avec mock pour les tests (F6)
@@ -34,6 +33,14 @@ Dernière mise à jour : 2026-12-15
 - [x] T5 — `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` : sessions PostgreSQL (`express-session` + `connect-pg-simple`, table `session`), cookie `HttpOnly`/`SameSite=Strict` (`Secure` et préfixe `__Host-` en production), régénération à la connexion, expiration 30 min d'inactivité / 8 h absolue, message 401 unique, temps de réponse égalisé pour un e-mail inconnu, limitation par IP (`express-rate-limit`, 429) et verrouillage par compte en base (5 échecs → 15 min, migration 003) (jalon 3)
 - [x] T6 — `requireAuth` appliqué globalement après les routes publiques (refus par défaut, y compris pour les routes inexistantes), compte relu à chaque requête (compte désactivé → session détruite), `requireRole`, contrôle de l'en-tête `Origin` sur les requêtes modifiantes (jalon 3)
 - [x] Sécurité : `src/security/password.js` (Argon2id, profil OWASP) et `src/security/fieldCrypto.js` (AES-256-GCM + empreinte HMAC-SHA-256, sous-clés dérivées par HKDF)
+
+## Jalons 4 et 5 — contenu et vérifications (2026-12-15)
+
+- Jalon 4 : `src/domain/isbn.js` (ISBN-10/13, clé de contrôle, équivalence 10 ↔ 978) ; schémas `src/schemas/catalogSchemas.js` ; `catalogAdminRepository`/`catalogAdminService` (transactions, verrous `FOR UPDATE`) ; routes publiques `GET /api/books/:isbn`, `GET /api/authors` ; routes bibliothécaire `src/routes/catalogAdmin.js` (livres, exemplaires, catégories, auteurs, variante `includeRetired` relayée après `requireAuth`). Décisions du 2026-12-15 : DELETE d'un livre emprunté ou suggéré → 409 sans modification, retrait explicite par `PUT retired`.
+- Jalon 5 : `src/domain/nationalNumber.js` (modulo 97, masquage) ; `clientService` (chiffrement + empreinte, fiche et compte créés ensemble, mot de passe provisoire renvoyé une fois et jamais journalisé) ; `loanService` (date du jour lue en base, verrou de l'exemplaire, `SKIP LOCKED` pour le choix automatique, index unique en dernier rempart → 409) ; routes `src/routes/clientsLoans.js` ; `DATA_ENCRYPTION_KEY` désormais obligatoire au démarrage de l'API.
+- Seed : clés modulo 97 des numéros nationaux fictifs corrigées (mois 13 conservé) ; relancer `npm run db:seed -- --reset` sur une base existante.
+- `node --test` sans base : 42 tests réussis (dont ISBN, numéro national, schémas). `npm audit` : 0 vulnérabilité.
+- **Non vérifié** : tous les tests d'intégration des jalons 4 et 5 (droits 401/403, ISBN, retrait, 409, accès horizontal, numéro masqué, emprunts concurrents, dates, retours) — ils sont écrits et s'exécuteront sur PostgreSQL 19 dès que `TEST_DATABASE_ADMIN_URL` sera renseigné.
 
 ## Vérifications du jalon 3 (2026-12-15)
 
@@ -74,5 +81,7 @@ Dernière mise à jour : 2026-12-15
 - Toutes les tables sont dans la migration 001 ; la migration 002 sert à l'extension `unaccent` (et non aux suggestions, comme prévu initialement). Le serveur PostgreSQL doit fournir les extensions standard (`contrib`), présentes dans les distributions usuelles.
 - `compte.mot_de_passe_hash` est obligatoire (MLD validé) ; le parcours « le client définit son mot de passe via un lien » (ADR-004) demandera une évolution du schéma.
 - Le rôle applicatif a `DELETE` sur toutes les tables ; à restreindre table par table au jalon 7.
+- Mot de passe provisoire des nouveaux clients : remis par le bibliothécaire ; aucun changement de mot de passe par le client n'existe encore (parcours par lien d'ADR-004 à planifier).
+- Les dates « aujourd'hui » des emprunts viennent de `current_date` de PostgreSQL : le fuseau du serveur de base doit être celui de la bibliothèque (Europe/Brussels).
 - Conditions de traitement des données d'OpenAI à vérifier avant tout essai avec des données réelles.
 - Le cookie `SameSite=Strict` impose frontend et API sur le même site : proxy Vite en place pour le développement ; hébergement de production à décider.

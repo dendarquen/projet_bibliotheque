@@ -65,30 +65,33 @@ export const BOOKS = [
 
 // Numéros nationaux FICTIFS : ils commencent par « 99 », ce qui donne un mois
 // de naissance impossible ; ils ne peuvent donc correspondre à aucune personne.
+// Leur clé de contrôle (deux derniers chiffres, modulo 97) est néanmoins
+// correcte : l'API la vérifie (jalon 5), et la recherche d'un client par numéro
+// national doit fonctionner sur ces données de démonstration.
 export const CLIENTS = {
   alice: {
-    nom: 'Fictive', prenom: 'Alice', numeroNational: '99.13.01-001.11',
+    nom: 'Fictive', prenom: 'Alice', numeroNational: '99.13.01-001.05',
     rue: 'Rue des Tilleuls', numero: '12', codePostal: '1000', commune: 'Bruxelles',
     email: 'alice.fictive@example.test',
   },
   bruno: {
-    nom: 'Imaginaire', prenom: 'Bruno', numeroNational: '99.13.02-002.22',
+    nom: 'Imaginaire', prenom: 'Bruno', numeroNational: '99.13.02-002.71',
     rue: 'Avenue du Parc', numero: '5B', codePostal: '4000', commune: 'Liège',
     email: 'bruno.imaginaire@example.test',
   },
   // SCÉNARIO client sans historique : ni emprunt ni suggestion.
   chloe: {
-    nom: 'Exemple', prenom: 'Chloé', numeroNational: '99.13.03-003.33',
+    nom: 'Exemple', prenom: 'Chloé', numeroNational: '99.13.03-003.40',
     rue: 'Chaussée de la Gare', numero: '210', codePostal: '5000', commune: 'Namur',
     email: 'chloe.exemple@example.test',
   },
   david: {
-    nom: 'Test', prenom: 'David', numeroNational: '99.13.04-004.44',
+    nom: 'Test', prenom: 'David', numeroNational: '99.13.04-004.09',
     rue: 'Place du Marché', numero: '3', codePostal: '7000', commune: 'Mons',
     email: 'david.test@example.test',
   },
   emma: {
-    nom: 'Démo', prenom: 'Emma', numeroNational: '99.13.05-005.55',
+    nom: 'Démo', prenom: 'Emma', numeroNational: '99.13.05-005.75',
     rue: 'Rue du Moulin', numero: '48', codePostal: '1300', commune: 'Wavre',
     email: 'emma.demo@example.test',
   },

@@ -15,19 +15,22 @@ import { createLogger } from '../../src/security/logger.js';
 
 export const TEST_ORIGIN = 'http://localhost:5173';
 
-export function buildTestConfig(databaseUrl = 'postgres://inutilise:inutilise@127.0.0.1:1/inutilise') {
+// `encryptionKey` : la même clé que celle du seed, pour que l'API puisse
+// déchiffrer les numéros nationaux générés (tests clients, jalon 5).
+export function buildTestConfig(databaseUrl = 'postgres://inutilise:inutilise@127.0.0.1:1/inutilise', encryptionKey = randomBytes(32)) {
   return loadAppConfig({
     NODE_ENV: 'test',
     PORT: '3000',
     FRONTEND_ORIGIN: TEST_ORIGIN,
     DATABASE_URL: databaseUrl,
     SESSION_SECRET: randomBytes(32).toString('hex'),
+    DATA_ENCRYPTION_KEY: encryptionKey.toString('base64'),
     LOG_LEVEL: 'info',
   });
 }
 
 // Renvoie { app, logLines } ; logLines contient chaque ligne JSON écrite.
-export function createTestApp({ sessionStore = new session.MemoryStore(), options } = {}) {
+export function createTestApp({ sessionStore = new session.MemoryStore(), options, encryptionKey } = {}) {
   const logLines = [];
   const destination = new Writable({
     write(chunk, encoding, callback) {
@@ -36,7 +39,7 @@ export function createTestApp({ sessionStore = new session.MemoryStore(), option
     },
   });
   const app = createApp({
-    config: buildTestConfig(),
+    config: buildTestConfig(undefined, encryptionKey),
     logger: createLogger({ level: 'info', destination }),
     sessionStore,
     options,

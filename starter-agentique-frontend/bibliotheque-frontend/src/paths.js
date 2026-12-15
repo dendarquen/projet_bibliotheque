@@ -18,9 +18,14 @@ export const PATHS = Object.freeze({
   librarianNewBook: '/gestion/livres/nouveau',
   librarianAuthors: '/gestion/auteurs',
   librarianCategories: '/gestion/categories',
+  librarianClients: '/gestion/clients',
+  librarianNewClient: '/gestion/clients/nouveau',
+  librarianLoans: '/gestion/emprunts',
+  librarianNewLoan: '/gestion/emprunts/nouveau',
 });
 
 // Chemins avec paramètre. Pourquoi encodeURIComponent : un identifiant
 // contenant « / » ou « ? » ne doit pas changer la page visée.
 export const bookPath = (isbn) => `${PATHS.catalog}/${encodeURIComponent(isbn)}`;
 export const librarianBookPath = (isbn) => `${PATHS.librarianBooks}/${encodeURIComponent(isbn)}`;
+export const librarianClientPath = (id) => `${PATHS.librarianClients}/${encodeURIComponent(id)}`;

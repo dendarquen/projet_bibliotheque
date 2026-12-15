@@ -23,6 +23,8 @@ import { verifyOrigin } from './middlewares/verifyOrigin.js';
 import { protectedAuthRouter, publicAuthRouter } from './routes/auth.js';
 import { catalogRouter } from './routes/catalog.js';
 import { catalogAdminRouter } from './routes/catalogAdmin.js';
+import { clientsLoansRouter } from './routes/clientsLoans.js';
+import { createFieldCrypto } from './security/fieldCrypto.js';
 import { healthRouter } from './routes/health.js';
 
 // config : configuration validée (src/config.js) ; logger : journal pino ;
@@ -73,6 +75,8 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
   );
   // Gestion du catalogue : chaque route exige en plus le rôle bibliothécaire.
   app.use('/api', catalogAdminRouter);
+  // Clients et emprunts : rôle vérifié route par route (bibliothécaire ou client).
+  app.use('/api', clientsLoansRouter({ fieldCrypto: createFieldCrypto(config.dataEncryptionKey) }));
 
   // Toujours en dernier : ils reçoivent ce qu'aucune route n'a traité.
   app.use(notFoundHandler);

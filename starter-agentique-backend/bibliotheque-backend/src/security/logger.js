@@ -16,6 +16,8 @@ const SENSITIVE_KEYS = [
   'password', 'motDePasse', 'mot_de_passe_hash', 'passwordHash',
   'email', 'adresse_mail', 'nationalNumber', 'numero_national',
   'cookie', 'authorization', 'sessionSecret', 'secret', 'token',
+  // Mot de passe provisoire d'un nouveau client (jalon 5) : jamais journalisé.
+  'temporaryPassword', 'dataEncryptionKey',
 ];
 const REDACT_PATHS = [
   ...SENSITIVE_KEYS,

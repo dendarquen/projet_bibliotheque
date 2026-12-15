@@ -144,6 +144,11 @@ export function loadAppConfig(env = process.env) {
     sessionSecret: readSessionSecret(env, problems),
     logLevel: readLogLevel(env, problems),
     trustProxy: readTrustProxy(env, problems),
+    // Clé de chiffrement du numéro national (jalon 5, ADR-006). Pourquoi
+    // obligatoire au démarrage : sans elle, créer ou afficher un client
+    // échouerait plus tard, au milieu d'une requête ; mieux vaut refuser de
+    // démarrer (échec sûr, A10).
+    dataEncryptionKey: readEncryptionKey(env, problems),
   };
   throwIfProblems(problems);
   // Pourquoi figer l'objet : la configuration ne doit pas être modifiée en cours

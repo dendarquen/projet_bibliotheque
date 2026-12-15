@@ -1,0 +1,134 @@
+// Accès SQL aux emprunts et à leurs lignes (Concerne), F5.
+//
+// Pourquoi raisonner par « ligne » (un exemplaire d'un emprunt) : le schéma
+// permet plusieurs exemplaires par emprunt, chacun avec sa propre date de
+// retour (décision du 2026-12-15 : création d'un livre à la fois, retour par
+// ligne). Pourquoi ::text sur les dates : une colonne DATE convertie en objet
+// Date JavaScript serait décalée par le fuseau horaire ; le texte AAAA-MM-JJ
+// est exactement la valeur stockée.
+
+import { getPool } from '../db/pool.js';
+
+// Date du jour selon la base : seule horloge commune à toutes les instances de
+// l'API, et la même que celle des contraintes et valeurs par défaut.
+export async function currentDate(db) {
+  const { rows: [row] } = await db.query('SELECT current_date::text AS today');
+  return row.today;
+}
+
+export async function clientExists(db, clientId) {
+  const { rowCount } = await db.query('SELECT 1 FROM client WHERE id_client = $1 FOR KEY SHARE', [clientId]);
+  return rowCount === 1;
+}
+
+export async function findBookState(db, isbn) {
+  const { rows: [row] } = await db.query('SELECT retire FROM livre WHERE isbn = $1', [isbn]);
+  return row;
+}
+
+const OPEN_LOAN = `EXISTS (SELECT 1 FROM concerne c WHERE c.id_exemplaire = x.id_exemplaire AND c.date_retour IS NULL)`;
+
+// Exemplaire choisi par le bibliothécaire : verrouillé, puis on regarde s'il
+// est sorti. Pourquoi verrouiller d'abord : une seconde demande simultanée sur
+// la même copie attend ici ; quand elle reprend, la vérification (nouvelle
+// requête, donc nouvelle photographie) voit le prêt qui vient d'être validé.
+export async function lockCopyOfBook(db, { copyId, isbn }) {
+  const { rows: [row] } = await db.query(
+    'SELECT id_exemplaire FROM exemplaire x WHERE id_exemplaire = $1 AND isbn = $2 FOR UPDATE',
+    [copyId, isbn],
+  );
+  if (!row) return undefined;
+  const { rows: [state] } = await db.query(`SELECT ${OPEN_LOAN} AS on_loan FROM exemplaire x WHERE id_exemplaire = $1`, [copyId]);
+  return { onLoan: state.on_loan };
+}
+
+// Premier exemplaire disponible (plus petit numéro), verrouillé.
+// Pourquoi SKIP LOCKED : deux prêts simultanés du même livre prennent chacun
+// une copie différente au lieu de se bloquer ou de viser la même.
+export async function lockFirstAvailableCopy(db, isbn) {
+  const { rows: [row] } = await db.query(
+    `SELECT x.id_exemplaire FROM exemplaire x
+      WHERE x.isbn = $1 AND NOT ${OPEN_LOAN}
+      ORDER BY x.numero_exemplaire
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED`,
+    [isbn],
+  );
+  return row?.id_exemplaire;
+}
+
+export async function insertLoan(db, { clientId, loanDate, copyId }) {
+  const { rows: [loan] } = await db.query(
+    'INSERT INTO emprunt (date_emprunt, id_client) VALUES ($1, $2) RETURNING id_emprunt',
+    [loanDate, clientId],
+  );
+  await db.query('INSERT INTO concerne (id_emprunt, id_exemplaire) VALUES ($1, $2)', [loan.id_emprunt, copyId]);
+  return loan.id_emprunt;
+}
+
+// Ligne à rendre, verrouillée (deux retours simultanés : le second attend puis
+// voit la date déjà saisie).
+export async function lockLoanLine(db, { loanId, copyId }) {
+  const { rows: [row] } = await db.query(
+    `SELECT c.date_retour::text AS date_retour, e.date_emprunt::text AS date_emprunt
+       FROM concerne c JOIN emprunt e ON e.id_emprunt = c.id_emprunt
+      WHERE c.id_emprunt = $1 AND c.id_exemplaire = $2
+        FOR UPDATE OF c`,
+    [loanId, copyId],
+  );
+  return row;
+}
+
+export async function setReturnDate(db, { loanId, copyId, returnDate }) {
+  await db.query('UPDATE concerne SET date_retour = $3 WHERE id_emprunt = $1 AND id_exemplaire = $2', [loanId, copyId, returnDate]);
+}
+
+// --- Listes -------------------------------------------------------------------
+
+// $1 : statut (open/closed/null) ; $2 : client (null = tous).
+const LINE_FILTER = `
+  WHERE ($1::text IS NULL OR ($1 = 'open') = (c.date_retour IS NULL))
+    AND ($2::uuid IS NULL OR e.id_client = $2)`;
+
+const LINE_FROM = `
+  FROM concerne c
+  JOIN emprunt e ON e.id_emprunt = c.id_emprunt
+  JOIN exemplaire x ON x.id_exemplaire = c.id_exemplaire
+  JOIN livre l ON l.isbn = x.isbn
+  JOIN categorie cat ON cat.id_categorie = l.id_categorie
+  JOIN client cl ON cl.id_client = e.id_client`;
+
+export async function countLoanLines({ status, clientId }) {
+  const { rows: [row] } = await getPool().query(
+    `SELECT count(*)::int AS total ${LINE_FROM} ${LINE_FILTER}`,
+    [status ?? null, clientId ?? null],
+  );
+  return row.total;
+}
+
+// Les plus récents d'abord ; numéro d'emprunt puis d'exemplaire pour un ordre
+// stable entre deux pages.
+export async function findLoanLinesPage({ status, clientId, limit, offset, db = getPool() }) {
+  const { rows } = await db.query(
+    `SELECT e.id_emprunt, e.numero_emprunt, e.date_emprunt::text AS date_emprunt, c.date_retour::text AS date_retour,
+            x.id_exemplaire, x.numero_exemplaire, l.isbn, l.titre, cat.libelle AS categorie,
+            cl.id_client, cl.nom, cl.prenom
+       ${LINE_FROM} ${LINE_FILTER}
+      ORDER BY e.date_emprunt DESC, e.numero_emprunt DESC, x.numero_exemplaire
+      LIMIT $3 OFFSET $4`,
+    [status ?? null, clientId ?? null, limit, offset],
+  );
+  return rows;
+}
+
+export async function findLoanLine(db, { loanId, copyId }) {
+  const { rows: [row] } = await db.query(
+    `SELECT e.id_emprunt, e.numero_emprunt, e.date_emprunt::text AS date_emprunt, c.date_retour::text AS date_retour,
+            x.id_exemplaire, x.numero_exemplaire, l.isbn, l.titre, cat.libelle AS categorie,
+            cl.id_client, cl.nom, cl.prenom
+       ${LINE_FROM}
+      WHERE c.id_emprunt = $1 AND c.id_exemplaire = $2`,
+    [loanId, copyId],
+  );
+  return row;
+}

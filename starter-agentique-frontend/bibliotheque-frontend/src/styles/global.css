@@ -265,3 +265,31 @@ button.danger {
 .book-detail dd {
   margin: 0 0 0.5rem;
 }
+
+/* --- Clients et emprunts --- */
+
+/* Mot de passe provisoire : police à chasse fixe pour distinguer l, 1, I, O
+   et 0 lors de la recopie ; encadré pour attirer l'attention. */
+.credentials {
+  padding: 1rem;
+  border: 2px solid #1f3a5f;
+}
+
+.secret {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 1.1rem;
+  padding: 0.1rem 0.4rem;
+  background: #f0f0f0;
+}
+
+fieldset {
+  margin-bottom: 1rem;
+}
+
+.search-picker li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+}
