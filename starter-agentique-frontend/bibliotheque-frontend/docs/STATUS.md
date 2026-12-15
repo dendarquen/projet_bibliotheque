@@ -23,7 +23,7 @@ Dernière mise à jour : 2026-12-15
 ## Terminé
 
 - [x] Starter documentaire frontend (PROJECT, règles, ADR, contrat d'API)
-- [x] T1 — Dépendances validées et installées : `react`, `react-dom`, `react-router-dom` ; `vite`, `@vitejs/plugin-react`, `vitest`, `jsdom` (dev). Testing Library non installée (non validée) : les tests d'écran utilisent `react-dom` et `act`.
+- [x] T1 — Dépendances validées et installées : `react`, `react-dom`, `react-router-dom` ; `vite`, `@vitejs/plugin-react`, `vitest`, `jsdom`, `@testing-library/react` (+ `@testing-library/dom`, requis), `@testing-library/user-event` (dev ; Testing Library validée le 2026-12-15).
 - [x] T2 (socle) — Proxy `/api`, `.env` racine, seules les variables `VITE_*` exposées, en-têtes de sécurité du serveur de développement, pas de cartes de source en production
 - [x] T3 — `src/api/httpClient.js` : cookies, format d'erreur du contrat, délai maximal, crochet 401, réponses invalides, chemin d'API relatif obligatoire
 - [x] Conventions de navigation : chemins centralisés dans `src/paths.js`, gabarit `Layout` (lien actif annoncé), page 404
@@ -31,7 +31,7 @@ Dernière mise à jour : 2026-12-15
 
 ## Vérifications du jalon 2 (2026-12-15)
 
-- `npm test` : 22 tests réussis (client HTTP, construction des requêtes, écran catalogue en DOM simulé dont l'affichage littéral d'un titre contenant du HTML) ; aucun avertissement dans la console.
+- `npm test` : 24 tests réussis (client HTTP, construction des requêtes, écran catalogue avec Testing Library : recherche au clavier, pagination, alerte d'erreur, état de chargement annoncé, affichage littéral d'un titre contenant du HTML) ; aucun avertissement dans la console.
 - Contrôle d'intégration `tests/integration/` : 3 tests réussis contre le backend réel rempli par le seed, **à travers le proxy Vite** (catégories, livres disponibles et indisponibles, pagination, filtre). Commande : `INTEGRATION_API_ORIGIN=http://localhost:5173 npx vitest run tests/integration` (ignoré sans cette variable).
 - `npm run build` réussi ; aucun nom de secret dans `dist/`.
 - `npm audit` : 0 vulnérabilité.
@@ -43,5 +43,4 @@ Dernière mise à jour : 2026-12-15
 - `docs/api-contract.md` est partagé avec le backend : toute modification doit être reportée dans les deux projets.
 - Codes d'erreur propres au navigateur (`NETWORK_ERROR`, `TIMEOUT`, `INVALID_RESPONSE`) : hors contrat d'API, car jamais renvoyés par le serveur.
 - Pas de CSP sur le serveur de développement (incompatible avec le rechargement à chaud) ; la CSP d'ADR-003 relève du serveur de production, à décider.
-- Recherche sensible aux accents (« leonie » ne trouve pas « Léonie ») : l'extension PostgreSQL `unaccent` serait nécessaire, à décider.
 - Les questions ouvertes du backend (décompte d'un essai en échec, durées de conservation) peuvent changer les messages affichés en F4.

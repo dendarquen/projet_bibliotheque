@@ -94,6 +94,7 @@ Session     = (Sid VARCHAR, Sess JSON, Expire TIMESTAMPTZ);
 - `Nombre_Demande_Suggestion` : numéro de la demande dans la fenêtre glissante (1 à 3).
 - `Numero_National_Empreinte` : HMAC-SHA-256 du numéro national (clé dérivée de `DATA_ENCRYPTION_KEY`) pour rechercher et garantir l'unicité sans déchiffrer.
 - Suppression d'un client : à définir avec la politique de conservation (ADR-006) — anonymisation plutôt que suppression en cascade des emprunts.
+- Recherche du catalogue : insensible à la casse et aux accents grâce à l'extension standard `unaccent` (migration 002, décision du 2026-12-15).
 
 ## Calcul du quota de recommandations (F6)
 

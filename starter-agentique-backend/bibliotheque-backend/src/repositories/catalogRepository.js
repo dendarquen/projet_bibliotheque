@@ -28,17 +28,20 @@ function containsPattern(text) {
 // doivent plus apparaître dans le catalogue public.
 // La recherche porte sur le titre ET sur le nom des auteurs (prénom, nom, ou
 // « prénom nom »), comme attendu par un lecteur qui cherche « Léonie Martel ».
+// Pourquoi unaccent() des DEUX côtés (migration 002) : « leonie » doit trouver
+// « Léonie », et « Léonie » doit aussi trouver un nom saisi sans accent.
+// unaccent ne touche pas aux caractères d'échappement « \ » du motif : la
+// neutralisation des jokers % et _ reste valable.
 const FILTERS = `
   WHERE NOT l.retire
     AND ($1::smallint IS NULL OR l.id_categorie = $1)
     AND ($2::text IS NULL
-         OR l.titre ILIKE $2
+         OR unaccent(l.titre) ILIKE unaccent($2)
          OR EXISTS (SELECT 1
                       FROM ecrit ef
                       JOIN auteur af ON af.id_auteur = ef.id_auteur
                      WHERE ef.isbn = l.isbn
-                       AND (af.nom ILIKE $2 OR af.prenom ILIKE $2
-                            OR af.prenom || ' ' || af.nom ILIKE $2)))`;
+                       AND unaccent(af.prenom || ' ' || af.nom) ILIKE unaccent($2)))`;
 
 export async function countBooks({ categoryId, search }) {
   const { rows: [row] } = await getPool().query(

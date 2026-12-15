@@ -40,7 +40,7 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
 
   before(async () => {
     tempDatabase = await createTempDatabase();
-    assert.deepEqual(tempDatabase.applied, ['001_schema_initial.sql']);
+    assert.deepEqual(tempDatabase.applied, ['001_schema_initial.sql', '002_recherche_sans_accents.sql']);
     ownerUrl = tempDatabase.ownerUrl;
 
     appDb = new pg.Client({ connectionString: tempDatabase.appUrl });
@@ -97,6 +97,12 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
     it('ne peut pas supprimer ni modifier une table', async () => {
       await rejectsWithCode(appDb.query('DROP TABLE livre'), INSUFFICIENT_PRIVILEGE);
       await rejectsWithCode(appDb.query('ALTER TABLE livre ADD COLUMN x int'), INSUFFICIENT_PRIVILEGE);
+    });
+
+    it("peut utiliser unaccent (migration 002) mais pas supprimer l'extension", async () => {
+      const { rows: [row] } = await appDb.query("SELECT unaccent('Léonie Héliade') AS texte");
+      assert.equal(row.texte, 'Leonie Heliade');
+      await rejectsWithCode(appDb.query('DROP EXTENSION unaccent'), INSUFFICIENT_PRIVILEGE);
     });
 
     it("ne peut pas lire l'historique des migrations", async () => {

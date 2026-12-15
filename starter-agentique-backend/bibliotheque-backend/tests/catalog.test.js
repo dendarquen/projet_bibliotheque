@@ -80,6 +80,17 @@ describe('API catalogue (publique)', { skip }, () => {
     assert.deepEqual(byAuthor.body.items.map((item) => item.isbn).sort(), [isbnFor(1), isbnFor(2)].sort());
   });
 
+  it('ignore les accents dans les deux sens (migration 002)', async () => {
+    const withoutAccent = await request(app).get('/api/books').query({ q: 'leonie' });
+    assert.deepEqual(withoutAccent.body.items.map((item) => item.isbn).sort(), [isbnFor(1), isbnFor(2)].sort());
+    // « Héliade » est écrit avec accent dans le titre ; « heliade » doit le trouver.
+    const inTitle = await request(app).get('/api/books').query({ q: 'heliade' });
+    assert.deepEqual(inTitle.body.items.map((item) => item.isbn), [isbnFor(7)]);
+    // Et une saisie aux accents erronés (« CÎTÉ ») trouve quand même « Cité ».
+    const accentedQuery = await request(app).get('/api/books').query({ q: 'CÎTÉ' });
+    assert.deepEqual(accentedQuery.body.items.map((item) => item.isbn), [isbnFor(9)]);
+  });
+
   it('traite les jokers SQL comme du texte (pas de « tout le catalogue »)', async () => {
     for (const q of ['%', '_', '\\']) {
       const response = await request(app).get('/api/books').query({ q });

@@ -28,16 +28,17 @@ Dernière mise à jour : 2026-12-15
 ## Terminé
 
 - [x] Starter documentaire backend (PROJECT, règles, ADR, contrat d'API, modèle de données, menaces)
-- [x] T1 — Dépendances validées et installées : `express`, `pg`, `argon2` (validé le 2026-12-15) ; `supertest` (dev).
+- [x] T1 — Dépendances validées et installées : `express`, `pg`, `argon2`, `zod` (validés le 2026-12-15) ; `supertest` (dev).
 - [x] T2 (socle) — `config.js` (validation), limite de corps 10 ko, gestionnaire d'erreurs au format du contrat, `GET /api/health`, arrêt si la base est injoignable
-- [x] T4 — Migration `001_schema_initial.sql` (jalon 1) et jeu de données fictif reproductible `npm run db:seed` (jalon 2)
-- [x] T7 (partiel) — `GET /api/categories` et `GET /api/books` publics : recherche titre/auteur, filtre catégorie, pagination, disponibilité, livres retirés exclus, paramètres en liste blanche
+- [x] T4 — Migrations `001_schema_initial.sql` (jalon 1) et `002_recherche_sans_accents.sql` (extension `unaccent`, décision du 2026-12-15), jeu de données fictif reproductible `npm run db:seed` (jalon 2)
+- [x] T7 (partiel) — `GET /api/categories` et `GET /api/books` publics : recherche titre/auteur insensible à la casse et aux accents, filtre catégorie, pagination, disponibilité, livres retirés exclus, paramètres validés par un schéma zod strict (`src/schemas/`)
 - [x] Outils base : `db:roles`, `db:migrate`, `db:seed` (relançable sans doublon ; `--reset` pour une base propre ; interdit en production)
 - [x] Sécurité : `src/security/password.js` (Argon2id, profil OWASP) et `src/security/fieldCrypto.js` (AES-256-GCM + empreinte HMAC-SHA-256, sous-clés dérivées par HKDF)
 
 ## Vérifications du jalon 2 (2026-12-15)
 
-- `npm test` : 65 tests réussis sur une base PostgreSQL 17 jetable (conteneur Docker supprimé ensuite) ; sans `TEST_DATABASE_ADMIN_URL`, 23 tests unitaires réussis et les tests de base sont ignorés.
+- `npm test` : 67 tests réussis sur une base PostgreSQL 17 jetable (conteneur Docker supprimé ensuite) ; sans `TEST_DATABASE_ADMIN_URL`, 23 tests unitaires réussis et les tests de base sont ignorés.
+- Décisions du 2026-12-15 : recherche sans accents vérifiée dans les deux sens (« leonie » → « Léonie », « CÎTÉ » → « Cité ») ; migration 002 appliquée sur base vide ET sur une base déjà en 001, installée par le rôle propriétaire non superutilisateur ; le rôle de l'API utilise `unaccent()` sans pouvoir supprimer l'extension ; validation zod identique au comportement précédent (tests inchangés).
 - Seed : relance sans doublon (comptages identiques), `--reset` reproduit la même base, chaque scénario du planning est présent (exemplaire disponible/emprunté, livre sans exemplaire, livre retiré, historique clôturé, client sans historique, suggestions à plusieurs livres, quota à 3/3 et à 1/3), comptes de test vérifiés avec Argon2id, numéros nationaux chiffrés puis déchiffrés, toutes les données lisibles par le rôle de l'API, domaine `example.test` uniquement.
 - API catalogue : format du contrat, pagination complète sans doublon, disponibilité exacte, filtre, recherche insensible à la casse, jokers `%`/`_` neutralisés, tentative d'injection SQL sans effet (AB13), paramètres invalides → 400.
 - Chaîne réelle : `db:roles` → `db:migrate` → `db:seed` (×2, puis `--reset`) ; refus en `NODE_ENV=production` et avec un mot de passe de moins de 12 caractères.
@@ -58,8 +59,7 @@ Dernière mise à jour : 2026-12-15
 - `argon2` : le script de compilation du paquet est bloqué par npm (`npm install-scripts`) ; le paquet fonctionne avec ses binaires précompilés, aucune approbation n'est nécessaire sous Windows/Node 26. À revérifier sur la plateforme de production.
 - Le seed utilise le rôle propriétaire (`DATABASE_MIGRATION_URL`) car `--reset` exige `TRUNCATE`. Les suggestions d'un client ne sont générées que s'il n'en a aucune : relancer avec `--reset` pour recalculer les dates relatives (quota « en cours »).
 - Changer `DATA_ENCRYPTION_KEY` rend illisibles les numéros déjà chiffrés : relancer `db:seed -- --reset` en développement.
-- Validation des paramètres écrite à la main (`src/schemas/catalogQuery.js`) en attendant la validation de `zod`.
-- Toutes les tables sont dans la migration 001 ; la migration 002 prévue initialement n'existe pas.
+- Toutes les tables sont dans la migration 001 ; la migration 002 sert à l'extension `unaccent` (et non aux suggestions, comme prévu initialement). Le serveur PostgreSQL doit fournir les extensions standard (`contrib`), présentes dans les distributions usuelles.
 - `compte.mot_de_passe_hash` est obligatoire (MLD validé) ; le parcours « le client définit son mot de passe via un lien » (ADR-004) demandera une évolution du schéma.
 - Le rôle applicatif a `DELETE` sur toutes les tables ; à restreindre table par table au jalon 7.
 - Conditions de traitement des données d'OpenAI à vérifier avant tout essai avec des données réelles.

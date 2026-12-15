@@ -1,0 +1,22 @@
+-- =============================================================================
+-- Migration 002 — Recherche du catalogue insensible aux accents
+-- (décision du 2026-12-15)
+--
+-- Comment : active l'extension standard « unaccent » de PostgreSQL, qui fournit
+-- la fonction unaccent('Léonie') = 'Leonie'. La requête de recherche du
+-- catalogue l'applique au texte saisi ET aux colonnes comparées.
+-- Pourquoi : un lecteur qui tape « leonie » ou « helia » doit trouver
+-- « Léonie Martel » ou « Les Orbites d'Héliade » ; beaucoup de claviers et de
+-- saisies rapides omettent les accents.
+--
+-- Pourquoi une nouvelle migration plutôt que modifier la 001 : une migration
+-- appliquée ne change plus jamais (empreinte vérifiée par scripts/migrate.js).
+--
+-- Droits : unaccent est une extension « de confiance » (trusted) depuis
+-- PostgreSQL 13 ; le rôle propriétaire de la base peut donc l'installer sans
+-- être superutilisateur, ce qui préserve le principe du moindre privilège.
+-- Le rôle applicatif peut appeler unaccent() (fonctions exécutables par défaut)
+-- mais ne peut ni modifier ni supprimer l'extension.
+-- =============================================================================
+
+CREATE EXTENSION IF NOT EXISTS unaccent;
