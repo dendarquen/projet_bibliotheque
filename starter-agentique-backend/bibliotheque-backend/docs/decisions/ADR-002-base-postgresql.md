@@ -20,3 +20,5 @@ PostgreSQL ≥ 15, pilote `pg`, requêtes paramétrées uniquement, migrations S
 
 - Les écarts par rapport au MLD fourni ont été validés par l'humain le 2026-12-14 (voir tableau dans `docs/data-model.md`).
 - Un utilisateur PostgreSQL applicatif à droits restreints est créé ; le superutilisateur n'est jamais utilisé par l'API.
+- Versions vérifiées : 17 (base jetable, jalons 1 à 3) et 19 (instance locale de développement, jalons 1 à 5, le 2026-12-15).
+- Depuis PostgreSQL 18, une suppression bloquée par une clé `ON DELETE RESTRICT` renvoie le code 23001 (et non plus 23503) : l'API traite les deux comme un conflit (409).

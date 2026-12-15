@@ -7,7 +7,8 @@
 // Limite : le compteur est en mémoire, propre à chaque instance de l'API ; le
 // verrouillage par compte, lui, est partagé via la base.
 
-import rateLimit from 'express-rate-limit';
+// Export nommé : l'export par défaut est déprécié (avertissement au démarrage).
+import { rateLimit } from 'express-rate-limit';
 import { AppError } from '../errors.js';
 
 export function loginRateLimiter({ windowMs = 15 * 60 * 1000, limit = 20 } = {}) {

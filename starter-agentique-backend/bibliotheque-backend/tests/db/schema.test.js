@@ -22,12 +22,16 @@ import { createTempDatabase, skipWithoutDatabase as skip } from '../helpers/temp
 // pour répondre 409 (unicité) ou 400 (contrôle) ; un autre code serait un bug.
 const UNIQUE_VIOLATION = '23505';
 const FOREIGN_KEY_VIOLATION = '23503';
+// ON DELETE RESTRICT : 23001 depuis PostgreSQL 18, 23503 avant (ADR-002 : ≥ 15).
+const RESTRICT_VIOLATIONS = ['23001', '23503'];
 const CHECK_VIOLATION = '23514';
 const INSUFFICIENT_PRIVILEGE = '42501';
 
+// `code` peut être une liste quand le code dépend de la version de PostgreSQL.
 async function rejectsWithCode(promise, code) {
   await assert.rejects(promise, (error) => {
-    assert.equal(error.code, code, `SQLSTATE attendu ${code}, reçu ${error.code} (${error.message})`);
+    const expected = Array.isArray(code) ? code : [code];
+    assert.ok(expected.includes(error.code), `SQLSTATE attendu ${expected.join(' ou ')}, reçu ${error.code} (${error.message})`);
     return true;
   });
 }
@@ -227,7 +231,7 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
     });
 
     it('empêche la suppression physique d\'un livre ayant des emprunts', async () => {
-      await rejectsWithCode(appDb.query('DELETE FROM livre WHERE isbn = $1', [isbn]), FOREIGN_KEY_VIOLATION);
+      await rejectsWithCode(appDb.query('DELETE FROM livre WHERE isbn = $1', [isbn]), RESTRICT_VIOLATIONS);
     });
 
     it('compte le nombre de copies disponibles par livre', async () => {

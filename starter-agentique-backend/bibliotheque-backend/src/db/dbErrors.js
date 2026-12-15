@@ -8,6 +8,10 @@
 
 export const PG_UNIQUE_VIOLATION = '23505';
 export const PG_FOREIGN_KEY_VIOLATION = '23503';
+// Suppression bloquée par une clé étrangère ON DELETE RESTRICT. Pourquoi un
+// code distinct : depuis PostgreSQL 18, RESTRICT renvoie 23001 (et non plus
+// 23503 comme NO ACTION) ; les deux doivent devenir un 409 (vérifié sur 19).
+export const PG_RESTRICT_VIOLATION = '23001';
 
 export function isPgError(error, code) {
   return error?.code === code;

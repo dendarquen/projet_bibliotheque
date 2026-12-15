@@ -5,8 +5,8 @@ Dernière mise à jour : 2026-12-15
 ## En cours
 
 - [ ] Jalon 3 — authentification : contrôlé contre le backend réel ; relecture humaine attendue.
-- [ ] Jalon 4 — détail public d'un livre (`/catalogue/:isbn`), gestion des livres, exemplaires, auteurs et catégories (`/gestion/...`) : **écrit, tests d'interface réussis ; non contrôlé contre le backend réel** (`.env` racine vide).
-- [ ] Jalon 5 — clients (`/gestion/clients`), emprunts et retours (`/gestion/emprunts`), « Mes emprunts » (`/mon-espace`) : **écrit, tests d'interface réussis ; non contrôlé contre le backend réel**.
+- [ ] Jalon 4 — détail public d'un livre (`/catalogue/:isbn`), gestion des livres, exemplaires, auteurs et catégories (`/gestion/...`) : tests d'interface réussis, contrat contrôlé contre le backend réel (PostgreSQL 19) ; rendu navigateur non contrôlé ; relecture humaine attendue.
+- [ ] Jalon 5 — clients (`/gestion/clients`), emprunts et retours (`/gestion/emprunts`), « Mes emprunts » (`/mon-espace`) : tests d'interface réussis, parcours API réel via le proxy Vite réussi ; rendu navigateur non contrôlé ; relecture humaine attendue.
 - [ ] Validation par l'humain des ADR-001 à ADR-003 et du contrat d'API (catalogue public validé le 2026-12-15)
 
 ## À faire
@@ -31,8 +31,10 @@ Dernière mise à jour : 2026-12-15
 
 - `npm test` : 63 tests réussis (dont 11 du jalon 4 et 9 du jalon 5, Testing Library), aucun avertissement : erreurs de l'API affichées sous chaque champ (`aria-invalid` + `aria-describedby`), 409 affichés tels quels, suppression confirmée en deux temps, mot de passe provisoire affiché une seule fois et rien dans le stockage du navigateur, numéro national jamais prérempli ni renvoyé s'il n'est pas modifié, « Mes emprunts » sans identifiant de client, date du jour locale (pas UTC).
 - `npm run build` réussi ; `npm audit` : 0 vulnérabilité.
-- Test de compatibilité du contrat étendu (`tests/integration/` : détail d'un livre, auteurs, `includeRetired` refusé à un visiteur) — **non exécuté** faute de backend en marche.
-- **Non vérifié** : parcours réels contre l'API (création de livre et d'exemplaires, prêt, retour, inscription d'un client) et rendu dans un navigateur.
+- Contrôle sur le backend réel (PostgreSQL 19, base du `.env` racine, seed `--reset`) le 2026-12-15 : `INTEGRATION_API_ORIGIN=http://localhost:5173 npx vitest run` → **69 tests réussis** (dont les 6 de compatibilité du contrat `tests/integration/`, à travers le proxy Vite).
+- Parcours réel du jalon 5 via le proxy Vite (inscription, prêt, connexion du client, « Mes emprunts », retour) : réussi ; détail dans `STATUS.md` du backend.
+- `npm run build` : réussi, avec un avertissement de taille (un fichier JavaScript > 500 ko après minification) ; à traiter en T12 (découpage par `import()` dynamique).
+- **Non vérifié** : rendu et saisie des écrans des jalons 4 et 5 dans un navigateur (les parcours sont couverts par Testing Library et par l'API réelle).
 
 ## Vérifications du jalon 3 (2026-12-15)
 
@@ -48,7 +50,7 @@ Dernière mise à jour : 2026-12-15
 - `npm run build` réussi ; aucun nom de secret dans `dist/`.
 - `npm audit` : 0 vulnérabilité.
 - Rendu réel contrôlé dans Microsoft Edge (mode sans interface) sur la chaîne complète base jetable → seed → API → proxy Vite : liste, disponibilité « Disponible / Indisponible », recherche par auteur, pagination (« Page 2 sur 2 »), lien actif ; police des champs de formulaire corrigée à cette occasion.
-- **Non vérifié** : l'instance PostgreSQL de développement du projet (`.env` racine encore vide au 2026-12-15) ; navigation au clavier et lecteur d'écran (revue d'accessibilité prévue au jalon 7).
+- **Non vérifié** à l'époque : l'instance PostgreSQL de développement du projet (contrôlée depuis, voir jalons 4 et 5) ; navigation au clavier et lecteur d'écran (revue d'accessibilité prévue au jalon 7).
 
 ## Points d'attention
 

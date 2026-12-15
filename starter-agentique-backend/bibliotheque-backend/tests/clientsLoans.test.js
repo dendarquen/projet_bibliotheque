@@ -149,6 +149,7 @@ describe('Clients et emprunts', { skip }, () => {
       assert.equal(sameEmail.status, 409);
       assert.ok(sameEmail.body.error.fields.email);
       const librarianEmail = await librarian().post('/api/clients', { ...newClient, nationalNumber: '99.13.21-021.64', email: LIBRARIAN_EMAIL });
+      assert.equal(librarianEmail.status, 409);
       assert.ok(librarianEmail.body.error.fields.email);
       // Même numéro écrit autrement : même empreinte, donc doublon.
       const sameNumber = await librarian().post('/api/clients', { ...newClient, nationalNumber: '99132002095', email: 'autre@example.test' });

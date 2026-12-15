@@ -1,13 +1,12 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-15
+Dernière mise à jour : 2026-12-15 (vérification PostgreSQL 19)
 
 ## En cours
 
 - [ ] Jalon 3 — API de base et authentification : vérifié sur une base jetable (PostgreSQL 17) ; relecture humaine attendue.
-- [ ] Jalon 4 — Catalogue, auteurs, catégories, exemplaires (T7 suite, T8) : **code et tests écrits, tests unitaires réussis ; tests d'intégration NON exécutés** (base locale PostgreSQL 19 choisie le 2026-12-15, `.env` racine encore vide).
-- [ ] Jalon 5 — Clients, emprunts et retours (T9, T10) : **code et tests écrits, tests unitaires réussis ; tests d'intégration NON exécutés** (même raison). Commencé à la demande de l'humain avant la vérification du jalon 4.
-- [ ] À faire dès que le `.env` est renseigné : `npm test` sur PostgreSQL 19 (`tests/catalogAdmin.test.js`, `tests/clientsLoans.test.js` et suites existantes), chaîne réelle `db:roles` → `db:migrate` → `db:seed -- --reset` → serveur, contrôle via le proxy Vite, puis ADR-002 « vérifié sur 19 ».
+- [ ] Jalon 4 — Catalogue, auteurs, catégories, exemplaires (T7 suite, T8) : vérifié sur PostgreSQL 19 (base locale du `.env` racine) ; relecture humaine attendue.
+- [ ] Jalon 5 — Clients, emprunts et retours (T9, T10) : vérifié sur PostgreSQL 19 ; relecture humaine attendue.
 - [ ] Validation par l'humain des ADR-001, ADR-004 à ADR-006 et du contrat d'API (ADR-002, ADR-003 et MLD complété validés le 2026-12-14 ; catalogue public validé le 2026-12-15)
 
 ## À faire
@@ -40,7 +39,21 @@ Dernière mise à jour : 2026-12-15
 - Jalon 5 : `src/domain/nationalNumber.js` (modulo 97, masquage) ; `clientService` (chiffrement + empreinte, fiche et compte créés ensemble, mot de passe provisoire renvoyé une fois et jamais journalisé) ; `loanService` (date du jour lue en base, verrou de l'exemplaire, `SKIP LOCKED` pour le choix automatique, index unique en dernier rempart → 409) ; routes `src/routes/clientsLoans.js` ; `DATA_ENCRYPTION_KEY` désormais obligatoire au démarrage de l'API.
 - Seed : clés modulo 97 des numéros nationaux fictifs corrigées (mois 13 conservé) ; relancer `npm run db:seed -- --reset` sur une base existante.
 - `node --test` sans base : 42 tests réussis (dont ISBN, numéro national, schémas). `npm audit` : 0 vulnérabilité.
-- **Non vérifié** : tous les tests d'intégration des jalons 4 et 5 (droits 401/403, ISBN, retrait, 409, accès horizontal, numéro masqué, emprunts concurrents, dates, retours) — ils sont écrits et s'exécuteront sur PostgreSQL 19 dès que `TEST_DATABASE_ADMIN_URL` sera renseigné.
+
+### Vérification sur PostgreSQL 19 (2026-12-15)
+
+- `.env` racine contrôlé sans afficher de valeur (chargeurs de `config.js`, cohérence des URL, rôles et bases distincts, `VITE_API_BASE_URL` relatif, proxy Vite aligné sur `PORT`).
+- `npm test` : **147 tests réussis, 0 ignoré**, dont `tests/catalogAdmin.test.js`, `tests/clientsLoans.test.js` et les suites schéma, seed, catalogue et authentification (bases et rôles temporaires).
+- Défauts trouvés et corrigés à cette occasion :
+  - `findDuplicates` : l'e-mail du compte bibliothécaire (sans fiche client, `id_client` NULL) n'était pas détecté à la création d'un client (`NULL IS DISTINCT FROM NULL` est faux) ; test renforcé (statut 409 exigé).
+  - PostgreSQL ≥ 18 renvoie 23001 (`restrict_violation`) pour une clé `ON DELETE RESTRICT` : ajouté à `dbErrors.js` et traduit en 409 dans `catalogAdminService` ; le test de schéma accepte 23001 ou 23503 (ADR-002 mis à jour).
+  - `express-rate-limit` : export nommé `rateLimit` (l'export par défaut, déprécié, affichait un avertissement au démarrage ; aucune dépendance modifiée).
+- Chaîne réelle : `db:roles` (base `bibliotheque`, rôles `bibliotheque_owner` / `bibliotheque_app`) → `db:migrate` (001 à 003) → `db:seed -- --reset` → API ; parcours à travers le proxy Vite : visiteur 401, liste des clients sans numéro national, inscription (201, `no-store`, mot de passe provisoire), numéro masqué, doublon de l'e-mail bibliothécaire 409, emprunt, connexion du nouveau client, `/api/me` et `/api/me/loans`, client sur `/api/clients` 403, paramètre `clientId` 400, retour puis second retour 409, écriture d'origine étrangère ou sans `Origin` 403.
+- Journal du serveur réel : aucun e-mail, mot de passe, numéro national ni cookie.
+- Fuseau du serveur PostgreSQL : Europe/Paris (mêmes règles qu'Europe/Brussels, donc `current_date` correct).
+- `npm audit` : 0 vulnérabilité.
+- **Non vérifié** : rendu des écrans des jalons 4 et 5 dans un navigateur ; derrière un vrai proxy inverse (`TRUST_PROXY`) et en HTTPS réel.
+- Le parcours a laissé dans la base de développement un client fictif « Parcours Test » (`parcours.*@example.test`) avec un emprunt rendu ; `npm run db:seed -- --reset` le supprime.
 
 ## Vérifications du jalon 3 (2026-12-15)
 

@@ -49,13 +49,17 @@ export async function findClientById(clientId, db = getPool()) {
 // Pourquoi chercher l'e-mail aussi dans compte : l'e-mail du client est son
 // identifiant de connexion ; il ne doit pas déjà servir à un autre compte
 // (bibliothécaire compris). `exceptClientId` exclut la fiche modifiée.
+// Pourquoi « $3 IS NULL OR … » et pas seulement « IS DISTINCT FROM $3 » : à la
+// création, $3 est NULL ; or le compte bibliothécaire a aussi id_client NULL, et
+// « NULL IS DISTINCT FROM NULL » est faux : son e-mail échappait au contrôle.
 export async function findDuplicates(db, { email, fingerprint, exceptClientId = null }) {
   const { rows: [row] } = await db.query(
-    `SELECT EXISTS (SELECT 1 FROM client WHERE adresse_mail = $1 AND id_client IS DISTINCT FROM $3)
-         OR EXISTS (SELECT 1 FROM compte WHERE email = $1 AND id_client IS DISTINCT FROM $3) AS email_taken,
+    `SELECT EXISTS (SELECT 1 FROM client WHERE adresse_mail = $1 AND ($3::uuid IS NULL OR id_client <> $3))
+         OR EXISTS (SELECT 1 FROM compte WHERE email = $1
+                                           AND ($3::uuid IS NULL OR id_client IS DISTINCT FROM $3)) AS email_taken,
             ($2::text IS NOT NULL AND EXISTS (SELECT 1 FROM client
                                                WHERE numero_national_empreinte = $2
-                                                 AND id_client IS DISTINCT FROM $3)) AS national_number_taken`,
+                                                 AND ($3::uuid IS NULL OR id_client <> $3))) AS national_number_taken`,
     [email, fingerprint ?? null, exceptClientId],
   );
   return row;

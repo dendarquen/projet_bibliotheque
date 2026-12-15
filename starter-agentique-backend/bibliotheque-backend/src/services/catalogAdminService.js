@@ -7,7 +7,7 @@
 // Pourquoi les droits ne sont PAS vérifiés ici : la route applique
 // requireRole('bibliothecaire') avant d'appeler le service (AB2).
 
-import { isPgError, PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION } from '../db/dbErrors.js';
+import { isPgError, PG_FOREIGN_KEY_VIOLATION, PG_RESTRICT_VIOLATION, PG_UNIQUE_VIOLATION } from '../db/dbErrors.js';
 import { withTransaction } from '../db/pool.js';
 import { isbnEquivalents } from '../domain/isbn.js';
 import { AppError } from '../errors.js';
@@ -46,7 +46,9 @@ const invalid = (fields) => new AppError(400, 'VALIDATION_ERROR', 'Données inva
 // Traduit une violation de contrainte survenue malgré les vérifications
 // (course entre deux requêtes) ; toute autre erreur reste inattendue (500).
 function translateConstraintError(error, message) {
-  if (isPgError(error, PG_UNIQUE_VIOLATION) || isPgError(error, PG_FOREIGN_KEY_VIOLATION)) {
+  // 23001 : suppression simultanée à un premier emprunt (RESTRICT, PostgreSQL ≥ 18).
+  if (isPgError(error, PG_UNIQUE_VIOLATION) || isPgError(error, PG_FOREIGN_KEY_VIOLATION)
+    || isPgError(error, PG_RESTRICT_VIOLATION)) {
     throw conflict(message);
   }
   throw error;
