@@ -42,6 +42,9 @@ Toute sécurité réelle se joue ici, au backend : un attaquant peut contourner 
 <!-- Proposées : à confirmer une fois package.json validé. -->
 
 - Installer : `npm ci`
+- Créer la base et ses rôles (une fois, compte administrateur) : `npm run db:roles`
+- Appliquer les migrations : `npm run db:migrate`
+- Générer les données fictives : `npm run db:seed` (relançable) ou `npm run db:seed -- --reset` (base propre)
 - Lancer (dev) : `npm run dev`
 - Tester : `npm test`
 - Audit des dépendances : `npm audit`

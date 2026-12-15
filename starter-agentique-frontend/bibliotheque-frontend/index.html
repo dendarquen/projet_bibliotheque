@@ -1,0 +1,18 @@
+<!doctype html>
+<!--
+  Page hôte de l'application monopage.
+  Pourquoi aucun script ni style en ligne : la CSP de production (ADR-003)
+  interdit 'unsafe-inline' ; tout le code passe par des fichiers chargés depuis
+  la même origine.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bibliothèque</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

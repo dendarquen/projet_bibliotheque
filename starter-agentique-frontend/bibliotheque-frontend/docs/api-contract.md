@@ -35,6 +35,9 @@ Statut : **proposé — à valider**. Ce fichier est identique dans les deux pro
 |---|---|---|
 | GET | `/api/health` | `{ "status": "ok" }` — aucune information de version ni de configuration |
 | POST | `/api/auth/login` | Corps `{ email, password }` → 200 `{ user }` + cookie ; 401 générique ; 429 si trop d'échecs |
+| GET | `/api/categories`, `/api/books`, `/api/books/:isbn`, `/api/authors` | Consultation du catalogue (voir « Catalogue »), en lecture seule |
+
+Pourquoi la consultation du catalogue est publique (décision du 2026-12-15) : elle ne contient aucune donnée personnelle, et toute modification reste réservée au bibliothécaire. Les livres retirés n'y apparaissent pas.
 
 ## Session
 
@@ -47,15 +50,15 @@ Statut : **proposé — à valider**. Ce fichier est identique dans les deux pro
 
 | Méthode | Route | Rôle | Description |
 |---|---|---|---|
-| GET | `/api/categories` | tous | Liste des catégories |
-| GET | `/api/books?q=&category=&page=` | tous | Livres paginés `{ isbn, title, category, authors[], available }` |
-| GET | `/api/books/:isbn` | tous | Détail d'un livre |
+| GET | `/api/categories` | public | Liste triée par nom : `{ "items": [{ "id": 1, "name": "Roman" }] }` |
+| GET | `/api/books?q=&category=&page=&pageSize=` | public | Livres non retirés, paginés, triés par titre : `{ isbn, title, category, authors[], available }`. `q` (≤ 100 caractères) cherche dans le titre et le nom des auteurs ; `category` est l'`id` d'une catégorie ; `available` vaut `true` si au moins un exemplaire est disponible. Paramètre inconnu ou invalide → 400 |
+| GET | `/api/books/:isbn` | public | Détail d'un livre |
 | POST | `/api/books` | bibliothécaire | Crée `{ isbn, title, categoryId, authorIds[] }` |
 | PUT | `/api/books/:isbn` | bibliothécaire | Modifie |
 | DELETE | `/api/books/:isbn` | bibliothécaire | Retire (409 si emprunts liés → marqué retiré) |
 | GET | `/api/books/:isbn/copies` | bibliothécaire | Liste les exemplaires et leur disponibilité |
 | POST | `/api/books/:isbn/copies` | bibliothécaire | Crée `{ copyNumber, publisher }` |
-| GET | `/api/authors?q=` | tous | Auteurs |
+| GET | `/api/authors?q=` | public | Auteurs |
 | POST | `/api/authors` | bibliothécaire | Crée `{ lastName, firstName }` |
 | PUT | `/api/authors/:id` | bibliothécaire | Modifie |
 

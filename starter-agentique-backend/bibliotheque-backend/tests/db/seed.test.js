@@ -1,0 +1,133 @@
+// Tests d'intégration du générateur de données fictives (validation du jalon 2).
+//
+// Vérifie sur une base jetable : relance sans doublon, remise à zéro propre,
+// présence de chaque scénario exigé par le planning, comptes de test
+// utilisables, numéros nationaux chiffrés et lisibilité par le rôle de l'API.
+
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+import pg from 'pg';
+import { CLIENTS, LIBRARIAN_EMAIL, isbnFor } from '../../src/db/seed/dataset.js';
+import { countRows, seedDatabase, seedUuid } from '../../src/db/seed/seedDatabase.js';
+import { createFieldCrypto } from '../../src/security/fieldCrypto.js';
+import { verifyPassword } from '../../src/security/password.js';
+import { createTempDatabase, createTestSeedSecrets, skipWithoutDatabase as skip } from '../helpers/tempDatabase.js';
+
+describe('Générateur de données fictives', { skip }, () => {
+  const secrets = createTestSeedSecrets();
+  let tempDatabase;
+  let appDb;
+  let firstCounts;
+
+  before(async () => {
+    tempDatabase = await createTempDatabase();
+    firstCounts = await seedDatabase({ connectionString: tempDatabase.ownerUrl, ...secrets });
+    // Lectures faites avec le rôle de l'API : prouve que les données générées
+    // lui sont bien accessibles.
+    appDb = new pg.Client({ connectionString: tempDatabase.appUrl });
+    await appDb.connect();
+  });
+
+  after(async () => {
+    await appDb?.end();
+    await tempDatabase?.drop();
+  });
+
+  async function scalar(sql, params) {
+    const { rows: [row] } = await appDb.query(sql, params);
+    return Object.values(row)[0];
+  }
+
+  it('remplit chaque table', () => {
+    for (const [table, total] of Object.entries(firstCounts)) {
+      assert.ok(total > 0, `table ${table} vide`);
+    }
+  });
+
+  it('peut être relancé sans créer de doublon', async () => {
+    const secondCounts = await seedDatabase({ connectionString: tempDatabase.ownerUrl, ...secrets });
+    assert.deepEqual(secondCounts, firstCounts);
+  });
+
+  it('produit une base propre et identique avec --reset', async () => {
+    const resetCounts = await seedDatabase({ connectionString: tempDatabase.ownerUrl, ...secrets, reset: true });
+    assert.deepEqual(resetCounts, firstCounts);
+  });
+
+  it('contient des exemplaires disponibles et des exemplaires empruntés', async () => {
+    assert.ok(Number(await scalar('SELECT count(*) FROM exemplaire_disponibilite WHERE disponible')) > 0);
+    assert.ok(Number(await scalar('SELECT count(*) FROM exemplaire_disponibilite WHERE NOT disponible')) > 0);
+  });
+
+  it('couvre les cas de disponibilité par livre', async () => {
+    const availability = async (n) =>
+      (await appDb.query('SELECT * FROM livre_disponibilite WHERE isbn = $1', [isbnFor(n)])).rows[0];
+    const partlyLoaned = await availability(1);
+    assert.equal(Number(partlyLoaned.exemplaires_disponibles), 2, 'livre 1 : 1 copie sortie sur 3');
+    assert.equal(Number((await availability(4)).exemplaires_disponibles), 0, 'livre 4 : toutes les copies sorties');
+    assert.equal(Number((await availability(9)).exemplaires_total), 0, 'livre 9 : aucun exemplaire');
+    assert.equal(await scalar('SELECT retire FROM livre WHERE isbn = $1', [isbnFor(19)]), true, 'livre 19 retiré');
+  });
+
+  it('contient un historique de prêts clôturés et un client sans historique', async () => {
+    assert.ok(Number(await scalar('SELECT count(*) FROM concerne WHERE date_retour IS NOT NULL')) > 0);
+    const chloe = seedUuid('client:chloe');
+    assert.equal(Number(await scalar('SELECT count(*) FROM emprunt WHERE id_client = $1', [chloe])), 0);
+    assert.equal(Number(await scalar('SELECT count(*) FROM suggestions WHERE id_client = $1', [chloe])), 0);
+  });
+
+  it('contient un quota totalement consommé et un quota partiellement consommé', async () => {
+    const quotaUsed = (clientKey) =>
+      scalar(
+        "SELECT count(*)::int FROM suggestions WHERE id_client = $1 AND date_heure > now() - interval '24 hours'",
+        [seedUuid(`client:${clientKey}`)],
+      );
+    assert.equal(await quotaUsed('alice'), 3);
+    assert.equal(await quotaUsed('bruno'), 1);
+  });
+
+  it('lie des suggestions à plusieurs livres', async () => {
+    const maxBooks = await scalar('SELECT max(n)::int FROM (SELECT count(*) AS n FROM associer GROUP BY id_suggestion) t');
+    assert.ok(maxBooks >= 2);
+  });
+
+  it('crée des comptes de test utilisables, un par client et un bibliothécaire', async () => {
+    const { rows } = await appDb.query('SELECT email, role, mot_de_passe_hash, id_client FROM compte');
+    assert.equal(rows.length, Object.keys(CLIENTS).length + 1);
+    const librarian = rows.find((row) => row.email === LIBRARIAN_EMAIL);
+    assert.equal(librarian.role, 'bibliothecaire');
+    assert.equal(await verifyPassword(librarian.mot_de_passe_hash, secrets.accountPassword), true);
+    // Chaque compte client pointe vers une fiche existante (clé étrangère).
+    for (const row of rows.filter((account) => account.role === 'client')) {
+      assert.equal(Number(await scalar('SELECT count(*) FROM client WHERE id_client = $1', [row.id_client])), 1);
+    }
+  });
+
+  it('stocke le numéro national chiffré, déchiffrable avec la clé, avec une empreinte cohérente', async () => {
+    const crypto = createFieldCrypto(secrets.encryptionKey);
+    const { rows: [alice] } = await appDb.query(
+      'SELECT numero_national_chiffre, numero_national_empreinte FROM client WHERE id_client = $1',
+      [seedUuid('client:alice')],
+    );
+    assert.ok(!alice.numero_national_chiffre.toString('latin1').includes('99.13'));
+    assert.equal(crypto.decrypt(alice.numero_national_chiffre), CLIENTS.alice.numeroNational);
+    assert.equal(alice.numero_national_empreinte, crypto.fingerprint(CLIENTS.alice.numeroNational));
+  });
+
+  it("n'utilise que le domaine réservé example.test", async () => {
+    const { rows } = await appDb.query(
+      "SELECT email FROM compte WHERE email NOT LIKE '%@example.test' UNION ALL SELECT adresse_mail FROM client WHERE adresse_mail NOT LIKE '%@example.test'",
+    );
+    assert.equal(rows.length, 0);
+  });
+
+  it('renvoie des comptages cohérents avec la base', async () => {
+    const owner = new pg.Client({ connectionString: tempDatabase.ownerUrl });
+    await owner.connect();
+    try {
+      assert.deepEqual(await countRows(owner), firstCounts);
+    } finally {
+      await owner.end();
+    }
+  });
+});

@@ -1,0 +1,45 @@
+// Tests de la validation de configuration.
+// Pourquoi : une configuration fautive doit bloquer le démarrage avec un message
+// utile, sans jamais recopier une valeur qui pourrait être un secret.
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { ConfigError, loadAppConfig } from '../src/config.js';
+
+const validEnv = {
+  NODE_ENV: 'test',
+  PORT: '3000',
+  FRONTEND_ORIGIN: 'http://localhost:5173',
+  DATABASE_URL: 'postgres://app:motdepassefictif@localhost:5432/bibliotheque',
+};
+
+describe('loadAppConfig', () => {
+  it('accepte une configuration complète', () => {
+    const config = loadAppConfig(validEnv);
+    assert.equal(config.port, 3000);
+    assert.equal(config.frontendOrigin, 'http://localhost:5173');
+    assert.ok(Object.isFrozen(config));
+  });
+
+  it('liste toutes les variables manquantes en une fois', () => {
+    assert.throws(
+      () => loadAppConfig({}),
+      (error) =>
+        error instanceof ConfigError &&
+        error.message.includes('FRONTEND_ORIGIN') &&
+        error.message.includes('DATABASE_URL'),
+    );
+  });
+
+  it("refuse une origine frontend avec chemin (elle servira à CORS et au contrôle d'Origin)", () => {
+    assert.throws(() => loadAppConfig({ ...validEnv, FRONTEND_ORIGIN: 'http://localhost:5173/app' }), ConfigError);
+  });
+
+  it("n'affiche jamais la valeur d'une URL invalide", () => {
+    const secretLike = 'mysql://root:SuperSecret@host/db';
+    assert.throws(
+      () => loadAppConfig({ ...validEnv, DATABASE_URL: secretLike }),
+      (error) => error instanceof ConfigError && !error.message.includes('SuperSecret'),
+    );
+  });
+});

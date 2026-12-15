@@ -1,0 +1,138 @@
+/* Styles de base communs.
+   Pourquoi une feuille externe plutôt que des styles en ligne : la CSP de
+   production (ADR-003) interdit 'unsafe-inline'.
+   Pourquoi des couleurs à fort contraste : lisibilité pour tous, y compris
+   les personnes malvoyantes (accessibilité). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  color: #1a1a1a;
+  background: #ffffff;
+}
+
+.site-header {
+  padding: 1rem 1.5rem;
+  background: #1f3a5f;
+}
+
+.site-title {
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Pourquoi un contour visible : la navigation au clavier doit toujours
+   montrer quel élément a le focus. */
+a:focus-visible {
+  outline: 3px solid #f2b705;
+  outline-offset: 2px;
+}
+
+.site-main {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.site-header nav {
+  display: flex;
+  gap: 1.5rem;
+  align-items: baseline;
+}
+
+.site-link {
+  color: #ffffff;
+}
+
+/* Rubrique courante soulignée : repère visuel en plus de aria-current. */
+.site-link[aria-current='page'] {
+  text-decoration-thickness: 3px;
+}
+
+/* --- Catalogue --- */
+
+.catalog-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.book-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.book-card {
+  border: 1px solid #c4c4c4;
+  border-radius: 6px;
+  padding: 1rem;
+}
+
+.book-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+.book-meta {
+  margin: 0 0 0.5rem;
+  color: #4a4a4a;
+}
+
+/* Couleurs choisies pour un contraste suffisant (texte foncé sur fond clair) ;
+   le texte « Disponible / Indisponible » porte l'information, la couleur
+   n'est qu'un repère supplémentaire. */
+.availability {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.availability-yes {
+  background: #dff3e4;
+  color: #145a2a;
+}
+
+.availability-no {
+  background: #fbe4e4;
+  color: #8a1c1c;
+}
+
+.pagination {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.error-message {
+  color: #8a1c1c;
+  font-weight: 600;
+}
+
+/* Pourquoi : par défaut, les navigateurs donnent aux champs et boutons une
+   police plus petite que le texte ; les aligner sur la page améliore la
+   lisibilité et la cohérence du formulaire. */
+button,
+input,
+select {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #f2b705;
+  outline-offset: 2px;
+}
