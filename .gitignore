@@ -1,1 +1,6 @@
 .venv
+
+# Configuration locale et secrets partagés
+.env
+.env.*
+!.env.example

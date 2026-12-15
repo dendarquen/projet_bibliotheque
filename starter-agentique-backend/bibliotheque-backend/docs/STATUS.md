@@ -4,7 +4,7 @@ Dernière mise à jour : 2026-12-14
 
 ## En cours
 
-- [ ] Validation par l'humain des ADR-001 à ADR-006, du MLD complété et du contrat d'API
+- [ ] Validation par l'humain des ADR-001, ADR-004 à ADR-006 et du contrat d'API (ADR-002, ADR-003 et MLD complété validés le 2026-12-14)
 
 ## À faire
 
@@ -33,6 +33,7 @@ Dernière mise à jour : 2026-12-14
 ## Points d'attention
 
 - Questions ouvertes : décompte d'un essai en échec OpenAI (ADR-003) ; nécessité du numéro national et durées de conservation (ADR-006) ; MFA pour les bibliothécaires (ADR-004).
-- Les écarts avec le MLD fourni dans `schema_mld_bd.docx` (`docs/data-model.md`) doivent être validés avant T4.
+- Les écarts avec le MLD fourni dans `schema_mld_bd.pdf` (`docs/data-model.md`) ont été validés le 2026-12-14 : T4 peut démarrer.
+- 2026-12-14 : documentation réalignée sur la nouvelle version de `schema_mld_bd.pdf` (9 relations : ajout de `Exemplaires`, `Concerne`, `Suggestions`, `Associer` ; `nombre_demande_suggestion` en `INT`).
 - Conditions de traitement des données d'OpenAI à vérifier avant tout essai avec des données réelles.
 - Le cookie `SameSite=Strict` impose frontend et API sur le même site (ou proxy de développement Vite) : à confirmer avec le projet frontend.

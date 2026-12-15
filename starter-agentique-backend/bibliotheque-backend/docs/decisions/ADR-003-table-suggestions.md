@@ -1,11 +1,11 @@
 # ADR-003 — Table Suggestions et quota de 3 essais par 24 heures
 
-Date: 2026-12-14 · Statut : proposé, à valider
+Date : 2026-12-14 · Statut : accepté pour la structure des tables (validé par l'humain le 2026-12-14) ; question ouverte sur le décompte d'un essai en échec
 
 ## Contexte
 
 Le nouveau schéma introduit explicitement la table `Suggestions` avec
-`id_suggestion`, `Date_heure`, `nombre_demande_suggestion` et `#Numero_National`.
+`id_suggestion INT`, `Date_heure DATETIME`, `nombre_demande_suggestion INT` et `#Numero_National`.
 La relation `Associer (#ISBN, #id_suggestion)` relie les suggestions aux livres proposés.
 Un client peut effectuer au maximum 3 essais par 24 heures ; au-delà, il doit attendre
 la fin du délai.

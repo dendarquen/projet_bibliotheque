@@ -38,7 +38,7 @@ Principe : **toute sécurité réelle se joue au backend**. Le frontend n'apport
 - Autorisation vérifiée à chaque requête, par rôle (`client`, `bibliothecaire`) et par propriété de l'objet (un client n'accède qu'à ses emprunts et suggestions).
 - L'identité vient toujours de la session, jamais d'un paramètre de requête ou du corps.
 - Un objet qui n'appartient pas à l'utilisateur renvoie 404 (ne pas révéler son existence).
-- Identifiants exposés non prédictibles (UUID) pour les clients, emprunts et suggestions.
+- Identifiants exposés non prédictibles (UUID) pour les clients et les emprunts. Les suggestions gardent l'entier `id_suggestion` du MLD : elles ne sont accessibles que via `/api/me/recommendations`, filtrées sur le client de la session.
 
 ## Configuration (A02)
 
@@ -71,7 +71,7 @@ Principe : **toute sécurité réelle se joue au backend**. Le frontend n'apport
 ## Conception (A06)
 
 - Chaque fonctionnalité sensible a ses cas d'abus dans `docs/threat-model.md`, testés.
-- Règles métier appliquées côté serveur : quota de 3 recommandations / 24 h glissantes, unicité d'un emprunt en cours par livre.
+- Règles métier appliquées côté serveur : quota de 3 recommandations / 24 h glissantes, unicité d'un emprunt en cours par exemplaire (`Concerne`).
 - Limitation de débit sur la connexion, les recommandations et la remontée d'erreurs client.
 - Taille des corps de requête limitée (ex. 10 ko).
 

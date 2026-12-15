@@ -1,46 +1,46 @@
 # Modèle de données
 
-Statut : **MLD complété proposé — à valider par l'humain** (ADR-002, ADR-003, ADR-004, ADR-006).
+Statut : **MLD complété validé par l'humain le 2026-12-14** (ADR-002, ADR-003, ADR-004, ADR-006).
 
-## MLD fourni — schema_mld_bd.docx (référence modifiée, non modifié)
+## MLD fourni — schema_mld_bd.pdf (référence, non modifié)
 
-La table `Suggestions` est explicitement introduite dans l'analyse du schéma :
-elle contient l'identifiant entier de la suggestion, sa date-heure, le nombre de demandes
-de suggestion et le lien vers le client. La relation `Associer` relie directement chaque
-suggestion aux livres proposés.
+Le schéma de référence comprend neuf relations. Un livre (titre) possède plusieurs
+`Exemplaires` ; un `Emprunt` concerne un ou plusieurs exemplaires via `Concerne`, qui porte
+la date de retour. La table `Suggestions` enregistre chaque demande de recommandation d'un
+client et la relation `Associer` la relie aux livres proposés.
 
 ```text
-Client   = (Numero_National VARCHAR(50), Nom VARCHAR(50), Prenom VARCHAR(50),
-            Adresse VARCHAR(50), _Rue VARCHAR(50), _Numero VARCHAR(50),
-            _Code_Postal VARCHAR(50), _Commune VARCHAR(50), Adresse_mail VARCHAR(50));
-Livre    = (ISBN VARCHAR(50), Titre VARCHAR(50), Auteur_1_n_ VARCHAR(50),
-            Categorie VARCHAR(50));
-Auteur   = (Id VARCHAR(50), Nom VARCHAR(50), Prenom VARCHAR(50));
-Emprunt  = (Numero_emprunt VARCHAR(50), Date_Emprunt VARCHAR(50),
-            #Numero_National);
+Client      = (Numero_National VARCHAR(50), Nom VARCHAR(50), Prenom VARCHAR(50),
+               Adresse VARCHAR(50), _Rue VARCHAR(50), _Numero VARCHAR(50),
+               _Code_Postal VARCHAR(50), _Commune VARCHAR(50), Adresse_mail VARCHAR(50));
+Livre       = (ISBN VARCHAR(50), Titre VARCHAR(50), Auteur_1_n_ VARCHAR(50),
+               Categorie VARCHAR(50));
+Auteur      = (Id VARCHAR(50), Nom VARCHAR(50), Prenom VARCHAR(50));
+Emprunt     = (Numero_emprunt VARCHAR(50), Date_Emprunt VARCHAR(50),
+               #Numero_National);
 Exemplaires = (Numero_exemplaire INT, maison_edition VARCHAR(50), #ISBN);
-Ecrit    = (#ISBN, #Id);
-Concerne = (#Numero_emprunt, #Numero_exemplaire, Date_retour_0_1_ VARCHAR(50));
 Suggestions = (id_suggestion INT, Date_heure DATETIME,
-               nombre_demande_suggestion VARCHAR(50), #Numero_National);
-Associer = (#ISBN, #id_suggestion);
+               nombre_demande_suggestion INT, #Numero_National);
+Ecrit       = (#ISBN, #Id);
+Concerne    = (#Numero_emprunt, #Numero_exemplaire, Date_retour_0_1_ VARCHAR(50));
+Associer    = (#ISBN, #id_suggestion);
 ```
 
 ## Écarts relevés dans le MLD fourni
 
 | Point | Constat | Proposition | Raison |
 |---|---|---|---|
-| Clé de `Client` | `Numero_National` sert de clé primaire et de clé étrangère dans `Emprunt` | Clé technique `Id_Client` (UUID) ; numéro national conservé, chiffré | RGPD (donnée très sensible propagée partout), A01 (identifiant prévisible dans les URL) |
+| Clé de `Client` | `Numero_National` sert de clé primaire et de clé étrangère dans `Emprunt` et `Suggestions` | Clé technique `Id_Client` (UUID) ; numéro national conservé, chiffré | RGPD (donnée très sensible propagée partout), A01 (identifiant prévisible dans les URL) |
 | `Adresse` | Attribut composé conservé à côté de ses composantes `_Rue`, `_Numero`… | Ne garder que les composantes | Redondance |
 | `Livre.Auteur_1_n_` | Doublon de la relation `Ecrit` | Supprimer la colonne, utiliser `Ecrit` | Redondance, incohérences |
-| Livres et copies | Un titre est confondu avec ses exemplaires | Ajouter une entité `Exemplaire` | Permet de gérer plusieurs copies du même livre |
-| Retour | La date de retour est absente de l'entité `Emprunt` | La porter dans `Concerne` avec l'exemplaire emprunté | Respecte le nouveau schéma où la relation concerne un exemplaire |
-| Dates | Stockées en `VARCHAR(50)` | `DATE` / `TIMESTAMPTZ` | Comparaisons, calcul du délai de 24 h, validation |
+| Clé de `Exemplaires` | `Numero_exemplaire` seul ne distingue pas les copies de livres différents (copie n° 1 de chaque ISBN) | Clé technique `Id_Exemplaire` (UUID) ; unicité de `(ISBN, Numero_Exemplaire)` ; `Concerne` référence `Id_Exemplaire` | Intégrité référentielle de `Concerne` |
+| Clé de `Emprunt` | `Numero_emprunt` en texte libre | Clé technique `Id_Emprunt` (UUID) ; `Numero_Emprunt` conservé, unique | Identifiant non prédictible exposé par l'API (A01) |
+| Dates | `Date_Emprunt`, `Date_retour_0_1_` en `VARCHAR(50)` ; `Date_heure` en `DATETIME` | `DATE` pour les emprunts et retours, `TIMESTAMPTZ` pour les suggestions | Comparaisons, calcul du délai de 24 h, validation |
 | `Categorie` | Texte libre | Table `Categorie` de référence | Valeurs cohérentes, filtre fiable, prompt borné |
 | Longueurs | `VARCHAR(50)` partout (titre, e-mail…) | Longueurs adaptées (titre 255, e-mail 254, ISBN 13) | Données réelles tronquées sinon |
 | Authentification | Aucune table de comptes | Table `Compte` (ADR-004) | A07 |
-| `Suggestions` | `id_suggestion`, `Date_heure`, `nombre_demande_suggestion` et clé étrangère vers `Numero_National` | Conserver les trois attributs avec des types adaptés ; remplacer `Numero_National` par `Id_Client` (UUID) ; utiliser `Associer` vers `Livre` | Clarté des données, RGPD, cohérence des clés et intégrité référentielle |
-| `nombre_demande_suggestion` | Stocké en `VARCHAR(50)` | Le typer `SMALLINT` avec contrôle entre 1 et 3 | Comparaisons et quota fiables |
+| `Suggestions` | Clé étrangère vers `Numero_National` | Référencer `Id_Client` (UUID) ; conserver `id_suggestion` (entier généré) et `nombre_demande_suggestion` | RGPD, cohérence des clés |
+| `nombre_demande_suggestion` | `INT` sans borne | `SMALLINT` avec contrôle entre 1 et 3 | Quota de 3 essais par 24 h garanti en base |
 
 ## MLD complété proposé
 
@@ -65,7 +65,8 @@ Exemplaire  = (Id_Exemplaire UUID, Numero_Exemplaire INT,
 Emprunt     = (Id_Emprunt UUID, Numero_Emprunt VARCHAR(50) UNIQUE,
                Date_Emprunt DATE, #Id_Client);
 
-Concerne    = (#Id_Emprunt, #Id_Exemplaire, Date_Retour DATE NULL);
+Concerne    = (#Id_Emprunt, #Id_Exemplaire, Date_Retour DATE NULL,
+               PRIMARY KEY (Id_Emprunt, Id_Exemplaire));
 
 Compte      = (Id_Compte UUID, Email VARCHAR(254) UNIQUE, Mot_De_Passe_Hash VARCHAR(255),
                Role VARCHAR(20) CHECK IN ('client','bibliothecaire'), Actif BOOLEAN,
@@ -84,11 +85,11 @@ Session     = (Sid VARCHAR, Sess JSON, Expire TIMESTAMPTZ);
 
 ## Règles d'intégrité
 
-- `Concerne` : au plus un emprunt **en cours** (`Date_Retour IS NULL`) par exemplaire (index unique partiel) ; `Date_Retour >= Emprunt.Date_Emprunt`.
+- `Concerne` : au plus un emprunt **en cours** (`Date_Retour IS NULL`) par exemplaire (index unique partiel sur `Id_Exemplaire`) ; `Date_Retour >= Emprunt.Date_Emprunt`.
 - `Exemplaire` : contrainte unique sur `(ISBN, Numero_Exemplaire)`.
 - `Livre.Retire` remplace la suppression physique ; un livre retiré n'a plus d'exemplaire disponible.
 - `Compte` : un compte `client` a un `Id_Client` ; un compte `bibliothecaire` n'en a pas.
-- `Associer` : association entre une suggestion et les livres proposés ; la clé primaire est `(Id_Suggestion, ISBN)`. Chaque lien doit référencer une suggestion et un livre existants.
+- `Associer` : association entre une suggestion et les livres proposés ; la clé primaire est `(Id_Suggestion, ISBN)`. Chaque lien doit référencer une suggestion et un livre existants. La justification renvoyée par l'IA n'est pas stockée.
 - `Suggestions` : index sur `(Id_Client, Date_Heure)` pour le calcul du quota.
 - `Nombre_Demande_Suggestion` : numéro de la demande dans la fenêtre glissante (1 à 3).
 - `Numero_National_Empreinte` : HMAC-SHA-256 du numéro national (clé dérivée de `DATA_ENCRYPTION_KEY`) pour rechercher et garantir l'unicité sans déchiffrer.

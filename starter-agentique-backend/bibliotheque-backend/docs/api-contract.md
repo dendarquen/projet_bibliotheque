@@ -101,6 +101,8 @@ Réponse 201 :
 }
 ```
 
+La justification `reason` n'est renvoyée que dans la réponse 201 : la relation `Associer (#ISBN, #id_suggestion)` du MLD ne la stocke pas, l'historique (`GET /api/me/recommendations`) renvoie donc les livres sans `reason`.
+
 Réponse 429 :
 
 ```json

@@ -72,8 +72,8 @@ Critères d'acceptation :
 
 Critères d'acceptation :
 
-- [ ] Enregistrer un emprunt (choix du client et du livre disponible) et un retour.
-- [ ] Un 409 (livre déjà emprunté) affiche un message clair.
+- [ ] Enregistrer un emprunt (choix du client et d'un livre ayant au moins un exemplaire disponible ; le backend attribue l'exemplaire) et un retour.
+- [ ] Un 409 (aucun exemplaire disponible) affiche un message clair.
 
 ### F8 — Erreurs et robustesse
 
