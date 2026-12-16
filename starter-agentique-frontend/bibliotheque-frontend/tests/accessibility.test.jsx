@@ -10,7 +10,7 @@
 // focus à chaque changement de page.
 
 import axe from 'axe-core';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -131,31 +131,30 @@ describe('Accessibilité automatique de chaque écran (axe-core)', () => {
   });
 });
 
-// Lien « Retour » (2026-12-16) : un seul, en bas de chaque page (pied de page,
-// après le contenu), vers la page parente quand on arrive directement ;
-// absent de l'accueil ouvert en premier (rien avant lui).
-const EXPECTED_BACK = {
+// Fil d'Ariane (2026-12-16) : sous le menu, avant le contenu, sur toutes les
+// pages sauf l'accueil ; dernier élément = page courante (aria-current).
+const EXPECTED_TRAIL = {
   '/': null,
-  '/catalogue': 'Accueil',
-  [`/catalogue/${BOOK.isbn}`]: 'Catalogue',
-  '/connexion': 'Accueil',
-  '/page-inexistante': 'Accueil',
-  '/mon-espace': 'Accueil',
-  '/mon-espace/recommandations': 'Mon espace',
-  '/gestion': 'Accueil',
-  '/gestion/livres': 'Gestion',
-  '/gestion/livres/nouveau': 'Livres',
-  [`/gestion/livres/${BOOK.isbn}`]: 'Livres',
-  '/gestion/auteurs': 'Gestion',
-  '/gestion/categories': 'Gestion',
-  '/gestion/clients': 'Gestion',
-  '/gestion/clients/nouveau': 'Clients',
-  [`/gestion/clients/${CLIENT.id}`]: 'Clients',
-  '/gestion/emprunts': 'Gestion',
-  '/gestion/emprunts/nouveau': 'Emprunts',
+  '/catalogue': 'Accueil › Catalogue',
+  [`/catalogue/${BOOK.isbn}`]: 'Accueil › Catalogue › Fiche du livre',
+  '/connexion': 'Accueil › Connexion',
+  '/page-inexistante': 'Accueil › Page introuvable',
+  '/mon-espace': 'Accueil › Mon espace',
+  '/mon-espace/recommandations': 'Accueil › Mon espace › Mes recommandations',
+  '/gestion': 'Accueil › Gestion',
+  '/gestion/livres': 'Accueil › Gestion › Livres',
+  '/gestion/livres/nouveau': 'Accueil › Gestion › Livres › Ajouter un livre',
+  [`/gestion/livres/${BOOK.isbn}`]: 'Accueil › Gestion › Livres › Modifier un livre',
+  '/gestion/auteurs': 'Accueil › Gestion › Auteurs',
+  '/gestion/categories': 'Accueil › Gestion › Catégories',
+  '/gestion/clients': 'Accueil › Gestion › Clients',
+  '/gestion/clients/nouveau': 'Accueil › Gestion › Clients › Inscrire un client',
+  [`/gestion/clients/${CLIENT.id}`]: 'Accueil › Gestion › Clients › Fiche du client',
+  '/gestion/emprunts': 'Accueil › Gestion › Emprunts',
+  '/gestion/emprunts/nouveau': 'Accueil › Gestion › Emprunts › Enregistrer un emprunt',
 };
 
-describe('Lien « Retour » en bas de chaque page', () => {
+describe("Fil d'Ariane sur chaque page", () => {
   it.each(ROUTES)('%s', async (path, role, heading) => {
     auth = asRole(role);
     render(
@@ -164,17 +163,17 @@ describe('Lien « Retour » en bas de chaque page', () => {
       </MemoryRouter>,
     );
     await screen.findByRole('heading', { level: 1, name: heading });
-    const links = screen.queryAllByRole('link', { name: /^Retour/ });
-    if (EXPECTED_BACK[path] === null) {
-      expect(links).toHaveLength(0);
+    const nav = screen.queryByRole('navigation', { name: "Fil d'Ariane" });
+    if (EXPECTED_TRAIL[path] === null) {
+      expect(nav).toBeNull();
       return;
     }
-    // Un seul lien de retour (les anciens liens ont été fusionnés).
-    expect(links).toHaveLength(1);
-    expect(links[0].textContent).toBe(`← Retour : ${EXPECTED_BACK[path]}`);
-    const footer = screen.getByRole('contentinfo');
-    expect(footer.contains(links[0])).toBe(true);
-    expect(screen.getByRole('main').compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const items = within(nav).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent).join(' › ')).toBe(EXPECTED_TRAIL[path]);
+    expect(items.at(-1).getAttribute('aria-current')).toBe('page');
+    // Sous le menu, avant le contenu ; plus aucun ancien lien « Retour ».
+    expect(nav.compareDocumentPosition(screen.getByRole('main')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryAllByRole('link', { name: /^Retour/ })).toHaveLength(0);
   });
 });
 

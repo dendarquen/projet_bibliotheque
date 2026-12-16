@@ -13,7 +13,7 @@ import react from 'eslint-plugin-react';
 const browserGlobals = Object.fromEntries(
   ['window', 'document', 'navigator', 'location', 'console', 'fetch', 'setTimeout', 'clearTimeout',
     'AbortController', 'AbortSignal', 'URLSearchParams', 'URL', 'Intl', 'structuredClone',
-    'requestAnimationFrame', 'cancelAnimationFrame', 'Response', 'DOMException', 'FormData', 'localStorage', 'sessionStorage',
+    'requestAnimationFrame', 'cancelAnimationFrame', 'Response', 'DOMException', 'FormData', 'localStorage', 'sessionStorage', 'Node',
     'HTMLElement', 'Event', 'ErrorEvent', 'PromiseRejectionEvent']
     .map((name) => [name, 'readonly']),
 );

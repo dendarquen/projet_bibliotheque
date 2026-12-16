@@ -11,14 +11,13 @@
 // page. Pourquoi : dans une application monopage, le navigateur ne recharge
 // rien ; sans cela, un lecteur d'écran n'annonce pas la nouvelle page et le
 // focus clavier reste sur le lien cliqué.
-// Pied de page : lien « Retour » vers la page appelante, sur toutes les pages
-// (BackFooter). Pourquoi l'enveloppe .site-shell : elle colle ce pied de page
-// au bas de la fenêtre quand la page est courte.
+// Fil d'Ariane sous le menu (Breadcrumb). Pourquoi hors de <main> : le lien
+// d'évitement « Aller au contenu » le saute, comme le reste de la navigation.
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { BackFooter } from './BackFooter.jsx';
+import { Breadcrumb } from './Breadcrumb.jsx';
 import { ROLES } from '../auth/roles.js';
 import { PATHS } from '../paths.js';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
@@ -85,7 +84,7 @@ export function Layout() {
   }, [pathname]);
 
   return (
-    <div className="site-shell">
+    <>
       {/* Premier élément atteint au clavier : évite de parcourir toute la
           navigation à chaque page (WCAG 2.4.1). */}
       <a href="#contenu" className="skip-link">
@@ -114,6 +113,7 @@ export function Layout() {
           <AccountArea />
         </nav>
       </header>
+      <Breadcrumb />
       {/* tabIndex={-1} : focalisable par le code (changement de page, lien
           d'évitement) sans devenir un arrêt de la touche Tab. */}
       <main className="site-main" id="contenu" tabIndex={-1} ref={mainRef}>
@@ -121,7 +121,6 @@ export function Layout() {
           <Outlet />
         </ErrorBoundary>
       </main>
-      <BackFooter />
-    </div>
+    </>
   );
 }

@@ -4,7 +4,7 @@
 // conservé ; sinon son nom disparaîtrait de ces livres. Le message de l'API
 // l'explique tel quel.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createAuthor, deleteAuthor, updateAuthor } from '../../api/catalogAdminApi.js';
 import { fetchAuthors } from '../../api/catalogApi.js';
 import { ConfirmButton } from '../../components/ConfirmButton.jsx';
@@ -56,6 +56,20 @@ export function ManageAuthorsPage() {
   const [editingId, setEditingId] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [addKey, setAddKey] = useState(0);
+  const searchInput = useRef(null);
+  // Une recherche est active si le critère contient autre chose que des espaces
+  // (l'API traite une recherche vide comme absente).
+  const searching = criteria.q.trim() !== '';
+
+  // Retour à la liste complète après une recherche : champ vidé, page 1.
+  // Pourquoi replacer le focus dans le champ : le bouton cliqué disparaît
+  // (plus de recherche active) ; sans cela, l'utilisateur au clavier perdrait
+  // sa position dans la page.
+  function showAllAuthors() {
+    searchInput.current.value = '';
+    setCriteria({ q: '', page: 1 });
+    searchInput.current.focus();
+  }
 
   async function remove(author) {
     setActionError(null);
@@ -95,8 +109,15 @@ export function ManageAuthorsPage() {
         }}
       >
         <label htmlFor="authors-q">Nom ou prénom</label>
-        <input id="authors-q" name="q" type="search" maxLength={100} />
+        <input id="authors-q" name="q" type="search" maxLength={100} ref={searchInput} />
         <button type="submit">Rechercher</button>
+        {/* Affiché seulement pendant une recherche : sur la liste complète, il
+            n'aurait rien à faire. */}
+        {searching && (
+          <button type="button" onClick={showAllAuthors}>
+            Afficher tous les auteurs
+          </button>
+        )}
       </form>
       {authors.status === 'error' && <LoadError error={authors.error} onRetry={authors.reload} />}
       {actionError && <ErrorMessage>{actionError}</ErrorMessage>}

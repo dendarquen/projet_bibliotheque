@@ -28,23 +28,29 @@ Dernière mise à jour : 2026-12-16 (jalon 8)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
 
-## Lien « Retour » en bas de chaque page (2026-12-16)
+## Auteurs : bouton « Afficher tous les auteurs » (2026-12-16)
 
-- Décisions de l'humain :
-  - un seul lien, fusionné avec les six liens existants, qui deviennent la destination de secours ;
-  - rien sur l'accueil quand c'est la première page ouverte.
-- `src/components/BackFooter.jsx`, monté une fois dans `Layout.jsx` (pied de page `<footer>` et `<nav aria-label="Retour">`), et la logique dans `src/navigation/backNavigation.js` :
-  - **Destination :** le lien ramène à la page appelante en reculant dans l'historique (filtres et position conservés). Les changements sur une même page (filtre, pagination) sont ignorés, et une redirection hérite de la page appelante.
-  - **Arrivée directe** (favori, lien partagé, rechargement) : le lien mène à la page parente fixe.
-  - **Libellés fixes** (« ← Retour : Catalogue ») : jamais de nom de client.
-  - **Tout reste en mémoire,** jamais dans le stockage du navigateur. Aucune adresse de retour ne vient de l'URL.
-- Le pied de page est collé au bas de la fenêtre sur une page courte, après le contenu sur une page longue (`.site-shell`).
-- Liens retirés (fusionnés) : fiche livre, formulaires livre et client (états d'erreur compris), nouvel emprunt, mes recommandations, page introuvable.
+- Le bouton est affiché à côté de « Rechercher » **seulement pendant une recherche** (critère non vide). Au clic, le champ est vidé, la liste complète revient en page 1 et le focus revient dans le champ, car le bouton disparaît. C'est la même requête que la liste affichée à l'ouverture de la page ; aucun changement de l'API.
 - Vérifié :
-  - 30 nouveaux tests (logique, composant, et les 18 pages réelles avec un seul lien en bas) ; au total 134 tests et le lint passent ;
-  - dans Edge, avec une API simulée : positions mesurées sur pages courtes et longues, retour au catalogue filtré au clavier, arrivée directe, page introuvable, largeur téléphone ;
+  - 2 nouveaux tests dans `catalogAdmin.test.jsx` : apparition et disparition du bouton, liste complète, champ vidé, focus ; recherche faite d'espaces ;
+  - au total 132 tests et le lint passent ;
+  - dans Edge, avec une API simulée : aller-retour au clavier, alignement, et aucune violation axe-core.
+
+## Fil d'Ariane sous le menu (2026-12-16)
+
+- Il remplace le lien « Retour : page appelante » en bas de page. Décisions de l'humain : le fil se place en haut, sous le menu, et l'ancien lien disparaît. Les six anciens liens de retour des pages restent retirés : le fil d'Ariane les couvre.
+- `src/components/Breadcrumb.jsx`, monté une fois dans `Layout.jsx` (entre l'en-tête et `<main>`, donc sauté par « Aller au contenu »), et la logique dans `src/navigation/breadcrumbs.js` :
+  - **Construction :** la chaîne remonte de page parente en page parente jusqu'à l'accueil (ex. Accueil › Gestion › Livres › Modifier un livre). Le fil est absent de l'accueil ; une adresse inconnue donne « Page introuvable ».
+  - **Accessibilité (modèle WAI-ARIA) :** `<nav aria-label="Fil d'Ariane">`, une liste ordonnée, la page courante en `aria-current="page"` et non cliquable, et des séparateurs « › » en CSS que les lecteurs d'écran ne lisent pas.
+  - **Libellés fixes :** jamais le nom d'un livre ou d'un client.
+  - **Filtres conservés :** un niveau déjà visité garde ses filtres. « Catalogue » ramène au catalogue filtré tel qu'on l'a laissé, grâce à une mémoire de la visite seulement. Les chemins viennent de la liste fixe, jamais de l'URL.
+- Supprimés : `BackFooter.jsx`, `backNavigation.js` et leurs tests, ainsi que le pied de page et l'enveloppe `.site-shell` en CSS (la mise en page d'avant est rétablie).
+- `eslint.config.js` : `Node` est ajouté aux globales du navigateur, pour `compareDocumentPosition` dans les tests.
+- Vérifié :
+  - 26 nouveaux tests (logique, composant, et les 18 pages réelles avec la chaîne attendue) ; au total 130 tests et le lint passent ;
+  - dans Edge, avec une API simulée : rendu sur grand écran et sur téléphone, retour au catalogue filtré, page introuvable ;
   - axe-core : aucune violation.
-- Non vérifié : les parcours Playwright contre l'API réelle, ni un lecteur d'écran réel.
+- Non vérifié : un lecteur d'écran réel, et les parcours Playwright contre l'API réelle.
 
 ## Catalogue : filtre par catégorie appliqué dès le choix (2026-12-16)
 

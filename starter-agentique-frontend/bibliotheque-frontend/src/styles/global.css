@@ -488,39 +488,39 @@ fieldset {
   }
 }
 
-/* --- Pied de page : lien « Retour » vers la page appelante --- */
+/* --- Fil d'Ariane (sous le menu) --- */
 
-/* Comment : l'enveloppe occupe au moins toute la hauteur de la fenêtre et le
-   contenu prend la place libre ; le pied de page est donc collé au bas de
-   l'écran sur une page courte, et placé après le contenu sur une page longue.
-   Pourquoi ce réglage de largeur sur .site-main : dans une colonne flexible,
-   des marges automatiques réduiraient le contenu à sa largeur minimale ; on
-   garde ainsi exactement la largeur d'avant (64rem au plus, centré). */
-.site-shell {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
-
-.site-shell > .site-main {
-  flex: 1 0 auto;
-  width: calc(100% - 3rem);
-}
-
-.site-footer {
-  border-top: 1px solid #d0d0d0;
-  background: #f4f5f7;
-}
-
-.site-footer nav {
+/* Même largeur et même marge que le contenu : le fil s'aligne sur le titre. */
+.breadcrumb {
   max-width: 64rem;
   margin: 0 auto;
-  padding: 1rem 1.5rem;
+  padding: 0.75rem 1.5rem 0;
 }
 
-/* Couleur foncée sur fond clair (contraste suffisant), soulignement conservé :
-   on le reconnaît comme un lien sans se fier à la couleur seule. */
-.back-link {
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Séparateur décoratif. Pourquoi « / "" » : le texte alternatif vide indique
+   aux lecteurs d'écran de ne pas lire le « › » (la liste suffit). */
+/* La première ligne sert aux navigateurs qui ignorent la seconde. */
+.breadcrumb li + li::before {
+  content: '›';
+  content: '›' / '';
+  margin: 0 0.5rem;
+  color: #4a4a4a;
+}
+
+.breadcrumb a {
   color: #1f3a5f;
+}
+
+/* Page courante : en gras, sans lien (on y est déjà). */
+.breadcrumb [aria-current='page'] {
   font-weight: 600;
 }

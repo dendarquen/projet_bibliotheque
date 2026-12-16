@@ -1,7 +1,7 @@
 // Page affichée pour toute adresse inconnue.
-// Pourquoi pas de lien ici : le lien « Retour » commun, en bas de page
-// (BackFooter), ramène à la page précédente, ou à l'accueil si l'on arrive par
-// un lien périmé ; l'utilisateur repart donc sans deviner une URL valide.
+// Pourquoi pas de lien ici : le fil d'Ariane commun (Accueil › Page
+// introuvable) propose déjà le retour à l'accueil ; l'utilisateur arrivé par un
+// lien périmé repart donc sans deviner une URL valide.
 
 export function NotFoundPage() {
   return (

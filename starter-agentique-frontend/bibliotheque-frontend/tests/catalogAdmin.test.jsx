@@ -236,6 +236,41 @@ describe('Auteurs et catégories', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/lié à des livres/);
   });
 
+  it('après une recherche, « Afficher tous les auteurs » réaffiche la liste complète', async () => {
+    const WU = { id: 'b2', firstName: 'Ana', lastName: 'Wu' };
+    catalog.fetchAuthors.mockImplementation(async ({ q }) => {
+      const items = q ? [MARTEL] : [MARTEL, WU];
+      return { items, page: 1, pageSize: 20, total: items.length };
+    });
+    const user = userEvent.setup();
+    renderRoutes('/gestion/auteurs');
+    await screen.findByText('Ana Wu');
+    // Liste complète : pas de bouton (rien à réinitialiser).
+    expect(screen.queryByRole('button', { name: 'Afficher tous les auteurs' })).toBeNull();
+
+    const search = screen.getByLabelText('Nom ou prénom');
+    await user.type(search, 'martel{Enter}');
+    expect(catalog.fetchAuthors).toHaveBeenLastCalledWith({ q: 'martel', page: 1 }, expect.anything());
+    await vi.waitFor(() => expect(screen.queryByText('Ana Wu')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: 'Afficher tous les auteurs' }));
+    expect(catalog.fetchAuthors).toHaveBeenLastCalledWith({ q: '', page: 1 }, expect.anything());
+    expect(await screen.findByText('Ana Wu')).toBeTruthy();
+    expect(search.value).toBe('');
+    // Le bouton disparaît et le focus revient dans le champ de recherche.
+    expect(screen.queryByRole('button', { name: 'Afficher tous les auteurs' })).toBeNull();
+    expect(document.activeElement).toBe(search);
+  });
+
+  it('ne propose pas « Afficher tous les auteurs » pour une recherche faite d\'espaces', async () => {
+    catalog.fetchAuthors.mockResolvedValue({ items: [MARTEL], page: 1, pageSize: 20, total: 1 });
+    const user = userEvent.setup();
+    renderRoutes('/gestion/auteurs');
+    await screen.findByText('Léonie Martel');
+    await user.type(screen.getByLabelText('Nom ou prénom'), '   {Enter}');
+    expect(screen.queryByRole('button', { name: 'Afficher tous les auteurs' })).toBeNull();
+  });
+
   it('crée une catégorie puis recharge la liste ; un doublon est signalé', async () => {
     admin.createCategory.mockResolvedValueOnce({ id: 3, name: 'Poésie' }).mockRejectedValueOnce(conflict('Une catégorie porte déjà ce nom.'));
     const user = userEvent.setup();
