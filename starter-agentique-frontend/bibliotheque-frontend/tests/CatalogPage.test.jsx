@@ -11,7 +11,7 @@
 
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/httpClient.js';
 import { CatalogPage } from '../src/pages/CatalogPage.jsx';
@@ -36,6 +36,24 @@ afterEach(() => {
 function renderAt(url) {
   return render(
     <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/catalogue" element={<CatalogPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+// Bouton « Précédent » du navigateur, simulé : MemoryRouter n'a pas de barre
+// d'adresse, on recule donc dans son historique avec navigate(-1).
+function BackButton() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>Précédent du navigateur</button>;
+}
+
+function renderWithBack(url) {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <BackButton />
       <Routes>
         <Route path="/catalogue" element={<CatalogPage />} />
       </Routes>
@@ -103,6 +121,91 @@ describe('CatalogPage', () => {
     await user.click(screen.getByRole('button', { name: 'Page suivante' }));
 
     expect(fetchBooks).toHaveBeenLastCalledWith({ q: '', category: '', page: 2 }, expect.anything());
+  });
+
+  // --- Filtre par catégorie appliqué dès le choix (2026-12-16) ---
+
+  it('choisir une catégorie affiche aussitôt les seuls livres de cette catégorie, en page 1', async () => {
+    const user = userEvent.setup();
+    fetchBooks.mockResolvedValue(booksPage([availableBook, unavailableBook]));
+    renderAt('/catalogue?page=3');
+    const select = screen.getByLabelText('Catégorie');
+    await within(select).findByRole('option', { name: 'Policier' });
+
+    fetchBooks.mockResolvedValue(booksPage([unavailableBook]));
+    await user.selectOptions(select, 'Policier');
+
+    // Sans clic sur « Rechercher » : l'API reçoit le filtre de la catégorie.
+    expect(fetchBooks).toHaveBeenLastCalledWith({ q: '', category: '2', page: 1 }, expect.anything());
+    expect(await screen.findByText('1 livre(s) trouvé(s).')).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: "L'Horloger de minuit" })).toBeTruthy();
+  });
+
+  it('« Toutes les catégories » retire le filtre et réaffiche tous les livres', async () => {
+    const user = userEvent.setup();
+    fetchBooks.mockResolvedValue(booksPage([unavailableBook]));
+    renderAt('/catalogue?category=2');
+    const select = screen.getByLabelText('Catégorie');
+    await within(select).findByRole('option', { name: 'Policier' });
+    expect(select.value).toBe('2');
+
+    fetchBooks.mockResolvedValue(booksPage([availableBook, unavailableBook]));
+    await user.selectOptions(select, 'Toutes les catégories');
+
+    expect(fetchBooks).toHaveBeenLastCalledWith({ q: '', category: '', page: 1 }, expect.anything());
+    expect(await screen.findByText('2 livre(s) trouvé(s).')).toBeTruthy();
+  });
+
+  it('garde le texte saisi (même non validé) en changeant de catégorie', async () => {
+    const user = userEvent.setup();
+    fetchBooks.mockResolvedValue(booksPage([]));
+    renderAt('/catalogue');
+    const select = screen.getByLabelText('Catégorie');
+    await within(select).findByRole('option', { name: 'Roman' });
+
+    await user.type(screen.getByLabelText('Titre ou auteur'), 'brume');
+    await user.selectOptions(select, 'Roman');
+
+    expect(fetchBooks).toHaveBeenLastCalledWith({ q: 'brume', category: '1', page: 1 }, expect.anything());
+    expect(screen.getByLabelText('Titre ou auteur').value).toBe('brume');
+  });
+
+  it('laisse le focus sur la liste des catégories après le choix (clavier)', async () => {
+    const user = userEvent.setup();
+    fetchBooks.mockResolvedValue(booksPage([]));
+    renderAt('/catalogue');
+    const select = screen.getByLabelText('Catégorie');
+    await within(select).findByRole('option', { name: 'Roman' });
+
+    select.focus();
+    await user.selectOptions(select, 'Roman');
+    await screen.findByText('Aucun livre ne correspond à votre recherche.');
+
+    // Même élément, toujours dans la page et toujours actif : pas de formulaire recréé.
+    expect(select.isConnected).toBe(true);
+    expect(document.activeElement).toBe(select);
+  });
+
+  it('le bouton Précédent restaure la catégorie et le texte de la recherche précédente', async () => {
+    const user = userEvent.setup();
+    fetchBooks.mockResolvedValue(booksPage([]));
+    renderWithBack('/catalogue?q=brume');
+    const select = screen.getByLabelText('Catégorie');
+    await within(select).findByRole('option', { name: 'Policier' });
+
+    await user.selectOptions(select, 'Policier');
+    await user.clear(screen.getByLabelText('Titre ou auteur'));
+    await user.type(screen.getByLabelText('Titre ou auteur'), 'minuit{Enter}');
+    expect(fetchBooks).toHaveBeenLastCalledWith({ q: 'minuit', category: '2', page: 1 }, expect.anything());
+
+    await user.click(screen.getByRole('button', { name: 'Précédent du navigateur' }));
+    expect(select.value).toBe('2');
+    expect(screen.getByLabelText('Titre ou auteur').value).toBe('brume');
+
+    await user.click(screen.getByRole('button', { name: 'Précédent du navigateur' }));
+    expect(select.value).toBe('');
+    expect(fetchBooks).toHaveBeenLastCalledWith({ q: 'brume', category: '', page: 1 }, expect.anything());
   });
 
   it("affiche littéralement un titre contenant du HTML (pas d'exécution)", async () => {

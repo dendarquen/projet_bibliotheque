@@ -131,6 +131,53 @@ describe('Accessibilité automatique de chaque écran (axe-core)', () => {
   });
 });
 
+// Lien « Retour » (2026-12-16) : un seul, en bas de chaque page (pied de page,
+// après le contenu), vers la page parente quand on arrive directement ;
+// absent de l'accueil ouvert en premier (rien avant lui).
+const EXPECTED_BACK = {
+  '/': null,
+  '/catalogue': 'Accueil',
+  [`/catalogue/${BOOK.isbn}`]: 'Catalogue',
+  '/connexion': 'Accueil',
+  '/page-inexistante': 'Accueil',
+  '/mon-espace': 'Accueil',
+  '/mon-espace/recommandations': 'Mon espace',
+  '/gestion': 'Accueil',
+  '/gestion/livres': 'Gestion',
+  '/gestion/livres/nouveau': 'Livres',
+  [`/gestion/livres/${BOOK.isbn}`]: 'Livres',
+  '/gestion/auteurs': 'Gestion',
+  '/gestion/categories': 'Gestion',
+  '/gestion/clients': 'Gestion',
+  '/gestion/clients/nouveau': 'Clients',
+  [`/gestion/clients/${CLIENT.id}`]: 'Clients',
+  '/gestion/emprunts': 'Gestion',
+  '/gestion/emprunts/nouveau': 'Emprunts',
+};
+
+describe('Lien « Retour » en bas de chaque page', () => {
+  it.each(ROUTES)('%s', async (path, role, heading) => {
+    auth = asRole(role);
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('heading', { level: 1, name: heading });
+    const links = screen.queryAllByRole('link', { name: /^Retour/ });
+    if (EXPECTED_BACK[path] === null) {
+      expect(links).toHaveLength(0);
+      return;
+    }
+    // Un seul lien de retour (les anciens liens ont été fusionnés).
+    expect(links).toHaveLength(1);
+    expect(links[0].textContent).toBe(`← Retour : ${EXPECTED_BACK[path]}`);
+    const footer = screen.getByRole('contentinfo');
+    expect(footer.contains(links[0])).toBe(true);
+    expect(screen.getByRole('main').compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe('Navigation au clavier et lecteur d\'écran', () => {
   it("propose un lien d'évitement vers le contenu, premier élément atteint au clavier", async () => {
     auth = asRole(null);

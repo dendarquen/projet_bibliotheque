@@ -11,7 +11,7 @@ import { Link, useParams } from 'react-router-dom';
 import { createClient, fetchClient, updateClient } from '../../api/clientsApi.js';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
-import { librarianClientPath, PATHS } from '../../paths.js';
+import { librarianClientPath } from '../../paths.js';
 import { ClientForm } from './ClientForm.jsx';
 import { LoanLinesTable } from './LoanLinesTable.jsx';
 
@@ -47,7 +47,6 @@ export function ClientFormPage() {
     return (
       <section>
         <ErrorMessage>{client.error.status === 404 ? 'Client introuvable.' : client.error.message}</ErrorMessage>
-        <Link to={PATHS.librarianClients}>Retour à la liste des clients</Link>
       </section>
     );
   }
@@ -57,9 +56,6 @@ export function ClientFormPage() {
 
   return (
     <section>
-      <p>
-        <Link to={PATHS.librarianClients}>Retour à la liste des clients</Link>
-      </p>
       <h1>{editing ? `${client.data.firstName} ${client.data.lastName}` : 'Inscrire un client'}</h1>
       {notice && <p role="status" className="notice">{notice}</p>}
       <ClientForm

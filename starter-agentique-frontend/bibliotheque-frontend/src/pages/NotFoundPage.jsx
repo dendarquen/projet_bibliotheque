@@ -1,16 +1,14 @@
 // Page affichée pour toute adresse inconnue.
-// Pourquoi un lien de retour : l'utilisateur arrivé par un lien périmé doit
-// pouvoir repartir sans deviner une URL valide.
-
-import { Link } from 'react-router-dom';
-import { PATHS } from '../paths.js';
+// Pourquoi pas de lien ici : le lien « Retour » commun, en bas de page
+// (BackFooter), ramène à la page précédente, ou à l'accueil si l'on arrive par
+// un lien périmé ; l'utilisateur repart donc sans deviner une URL valide.
 
 export function NotFoundPage() {
   return (
     <section>
       <h1>Page introuvable</h1>
       <p>
-        Cette adresse ne correspond à aucune page. <Link to={PATHS.home}>Retour à l'accueil</Link>
+        Cette adresse ne correspond à aucune page.
       </p>
     </section>
   );

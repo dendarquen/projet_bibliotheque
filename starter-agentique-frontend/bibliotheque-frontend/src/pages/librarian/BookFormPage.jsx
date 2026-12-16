@@ -8,7 +8,7 @@
 // invite à cocher « Retiré du catalogue ».
 
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { createBook, deleteBook, updateBook } from '../../api/catalogAdminApi.js';
 import { fetchBook, fetchCategories } from '../../api/catalogApi.js';
 import { ConfirmButton } from '../../components/ConfirmButton.jsx';
@@ -34,7 +34,6 @@ export function BookFormPage() {
     return (
       <section>
         <ErrorMessage>{book.error.status === 404 ? 'Livre introuvable.' : book.error.message}</ErrorMessage>
-        <Link to={PATHS.librarianBooks}>Retour à la liste des livres</Link>
       </section>
     );
   }
@@ -62,9 +61,6 @@ export function BookFormPage() {
 
   return (
     <section>
-      <p>
-        <Link to={PATHS.librarianBooks}>Retour à la liste des livres</Link>
-      </p>
       <h1>{editing ? `Modifier « ${book.data.title} »` : 'Ajouter un livre'}</h1>
       {editing && (
         <p>

@@ -54,6 +54,16 @@ describe('parseBookSearchQuery', () => {
     }
   });
 
+  // Pourquoi (2026-12-16) : le catalogue envoie désormais la catégorie dès
+  // qu'elle est choisie ; une valeur forgée dans l'URL ou les outils du
+  // navigateur doit toujours être refusée ici, au serveur.
+  it('refuse une catégorie forgée (texte, injection, hors bornes, répétée)', () => {
+    for (const category of ['abc', '1 OR 1=1', "1'--", '0', '-1', '1.5', '99999', '']) {
+      assert.ok(fieldsOf({ category }).category, `category=${category} aurait dû être refusé`);
+    }
+    assert.ok(fieldsOf({ category: ['1', '2'] }).category);
+  });
+
   it('refuse une valeur répétée (?q=a&q=b)', () => {
     assert.ok(fieldsOf({ q: ['a', 'b'] }).q);
   });

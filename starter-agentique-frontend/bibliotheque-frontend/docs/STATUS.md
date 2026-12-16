@@ -28,6 +28,35 @@ Dernière mise à jour : 2026-12-16 (jalon 8)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
 
+## Lien « Retour » en bas de chaque page (2026-12-16)
+
+- Décisions de l'humain :
+  - un seul lien, fusionné avec les six liens existants, qui deviennent la destination de secours ;
+  - rien sur l'accueil quand c'est la première page ouverte.
+- `src/components/BackFooter.jsx`, monté une fois dans `Layout.jsx` (pied de page `<footer>` et `<nav aria-label="Retour">`), et la logique dans `src/navigation/backNavigation.js` :
+  - **Destination :** le lien ramène à la page appelante en reculant dans l'historique (filtres et position conservés). Les changements sur une même page (filtre, pagination) sont ignorés, et une redirection hérite de la page appelante.
+  - **Arrivée directe** (favori, lien partagé, rechargement) : le lien mène à la page parente fixe.
+  - **Libellés fixes** (« ← Retour : Catalogue ») : jamais de nom de client.
+  - **Tout reste en mémoire,** jamais dans le stockage du navigateur. Aucune adresse de retour ne vient de l'URL.
+- Le pied de page est collé au bas de la fenêtre sur une page courte, après le contenu sur une page longue (`.site-shell`).
+- Liens retirés (fusionnés) : fiche livre, formulaires livre et client (états d'erreur compris), nouvel emprunt, mes recommandations, page introuvable.
+- Vérifié :
+  - 30 nouveaux tests (logique, composant, et les 18 pages réelles avec un seul lien en bas) ; au total 134 tests et le lint passent ;
+  - dans Edge, avec une API simulée : positions mesurées sur pages courtes et longues, retour au catalogue filtré au clavier, arrivée directe, page introuvable, largeur téléphone ;
+  - axe-core : aucune violation.
+- Non vérifié : les parcours Playwright contre l'API réelle, ni un lecteur d'écran réel.
+
+## Catalogue : filtre par catégorie appliqué dès le choix (2026-12-16)
+
+- Avant, choisir une catégorie ne changeait rien tant qu'on ne cliquait pas sur « Rechercher » : tous les livres restaient affichés. Désormais, le choix d'une catégorie affiche aussitôt ses seuls livres, en page 1, en gardant le texte saisi. « Toutes les catégories » réaffiche tout. Le texte libre est toujours envoyé seulement à la validation.
+- `CatalogSearchForm.jsx` : les champs sont contrôlés au lieu d'être recréés à chaque changement d'URL (la clé `key` est retirée dans `CatalogPage.jsx`). Pourquoi : un formulaire recréé ferait perdre le focus au clavier juste après le choix. La liste affiche maintenant toujours la catégorie de l'URL, y compris pour un lien partagé ouvert avant le chargement des catégories.
+- Sécurité : même route, même paramètre et même encodage (`URLSearchParams`). Une requête part par choix, pas par frappe, et la précédente est annulée. Le serveur reste seul juge : un nouveau test backend vérifie le refus des catégories forgées (`catalogQuery.test.js`).
+- Vérifié :
+  - 5 nouveaux tests : filtre seul, « Toutes », texte conservé, focus conservé, bouton Précédent ;
+  - au total 104 tests passés, et le lint ;
+  - contrôle dans Edge avec une API simulée : filtre au clavier (flèche) sans clic, focus conservé, Précédent, lien partagé, URL forgée transmise telle quelle au serveur pour validation ;
+  - axe-core : aucune violation.
+
 ## Mise en forme des pages Auteurs et Catégories (2026-12-16)
 
 - Ce changement porte uniquement sur la présentation : aucune fonction ajoutée, retirée ni modifiée, et aucun texte changé.

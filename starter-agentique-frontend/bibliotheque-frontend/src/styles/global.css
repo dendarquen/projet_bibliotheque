@@ -487,3 +487,40 @@ fieldset {
     white-space: normal;
   }
 }
+
+/* --- Pied de page : lien « Retour » vers la page appelante --- */
+
+/* Comment : l'enveloppe occupe au moins toute la hauteur de la fenêtre et le
+   contenu prend la place libre ; le pied de page est donc collé au bas de
+   l'écran sur une page courte, et placé après le contenu sur une page longue.
+   Pourquoi ce réglage de largeur sur .site-main : dans une colonne flexible,
+   des marges automatiques réduiraient le contenu à sa largeur minimale ; on
+   garde ainsi exactement la largeur d'avant (64rem au plus, centré). */
+.site-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.site-shell > .site-main {
+  flex: 1 0 auto;
+  width: calc(100% - 3rem);
+}
+
+.site-footer {
+  border-top: 1px solid #d0d0d0;
+  background: #f4f5f7;
+}
+
+.site-footer nav {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem;
+}
+
+/* Couleur foncée sur fond clair (contraste suffisant), soulignement conservé :
+   on le reconnaît comme un lien sans se fier à la couleur seule. */
+.back-link {
+  color: #1f3a5f;
+  font-weight: 600;
+}

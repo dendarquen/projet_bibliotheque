@@ -99,7 +99,6 @@ export function CatalogPage() {
     <section>
       <h1>Catalogue</h1>
       <CatalogSearchForm
-        key={`${criteria.q}|${criteria.category}`}
         initialQuery={criteria.q}
         initialCategory={criteria.category}
         categories={categories}

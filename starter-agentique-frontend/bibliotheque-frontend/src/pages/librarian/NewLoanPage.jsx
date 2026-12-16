@@ -130,9 +130,6 @@ export function NewLoanPage() {
 
   return (
     <section>
-      <p>
-        <Link to={PATHS.librarianLoans}>Retour aux emprunts</Link>
-      </p>
       <h1>Enregistrer un emprunt</h1>
       <form className="entity-form" onSubmit={handleSubmit} noValidate>
         {error && <ErrorMessage>{error.message}</ErrorMessage>}

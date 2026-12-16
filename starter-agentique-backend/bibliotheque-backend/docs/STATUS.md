@@ -57,6 +57,10 @@ Dernière mise à jour : 2026-12-16 (jalon 8)
 - **Non vérifié** : rendu des écrans des jalons 4 et 5 dans un navigateur ; derrière un vrai proxy inverse (`TRUST_PROXY`) et en HTTPS réel.
 - Le parcours a laissé dans la base de développement un client fictif « Parcours Test » (`parcours.*@example.test`) avec un emprunt rendu ; `npm run db:seed -- --reset` le supprime.
 
+## Catalogue : filtre par catégorie (2026-12-16)
+
+- Le frontend applique maintenant la catégorie dès qu'elle est choisie. Le code du backend n'a pas changé. Un test est ajouté dans `catalogQuery.test.js` : une catégorie forgée est refusée (texte, tentative d'injection, 0, négative, décimale, hors bornes, vide, répétée).
+
 ## Jalon 8 — contenu et vérifications (2026-12-16)
 
 - L'API sert le build React quand `FRONTEND_DIST_DIR` est renseigné : `src/routes/frontend.js`, monté après l'API et avant le 404. Il pose la CSP d'ADR-003 (avec `upgrade-insecure-requests` en production), `Referrer-Policy` et `Permissions-Policy`. Les fichiers `/assets` sont mis en cache un an (« immutable ») et `index.html` en `no-cache`. Les fichiers cachés sont refusés et `/api/...` reste en JSON. HSTS dure un an.

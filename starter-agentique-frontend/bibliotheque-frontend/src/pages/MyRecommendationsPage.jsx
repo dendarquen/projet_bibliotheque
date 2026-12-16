@@ -15,7 +15,7 @@ import { ErrorMessage } from '../components/ErrorMessage.jsx';
 import { LoadError } from '../components/LoadError.jsx';
 import { Pagination } from '../components/Pagination.jsx';
 import { useApiData } from '../hooks/useApiData.js';
-import { bookPath, PATHS } from '../paths.js';
+import { bookPath } from '../paths.js';
 import { formatDateTime } from '../utils/dates.js';
 
 // Messages par code d'erreur du contrat. Pourquoi décider d'après le code et
@@ -95,9 +95,6 @@ export function MyRecommendationsPage() {
   return (
     <section>
       <h1>Mes recommandations</h1>
-      <p>
-        <Link to={PATHS.clientHome}>Retour à mon espace</Link>
-      </p>
       <p>
         Des livres du catalogue que vous n'avez pas encore empruntés, proposés par une intelligence artificielle
         d'après les titres et catégories de vos emprunts. Aucune donnée d'identification ne lui est transmise.
