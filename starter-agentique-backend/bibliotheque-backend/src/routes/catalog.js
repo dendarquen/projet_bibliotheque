@@ -7,9 +7,9 @@
 // rejetée par un handler async : pas de try/catch répété dans chaque route.
 
 import { Router } from 'express';
-import { parseIsbnParam } from '../schemas/catalogSchemas.js';
-import { parseAuthorSearchQuery, parseBookDetailQuery, parseBookSearchQuery } from '../schemas/catalogQuery.js';
-import { getBook, listCategories, searchAuthors, searchBooks } from '../services/catalogService.js';
+import { parseIsbnParam, parseUuidParam } from '../schemas/catalogSchemas.js';
+import { parseAuthorSearchQuery, parseBookDetailQuery, parseBookSearchQuery, parseNoQuery } from '../schemas/catalogQuery.js';
+import { getAuthor, getBook, listCategories, searchAuthors, searchBooks } from '../services/catalogService.js';
 
 export const catalogRouter = Router();
 
@@ -37,4 +37,11 @@ catalogRouter.get('/books/:isbn', deferLibrarianVariant, async (req, res) => {
 
 catalogRouter.get('/authors', async (req, res) => {
   res.json(await searchAuthors(parseAuthorSearchQuery(req.query)));
+});
+
+// Fiche publique d'un auteur. Identifiant mal formé → 404 (parseUuidParam
+// renvoie null), sans atteindre la base ; tout paramètre de requête → 400.
+catalogRouter.get('/authors/:id', async (req, res) => {
+  parseNoQuery(req.query);
+  res.json(await getAuthor(parseUuidParam(req.params.id)));
 });

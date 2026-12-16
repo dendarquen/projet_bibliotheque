@@ -1,22 +1,28 @@
-// Gestion des auteurs : recherche paginée, ajout, modification, suppression.
+// Gestion des auteurs : recherche paginée, ajout, modification (nom, prénom,
+// style d'écriture), suppression. Le nom de chaque auteur mène à sa fiche
+// publique.
 //
 // Pourquoi la suppression peut échouer (409) : un auteur lié à des livres est
 // conservé ; sinon son nom disparaîtrait de ces livres. Le message de l'API
 // l'explique tel quel.
 
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { createAuthor, deleteAuthor, updateAuthor } from '../../api/catalogAdminApi.js';
-import { fetchAuthors } from '../../api/catalogApi.js';
+import { fetchAuthor, fetchAuthors } from '../../api/catalogApi.js';
 import { ConfirmButton } from '../../components/ConfirmButton.jsx';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
 import { LoadError } from '../../components/LoadError.jsx';
-import { fieldErrorsOf, TextField } from '../../components/FormField.jsx';
+import { fieldErrorsOf, TextAreaField, TextField } from '../../components/FormField.jsx';
 import { Pagination } from '../../components/Pagination.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
+import { authorPath } from '../../paths.js';
 
 function AuthorForm({ idPrefix, initial, submitLabel, onSubmit, onCancel }) {
   const [lastName, setLastName] = useState(initial.lastName);
   const [firstName, setFirstName] = useState(initial.firstName);
+  // null (pas de description) devient un champ vide.
+  const [writingStyle, setWritingStyle] = useState(initial.writingStyle ?? '');
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);
   const fields = fieldErrorsOf(error);
@@ -26,7 +32,9 @@ function AuthorForm({ idPrefix, initial, submitLabel, onSubmit, onCancel }) {
     setPending(true);
     setError(null);
     try {
-      await onSubmit({ lastName, firstName });
+      // writingStyle toujours envoyé : un champ vidé efface la description
+      // (l'API stocke alors null) ; l'API nettoie et valide le texte.
+      await onSubmit({ lastName, firstName, writingStyle });
     } catch (caught) {
       setError(caught);
       setPending(false);
@@ -40,6 +48,11 @@ function AuthorForm({ idPrefix, initial, submitLabel, onSubmit, onCancel }) {
         onChange={(event) => setLastName(event.target.value)} required maxLength={100} />
       <TextField id={`${idPrefix}-first`} label="Prénom (facultatif)" error={fields.firstName} value={firstName}
         onChange={(event) => setFirstName(event.target.value)} maxLength={100} />
+      {/* Classe wide-field : la zone prend toute la largeur, sous le nom. */}
+      <div className="wide-field">
+        <TextAreaField id={`${idPrefix}-style`} label="Style d'écriture (facultatif)" error={fields.writingStyle}
+          value={writingStyle} onChange={(event) => setWritingStyle(event.target.value)} maxLength={500} rows={3} />
+      </div>
       <span className="inline-actions">
         <button type="submit" disabled={pending}>{submitLabel}</button>
         {onCancel && <button type="button" onClick={onCancel}>Annuler</button>}
@@ -49,6 +62,29 @@ function AuthorForm({ idPrefix, initial, submitLabel, onSubmit, onCancel }) {
 }
 
 const fullName = (author) => `${author.firstName} ${author.lastName}`.trim();
+
+// Modification : la liste ne contient pas la description (réponses légères),
+// on charge donc la fiche de l'auteur avant d'afficher le formulaire.
+// Pourquoi attendre le chargement : le formulaire lit ses valeurs initiales
+// une seule fois ; affiché trop tôt, il partirait d'une description vide et
+// l'enregistrement l'effacerait.
+function EditAuthorForm({ author, onSaved, onCancel }) {
+  const detail = useApiData((signal) => fetchAuthor(author.id, { signal }), [author.id]);
+  if (detail.status === 'error') return <LoadError error={detail.error} onRetry={detail.reload} />;
+  if (!detail.data) return <p role="status">Chargement de l'auteur…</p>;
+  return (
+    <AuthorForm
+      idPrefix={`author-${author.id}`}
+      initial={detail.data}
+      submitLabel="Enregistrer"
+      onSubmit={async (values) => {
+        await updateAuthor(author.id, values);
+        onSaved();
+      }}
+      onCancel={onCancel}
+    />
+  );
+}
 
 export function ManageAuthorsPage() {
   const [criteria, setCriteria] = useState({ q: '', page: 1 });
@@ -90,7 +126,7 @@ export function ManageAuthorsPage() {
       <AuthorForm
         key={addKey}
         idPrefix="new-author"
-        initial={{ lastName: '', firstName: '' }}
+        initial={{ lastName: '', firstName: '', writingStyle: '' }}
         submitLabel="Ajouter l'auteur"
         onSubmit={async (values) => {
           await createAuthor(values);
@@ -127,12 +163,9 @@ export function ManageAuthorsPage() {
             {authors.data.items.map((author) => (
               <li key={author.id}>
                 {editingId === author.id ? (
-                  <AuthorForm
-                    idPrefix={`author-${author.id}`}
-                    initial={author}
-                    submitLabel="Enregistrer"
-                    onSubmit={async (values) => {
-                      await updateAuthor(author.id, values);
+                  <EditAuthorForm
+                    author={author}
+                    onSaved={() => {
                       setEditingId(null);
                       authors.reload();
                     }}
@@ -140,7 +173,9 @@ export function ManageAuthorsPage() {
                   />
                 ) : (
                   <>
-                    <span className="entity-name">{fullName(author)}</span>
+                    <span className="entity-name">
+                      <Link to={authorPath(author.id)}>{fullName(author)}</Link>
+                    </span>
                     <span className="inline-actions">
                       <button type="button" onClick={() => setEditingId(author.id)}>
                         Modifier {fullName(author)}

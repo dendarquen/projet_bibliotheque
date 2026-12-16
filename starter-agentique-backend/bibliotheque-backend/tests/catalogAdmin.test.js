@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import request from 'supertest';
 import { closePool, createPool } from '../src/db/pool.js';
-import { CLIENTS, isbnFor, LIBRARIAN_EMAIL, SUMMARIES } from '../src/db/seed/dataset.js';
-import { seedDatabase } from '../src/db/seed/seedDatabase.js';
+import { CLIENTS, isbnFor, LIBRARIAN_EMAIL, SUMMARIES, WRITING_STYLES } from '../src/db/seed/dataset.js';
+import { seedDatabase, seedUuid } from '../src/db/seed/seedDatabase.js';
 import { createTempDatabase, createTestSeedSecrets, skipWithoutDatabase as skip } from './helpers/tempDatabase.js';
 import { createTestApp, TEST_ORIGIN } from './helpers/testApp.js';
 
@@ -126,6 +126,32 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
       const list = await librarian().get('/api/books?includeRetired=true&pageSize=100');
       assert.equal(list.body.items.find((item) => item.isbn === isbnFor(19)).retired, true);
       assert.ok(list.body.items.every((item) => typeof item.retired === 'boolean'));
+    });
+
+    // Fiche publique d'un auteur (ajoutée le 2026-12-16).
+    it("renvoie la fiche d'un auteur au format du contrat, sans session", async () => {
+      const response = await request(app).get(`/api/authors/${seedUuid('auteur:lemaire')}`);
+      assert.equal(response.status, 200);
+      assert.deepEqual(Object.keys(response.body).sort(), ['books', 'firstName', 'id', 'lastName', 'writingStyle']);
+      assert.equal(response.body.writingStyle, WRITING_STYLES.lemaire);
+      // Triés par titre ; chaque livre au format attendu.
+      assert.deepEqual(response.body.books.map((b) => b.title), ['Le Club des cabanes', 'Pipo et la lune rousse']);
+      assert.deepEqual(Object.keys(response.body.books[0]).sort(), ['available', 'category', 'isbn', 'title']);
+      assert.equal(response.body.books[0].category, 'Jeunesse');
+    });
+
+    it("n'inclut pas les livres retirés dans la fiche d'un auteur", async () => {
+      const response = await request(app).get(`/api/authors/${seedUuid('auteur:nkemba')}`);
+      const isbns = response.body.books.map((b) => b.isbn).sort();
+      assert.deepEqual(isbns, [isbnFor(10), isbnFor(12)].sort());
+      assert.ok(!isbns.includes(isbnFor(19)), 'livre retiré listé');
+    });
+
+    it("refuse un identifiant d'auteur inconnu ou mal formé (404) et tout paramètre (400)", async () => {
+      assert.equal((await request(app).get('/api/authors/00000000-0000-4000-8000-000000000000')).status, 404);
+      assert.equal((await request(app).get("/api/authors/1'%20OR%20'1'='1")).status, 404);
+      const withParam = await request(app).get(`/api/authors/${seedUuid('auteur:lemaire')}?includeRetired=true`);
+      assert.equal(withParam.status, 400);
     });
 
     it('répond 404 à un ISBN mal formé, sans erreur serveur', async () => {
@@ -350,6 +376,37 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
       const edited = await librarian().put(`/api/authors/${newAuthorId}`, { lastName: 'Lenoir', firstName: 'Agathe' });
       assert.deepEqual([edited.body.firstName, edited.body.lastName], ['Agathe', 'Lenoir']);
       assert.equal((await librarian().post('/api/authors', { lastName: '  ' })).status, 400);
+    });
+
+    // writingStyle facultatif : absent en création → null ; absent du PUT →
+    // inchangé ; vide ou null → effacé ; HTML stocké tel quel (texte brut).
+    it("enregistre, conserve et efface le style d'écriture", async () => {
+      const created = await librarian().post('/api/authors', { lastName: 'Styliste', writingStyle: '  <i>Phrases</i> courtes.  ' });
+      assert.equal(created.status, 201);
+      assert.equal(created.body.writingStyle, '<i>Phrases</i> courtes.');
+      const url = `/api/authors/${created.body.id}`;
+      assert.equal((await librarian().put(url, { lastName: 'Styliste' })).body.writingStyle, '<i>Phrases</i> courtes.');
+      assert.equal((await request(app).get(url)).body.writingStyle, '<i>Phrases</i> courtes.');
+      assert.deepEqual((await request(app).get(url)).body.books, []);
+      assert.equal((await librarian().put(url, { lastName: 'Styliste', writingStyle: '' })).body.writingStyle, null);
+      assert.equal((await librarian().put(url, { lastName: 'Styliste', writingStyle: 'Ample.' })).body.writingStyle, 'Ample.');
+      assert.equal((await librarian().put(url, { lastName: 'Styliste', writingStyle: null })).body.writingStyle, null);
+      assert.equal((await librarian().delete(url)).status, 204);
+    });
+
+    it("refuse un style d'écriture trop long ou contenant un caractère de contrôle", async () => {
+      for (const writingStyle of ['x'.repeat(501), 'a\u0000b', 'a\u001Bb', 42]) {
+        const response = await librarian().post('/api/authors', { lastName: 'Refusé', writingStyle });
+        assert.equal(response.status, 400);
+        assert.ok(response.body.error.fields.writingStyle, JSON.stringify(response.body.error));
+      }
+    });
+
+    it("réserve la modification du style au bibliothécaire (401 visiteur, 403 client)", async () => {
+      const url = `/api/authors/${seedUuid('auteur:lemaire')}`;
+      assert.equal((await as(undefined).put(url, { lastName: 'Lemaire', writingStyle: 'Piraté.' })).status, 401);
+      assert.equal((await as(clientCookie).put(url, { lastName: 'Lemaire', writingStyle: 'Piraté.' })).status, 403);
+      assert.equal((await request(app).get(url)).body.writingStyle, WRITING_STYLES.lemaire);
     });
 
     it('refuse de supprimer un auteur lié à des livres (409), supprime un auteur libre (204)', async () => {

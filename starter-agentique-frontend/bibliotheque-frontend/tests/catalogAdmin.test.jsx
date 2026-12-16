@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/httpClient.js';
+import { AuthorDetailPage } from '../src/pages/AuthorDetailPage.jsx';
 import { BookDetailPage } from '../src/pages/BookDetailPage.jsx';
 import { BookFormPage } from '../src/pages/librarian/BookFormPage.jsx';
 import { ManageAuthorsPage } from '../src/pages/librarian/ManageAuthorsPage.jsx';
@@ -21,6 +22,7 @@ vi.mock('../src/api/catalogApi.js', () => ({
   fetchCategories: vi.fn(),
   fetchBooks: vi.fn(),
   fetchBook: vi.fn(),
+  fetchAuthor: vi.fn(),
   fetchAuthors: vi.fn(),
 }));
 vi.mock('../src/api/catalogAdminApi.js', () => ({
@@ -73,6 +75,7 @@ function renderRoutes(url) {
     <MemoryRouter initialEntries={[url]}>
       <Routes>
         <Route path="/catalogue/:isbn" element={<BookDetailPage />} />
+        <Route path="/catalogue/auteurs/:id" element={<AuthorDetailPage />} />
         <Route path="/gestion/livres" element={<ManageBooksPage />} />
         <Route path="/gestion/livres/nouveau" element={<BookFormPage />} />
         <Route path="/gestion/livres/:isbn" element={<BookFormPage />} />
@@ -273,7 +276,103 @@ describe('Modification d’un livre', () => {
   });
 });
 
+const AUTHOR_DETAIL = {
+  ...MARTEL,
+  writingStyle: 'Une prose douce et sensorielle.',
+  books: [
+    { isbn: ISBN, title: 'Les Jardins de brume', category: 'Roman', available: true },
+    { isbn: '9791099999028', title: 'Le Dernier Passage du phare', category: 'Roman', available: false },
+  ],
+};
+
+describe("Fiche d'un auteur", () => {
+  it('mène de la fiche du livre à la fiche de son auteur', async () => {
+    catalog.fetchBook.mockResolvedValue(BOOK);
+    catalog.fetchAuthor.mockResolvedValue(AUTHOR_DETAIL);
+    const user = userEvent.setup();
+    renderRoutes(`/catalogue/${ISBN}`);
+
+    await user.click(await screen.findByRole('link', { name: 'Léonie Martel' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Léonie Martel' })).toBeTruthy();
+    expect(catalog.fetchAuthor).toHaveBeenCalledWith(MARTEL.id, expect.anything());
+  });
+
+  it("affiche le style d'écriture et chaque ouvrage avec sa disponibilité et un lien vers sa fiche", async () => {
+    catalog.fetchAuthor.mockResolvedValue(AUTHOR_DETAIL);
+    renderRoutes(`/catalogue/auteurs/${MARTEL.id}`);
+
+    const style = await screen.findByRole('region', { name: "Style d'écriture" });
+    expect(within(style).getByText('Une prose douce et sensorielle.')).toBeTruthy();
+    const books = screen.getByRole('region', { name: 'Ouvrages disponibles dans la bibliothèque' });
+    const items = within(books).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(within(items[0]).getByRole('link', { name: 'Les Jardins de brume' }).getAttribute('href')).toBe(`/catalogue/${ISBN}`);
+    expect(within(items[0]).getByText('Disponible')).toBeTruthy();
+    expect(within(items[1]).getByText('Indisponible')).toBeTruthy();
+  });
+
+  it('affiche un message quand le style ou les ouvrages manquent', async () => {
+    catalog.fetchAuthor.mockResolvedValue({ ...MARTEL, writingStyle: null, books: [] });
+    renderRoutes(`/catalogue/auteurs/${MARTEL.id}`);
+
+    expect(await screen.findByText("Aucune description n'est disponible pour cet auteur.")).toBeTruthy();
+    expect(screen.getByText("Aucun ouvrage de cet auteur n'est actuellement au catalogue.")).toBeTruthy();
+  });
+
+  // Sécurité (A03) : une description contenant du HTML s'affiche comme du texte.
+  it("affiche un style d'écriture contenant du HTML tel quel, sans l'interpréter", async () => {
+    const writingStyle = '<img src=x onerror="alert(1)"><b>Gras</b>';
+    catalog.fetchAuthor.mockResolvedValue({ ...AUTHOR_DETAIL, writingStyle });
+    const { container } = renderRoutes(`/catalogue/auteurs/${MARTEL.id}`);
+
+    expect((await screen.findByText(writingStyle)).textContent).toBe(writingStyle);
+    expect(container.querySelector('img, b')).toBeNull();
+  });
+
+  it('affiche un message clair pour un auteur inconnu (404)', async () => {
+    catalog.fetchAuthor.mockRejectedValue(new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Auteur introuvable.' }));
+    renderRoutes('/catalogue/auteurs/inconnu');
+    expect((await screen.findByRole('alert')).textContent).toBe("Cet auteur n'existe pas ou n'est plus au catalogue.");
+  });
+});
+
 describe('Auteurs et catégories', () => {
+  it("crée un auteur avec son style d'écriture", async () => {
+    catalog.fetchAuthors.mockResolvedValue({ items: [], page: 1, pageSize: 10, total: 0 });
+    admin.createAuthor.mockResolvedValue({ ...MARTEL, writingStyle: 'Phrases courtes.' });
+    const user = userEvent.setup();
+    renderRoutes('/gestion/auteurs');
+
+    await user.type(await screen.findByLabelText('Nom'), 'Martel');
+    await user.type(screen.getByLabelText('Prénom (facultatif)'), 'Léonie');
+    const style = screen.getByLabelText("Style d'écriture (facultatif)");
+    expect(style.getAttribute('maxlength')).toBe('500');
+    await user.type(style, 'Phrases courtes.');
+    await user.click(screen.getByRole('button', { name: "Ajouter l'auteur" }));
+    expect(admin.createAuthor).toHaveBeenCalledWith({ lastName: 'Martel', firstName: 'Léonie', writingStyle: 'Phrases courtes.' });
+  });
+
+  it("charge le style d'écriture avant la modification, l'envoie et affiche son erreur sous le champ", async () => {
+    catalog.fetchAuthors.mockResolvedValue({ items: [MARTEL], page: 1, pageSize: 10, total: 1 });
+    catalog.fetchAuthor.mockResolvedValue(AUTHOR_DETAIL);
+    admin.updateAuthor.mockRejectedValueOnce(validationError({ writingStyle: '500 caractères au maximum.' }));
+    const user = userEvent.setup();
+    renderRoutes('/gestion/auteurs');
+
+    // Le nom mène à la fiche publique de l'auteur.
+    expect((await screen.findByRole('link', { name: 'Léonie Martel' })).getAttribute('href')).toBe(`/catalogue/auteurs/${MARTEL.id}`);
+    await user.click(screen.getByRole('button', { name: 'Modifier Léonie Martel' }));
+    const field = await screen.findByLabelText("Style d'écriture (facultatif)", { selector: `#author-${MARTEL.id}-style` });
+    expect(field.value).toBe('Une prose douce et sensorielle.');
+    await user.clear(field);
+    await user.type(field, 'Nouveau style.');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(admin.updateAuthor).toHaveBeenCalledWith(MARTEL.id, { lastName: 'Martel', firstName: 'Léonie', writingStyle: 'Nouveau style.' });
+    expect((await screen.findByText('500 caractères au maximum.')).id).toBe(`author-${MARTEL.id}-style-error`);
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+  });
+
   it("affiche le refus de supprimer un auteur lié à des livres", async () => {
     catalog.fetchAuthors.mockResolvedValue({ items: [MARTEL], page: 1, pageSize: 10, total: 1 });
     admin.deleteAuthor.mockRejectedValue(conflict("Cet auteur est lié à des livres : retirez-le d'abord de ces livres."));

@@ -28,6 +28,14 @@ Dernière mise à jour : 2026-12-16 (jalon 8)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
 
+## Fiche d'un auteur : style d'écriture et ouvrages (2026-12-16)
+
+- Nouvelle page publique `/catalogue/auteurs/:id` (`AuthorDetailPage.jsx`) : nom, rubrique « Style d'écriture » (message si absente), liste « Ouvrages disponibles dans la bibliothèque » (lien vers chaque fiche, catégorie, badge Disponible / Indisponible ; message si vide). Fil d'Ariane : Accueil › Catalogue › Fiche de l'auteur.
+- Fiche d'un livre : chaque nom d'auteur est un lien vers sa fiche. Gestion des auteurs : le nom mène à la fiche publique ; zone « Style d'écriture (facultatif) » (500 caractères) en ajout et en modification. En modification, la description est chargée (`GET /api/authors/:id`) avant d'afficher le formulaire, pour ne pas l'effacer par erreur.
+- Contrat mis à jour à l'identique avec le backend (`cmp`).
+- Vérifié : `npm test` → **145 tests réussis** (9 ignorés) dont 9 nouveaux (lien livre → auteur, affichage du style et des ouvrages, messages si vides, HTML affiché littéralement, 404, création avec style, préremplissage + envoi + erreur sous le champ, fil d'Ariane, page ajoutée au contrôle d'accessibilité) ; `npm run lint` OK ; `npm run build` OK ; captures Edge 1280 et 420 px (fiche auteur, fiche livre, gestion des auteurs, formulaire de modification ouvert) : 0 violation axe, aucun débordement.
+- **Non vérifié** : la chaîne réelle navigateur → API → base après migration 005 (la base de développement doit d'abord être migrée).
+
 ## Résumé des livres (2026-12-16)
 
 - Fiche du livre : rubrique « Résumé » (titre h2, région nommée) sous les caractéristiques, absente quand `summary` vaut `null`. Texte rendu par React (jamais interprété comme HTML), retours à la ligne conservés (`white-space: pre-line`).

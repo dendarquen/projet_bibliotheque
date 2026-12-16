@@ -14,6 +14,7 @@ import { AuthProvider } from './auth/AuthContext.jsx';
 import { RequireRole } from './auth/RequireRole.jsx';
 import { ROLES } from './auth/roles.js';
 import { Layout } from './components/Layout.jsx';
+import { AuthorDetailPage } from './pages/AuthorDetailPage.jsx';
 import { BookDetailPage } from './pages/BookDetailPage.jsx';
 import { CatalogPage } from './pages/CatalogPage.jsx';
 import { ClientHomePage } from './pages/ClientHomePage.jsx';
@@ -39,6 +40,7 @@ export function AppRoutes() {
         <Route path={PATHS.home} element={<HomePage />} />
         <Route path={PATHS.catalog} element={<CatalogPage />} />
         <Route path={`${PATHS.catalog}/:isbn`} element={<BookDetailPage />} />
+        <Route path={`${PATHS.catalog}/auteurs/:id`} element={<AuthorDetailPage />} />
         <Route path={PATHS.login} element={<LoginPage />} />
         <Route element={<RequireRole roles={[ROLES.client]} />}>
           <Route path={PATHS.clientHome} element={<ClientHomePage />} />

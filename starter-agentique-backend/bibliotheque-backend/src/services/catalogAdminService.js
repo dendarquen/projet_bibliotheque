@@ -37,7 +37,7 @@ import {
   updateCopy,
 } from '../repositories/catalogAdminRepository.js';
 import { findBookByIsbn } from '../repositories/catalogRepository.js';
-import { bookNotFound, toAuthor, toBookDetail, toCategory, toCopy } from './catalogService.js';
+import { bookNotFound, toAuthorWithStyle, toBookDetail, toCategory, toCopy } from './catalogService.js';
 
 const conflict = (message) => new AppError(409, 'CONFLICT', message);
 const notFound = (message) => new AppError(404, 'NOT_FOUND', message);
@@ -87,14 +87,14 @@ export async function renameCategory(categoryId, { name }) {
 // --- Auteurs -----------------------------------------------------------------
 
 export async function createAuthor(author) {
-  return withTransaction(async (db) => toAuthor(await insertAuthor(db, author)));
+  return withTransaction(async (db) => toAuthorWithStyle(await insertAuthor(db, author)));
 }
 
 export async function editAuthor(authorId, author) {
   return withTransaction(async (db) => {
     const row = authorId ? await updateAuthor(db, authorId, author) : undefined;
     if (!row) throw notFound('Auteur introuvable.');
-    return toAuthor(row);
+    return toAuthorWithStyle(row);
   });
 }
 

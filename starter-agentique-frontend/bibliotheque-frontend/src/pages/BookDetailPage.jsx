@@ -8,16 +8,23 @@
 // Pourquoi un même message pour « inexistant » et « retiré » : l'API répond
 // 404 dans les deux cas ; un livre retiré n'existe plus pour le public.
 
-import { useParams } from 'react-router-dom';
+import { Fragment } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { fetchBook } from '../api/catalogApi.js';
 import { AvailabilityBadge } from '../components/AvailabilityBadge.jsx';
 import { ErrorMessage } from '../components/ErrorMessage.jsx';
 import { useApiData } from '../hooks/useApiData.js';
+import { authorPath } from '../paths.js';
 
-export function formatAuthors(authors) {
-  return authors.length > 0
-    ? authors.map((author) => `${author.firstName} ${author.lastName}`.trim()).join(', ')
-    : 'Auteur inconnu';
+// Noms des auteurs, chacun lien vers sa fiche (style d'écriture, autres livres).
+function AuthorLinks({ authors }) {
+  if (authors.length === 0) return 'Auteur inconnu';
+  return authors.map((author, index) => (
+    <Fragment key={author.id}>
+      {index > 0 && ', '}
+      <Link to={authorPath(author.id)}>{`${author.firstName} ${author.lastName}`.trim()}</Link>
+    </Fragment>
+  ));
 }
 
 export function BookDetailPage() {
@@ -41,7 +48,9 @@ export function BookDetailPage() {
       <h1>{title}</h1>
       <dl>
         <dt>Auteur(s)</dt>
-        <dd>{formatAuthors(authors)}</dd>
+        <dd>
+          <AuthorLinks authors={authors} />
+        </dd>
         <dt>Catégorie</dt>
         <dd>{category.name}</dd>
         <dt>ISBN</dt>

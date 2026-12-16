@@ -14,7 +14,7 @@ import pg from 'pg';
 import { createFieldCrypto } from '../../security/fieldCrypto.js';
 import { hashPassword } from '../../security/password.js';
 import {
-  AUTHORS, BOOKS, CATEGORIES, CLIENTS, LIBRARIAN_EMAIL, LOANS, SUGGESTIONS, SUMMARIES, isbnFor,
+  AUTHORS, BOOKS, CATEGORIES, CLIENTS, LIBRARIAN_EMAIL, LOANS, SUGGESTIONS, SUMMARIES, WRITING_STYLES, isbnFor,
 } from './dataset.js';
 
 // UUID déterministe dérivé d'un nom (ex. « auteur:martel »).
@@ -45,9 +45,14 @@ async function seedCategories(db) {
 
 async function seedAuthors(db) {
   for (const [key, author] of Object.entries(AUTHORS)) {
+    // Pourquoi DO UPDATE … WHERE style_ecriture IS NULL : relancé sur une base
+    // créée avant la migration 005, le seed complète les descriptions
+    // manquantes sans écraser celles que le bibliothécaire aurait modifiées.
     await db.query(
-      'INSERT INTO auteur (id_auteur, nom, prenom) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-      [seedUuid(`auteur:${key}`), author.nom, author.prenom],
+      `INSERT INTO auteur (id_auteur, nom, prenom, style_ecriture) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (id_auteur) DO UPDATE SET style_ecriture = EXCLUDED.style_ecriture
+       WHERE auteur.style_ecriture IS NULL`,
+      [seedUuid(`auteur:${key}`), author.nom, author.prenom, WRITING_STYLES[key]],
     );
   }
 }

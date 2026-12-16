@@ -46,6 +46,7 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
     tempDatabase = await createTempDatabase();
     assert.deepEqual(tempDatabase.applied, [
       '001_schema_initial.sql', '002_recherche_sans_accents.sql', '003_verrouillage_comptes.sql', '004_resume_livre.sql',
+      '005_style_auteur.sql',
     ]);
     ownerUrl = tempDatabase.ownerUrl;
 
@@ -257,6 +258,19 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
       await appDb.query('UPDATE livre SET resume = NULL WHERE isbn = $1', [isbn]);
       await appDb.query("UPDATE livre SET resume = 'Un résumé fictif.' WHERE isbn = $1", [isbn]);
       await rejectsWithCode(appDb.query("UPDATE livre SET resume = '   ' WHERE isbn = $1", [isbn]), CHECK_VIOLATION);
+    });
+
+    // Migration 005 : une description de style vide est refusée, NULL accepté.
+    it("accepte un style d'écriture absent mais refuse un style vide (migration 005)", async () => {
+      const { rows: [author] } = await appDb.query(
+        "INSERT INTO auteur (nom, prenom) VALUES ('Fictif', 'Auteur') RETURNING id_auteur",
+      );
+      await appDb.query("UPDATE auteur SET style_ecriture = 'Un style fictif.' WHERE id_auteur = $1", [author.id_auteur]);
+      await rejectsWithCode(
+        appDb.query("UPDATE auteur SET style_ecriture = ' ' WHERE id_auteur = $1", [author.id_auteur]),
+        CHECK_VIOLATION,
+      );
+      await appDb.query('DELETE FROM auteur WHERE id_auteur = $1', [author.id_auteur]);
     });
 
     it("refuse deux exemplaires portant le même numéro pour un livre", async () => {

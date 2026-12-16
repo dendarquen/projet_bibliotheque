@@ -27,6 +27,9 @@ export const PATHS = Object.freeze({
 
 // Chemins avec paramètre. Pourquoi encodeURIComponent : un identifiant
 // contenant « / » ou « ? » ne doit pas changer la page visée.
+// Fiche publique d'un auteur, rangée sous le catalogue (fil d'Ariane :
+// Accueil › Catalogue › Fiche de l'auteur).
+export const authorPath = (id) => `${PATHS.catalog}/auteurs/${encodeURIComponent(id)}`;
 export const bookPath = (isbn) => `${PATHS.catalog}/${encodeURIComponent(isbn)}`;
 export const librarianBookPath = (isbn) => `${PATHS.librarianBooks}/${encodeURIComponent(isbn)}`;
 export const librarianClientPath = (id) => `${PATHS.librarianClients}/${encodeURIComponent(id)}`;

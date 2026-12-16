@@ -57,6 +57,14 @@ Dernière mise à jour : 2026-12-16 (jalon 8)
 - **Non vérifié** : rendu des écrans des jalons 4 et 5 dans un navigateur ; derrière un vrai proxy inverse (`TRUST_PROXY`) et en HTTPS réel.
 - Le parcours a laissé dans la base de développement un client fictif « Parcours Test » (`parcours.*@example.test`) avec un emprunt rendu ; `npm run db:seed -- --reset` le supprime.
 
+## Fiche d'un auteur : style d'écriture et ouvrages (2026-12-16)
+
+- Migration `005_style_auteur.sql` : colonne `auteur.style_ecriture` facultative (`VARCHAR(500)`, `NULL` = pas de description, texte vide refusé par `auteur_style_non_vide`). Écart au MLD validé, documenté dans `docs/data-model.md`.
+- Contrat (les deux copies, identiques — `cmp`) : nouvelle route **publique** `GET /api/authors/:id` → `{ id, firstName, lastName, writingStyle, books: [{ isbn, title, category, available }] }` (livres non retirés, triés par titre ; identifiant inconnu ou mal formé → 404 ; paramètre de requête → 400). `POST`/`PUT /api/authors` acceptent `writingStyle` facultatif (≤ 500 caractères, mêmes règles que le résumé ; **PUT sans `writingStyle` = inchangé**) et le renvoient. La liste `GET /api/authors` est inchangée ; rien n'est envoyé à OpenAI.
+- Seed : une description inventée de 3 phrases pour chacun des 12 auteurs, cohérente avec ses livres (`WRITING_STYLES` dans `dataset.js`) ; relancé, il complète sans écraser.
+- Vérifié : `npm test` → **219 tests réussis** (PostgreSQL 19) : contrainte de la migration, 3 phrases par auteur, seed complétant sans écraser, format de la fiche, tri, livre retiré exclu (Nkemba), 404 identifiant inconnu / injection dans l'URL, 400 paramètre, création / conservation / effacement du style, refus (trop long, `\u0000`, `\u001B`, non-texte), modification refusée au visiteur (401) et au client (403).
+- **À faire sur la base de développement** : `npm run db:migrate` puis `npm run db:seed` (sans cela, la fiche d'un auteur et la gestion des auteurs renvoient une erreur 500).
+
 ## Résumé des livres (2026-12-16)
 
 - Migration `004_resume_livre.sql` : colonne `livre.resume` facultative (`VARCHAR(1000)`, `NULL` = pas de résumé, texte vide refusé par `livre_resume_non_vide`). Écart au MLD validé, documenté dans `docs/data-model.md`.

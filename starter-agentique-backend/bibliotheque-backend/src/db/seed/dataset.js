@@ -36,6 +36,24 @@ export const AUTHORS = {
   quintin: { nom: 'Quintin', prenom: 'Basile' },
 };
 
+// Styles d'écriture INVENTÉS, trois phrases chacun, cohérents avec les livres
+// de l'auteur (clé = clé de AUTHORS). Pourquoi un tableau à part : AUTHORS
+// reste lisible, et chaque auteur DOIT avoir sa description (vérifié par un test).
+export const WRITING_STYLES = {
+  martel: "Léonie Martel écrit une prose douce et sensorielle, attentive aux lumières, aux odeurs et aux saisons. Ses romans avancent lentement, au rythme des souvenirs qui remontent à la surface. Elle excelle à faire parler les lieux et les silences familiaux.",
+  dubrac: "Armand Dubrac construit des intrigues policières millimétrées, où chaque détail compte. Son ton est vif, souvent teinté d'humour, et ses dialogues claquent comme des répliques de théâtre. Il aime jouer avec le lecteur en semant de fausses pistes jusqu'aux dernières pages.",
+  ventura: "Sofia Ventura signe une science-fiction humaniste, plus intéressée par les communautés que par les machines. Son écriture claire rend accessibles des idées scientifiques ambitieuses. Ses récits interrogent toujours la solidarité face à l'inconnu.",
+  keller: "Jonas Keller cultive une atmosphère étrange et mélancolique, entre anticipation et conte. Ses phrases courtes créent une tension sourde qui monte de chapitre en chapitre. Il interroge volontiers la frontière entre l'humain et l'artificiel.",
+  aubin: "Margaux Aubin écrit des chroniques chaleureuses sur les liens entre générations et les retours aux sources. Son style simple et lumineux donne une grande place aux dialogues et aux paysages. Elle sait rendre émouvants les gestes les plus ordinaires.",
+  nkemba: "Yannick Nkemba est un historien conteur qui rend vivantes les grandes routes du commerce et du voyage. Il appuie chaque récit sur des sources d'époque, citées avec précision. Son écriture pédagogique mêle cartes, anecdotes et vues d'ensemble.",
+  rossel: "Inès Rossel écrit des romans sombres et engagés, ancrés dans des décors industriels ou urbains. Son style sobre et précis laisse la parole aux personnages ordinaires. Elle explore la peur, la loyauté et le prix du courage.",
+  havel: "Tobias Havel aborde l'histoire par ses projets inachevés et ses acteurs oubliés. Son écriture d'enquêteur s'appuie sur des archives locales qu'il fait parler avec rigueur. Il sait rendre passionnants les chantiers, les techniques et les ambitions d'autrefois.",
+  lemaire: "Odile Lemaire écrit pour les jeunes lecteurs des histoires tendres et rassurantes. Ses phrases rythmées se prêtent à la lecture à voix haute, avec des répétitions qui amusent les enfants. Elle célèbre l'amitié, la nature et le courage d'affronter ses peurs.",
+  sarraf: "Nadim Sarraf vulgarise les sciences en partant des questions simples que chacun se pose. Son ton enjoué et ses comparaisons du quotidien rendent clairs les concepts les plus abstraits. Il propose souvent de petites expériences à faire chez soi.",
+  verbeke: "Lotte Verbeke écrit des albums pleins d'énergie, portés par des héroïnes curieuses et obstinées. Son style vif fait la part belle à l'humour et aux essais ratés. Elle encourage les enfants à persévérer et à poser des questions.",
+  quintin: "Basile Quintin raconte la science comme une suite d'énigmes à résoudre. Il présente les expériences et les hypothèses avec rigueur, sans jamais perdre le lecteur. Son écriture curieuse transmet le plaisir de la découverte du vivant et du monde physique.",
+};
+
 // copies : nombre d'exemplaires. Les ISBN sont calculés à partir de `n`
 // (voir isbnFor) pour être valides (clé de contrôle correcte) et uniques.
 export const BOOKS = [

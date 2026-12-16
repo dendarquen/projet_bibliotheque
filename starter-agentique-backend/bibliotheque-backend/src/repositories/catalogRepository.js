@@ -138,6 +138,33 @@ export async function countAuthors({ search }) {
 }
 
 // Tri nom, prénom, puis identifiant : ordre stable entre deux pages (homonymes).
+// Fiche d'un auteur : son identité et sa description.
+export async function findAuthorById(authorId) {
+  const { rows: [row] } = await getPool().query(
+    'SELECT id_auteur, prenom, nom, style_ecriture FROM auteur WHERE id_auteur = $1',
+    [authorId],
+  );
+  return row;
+}
+
+// Livres d'un auteur présents au catalogue (non retirés), triés par titre,
+// avec leur disponibilité (vue livre_disponibilite).
+// Pourquoi exclure les livres retirés : pour le public, ils n'existent plus
+// (leur fiche répond 404) ; la liste ne doit pas mener à une impasse.
+export async function findBooksByAuthor(authorId) {
+  const { rows } = await getPool().query(
+    `SELECT l.isbn, l.titre, c.libelle AS categorie, d.exemplaires_disponibles > 0 AS disponible
+       FROM ecrit e
+       JOIN livre l ON l.isbn = e.isbn
+       JOIN categorie c ON c.id_categorie = l.id_categorie
+       JOIN livre_disponibilite d ON d.isbn = l.isbn
+      WHERE e.id_auteur = $1 AND NOT l.retire
+      ORDER BY l.titre, l.isbn`,
+    [authorId],
+  );
+  return rows;
+}
+
 export async function findAuthorsPage({ search, limit, offset }) {
   const { rows } = await getPool().query(
     `SELECT id_auteur, prenom, nom FROM auteur ${AUTHOR_FILTER}

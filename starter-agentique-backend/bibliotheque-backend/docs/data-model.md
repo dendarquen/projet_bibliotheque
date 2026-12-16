@@ -56,7 +56,9 @@ Livre       = (ISBN VARCHAR(13), Titre VARCHAR(255), Retire BOOLEAN,
                #Id_Categorie, Resume VARCHAR(1000) NULL);
                -- Resume : migration 004 (demande du 2026-12-16), ajout au MLD validé
 
-Auteur      = (Id_Auteur UUID, Nom VARCHAR(100), Prenom VARCHAR(100));
+Auteur      = (Id_Auteur UUID, Nom VARCHAR(100), Prenom VARCHAR(100),
+               Style_Ecriture VARCHAR(500) NULL);
+               -- Style_Ecriture : migration 005 (demande du 2026-12-16), ajout au MLD validé
 
 Ecrit       = (#ISBN, #Id_Auteur);
 
@@ -91,6 +93,7 @@ Session     = (Sid VARCHAR, Sess JSON, Expire TIMESTAMPTZ);
 - `Concerne` : au plus un emprunt **en cours** (`Date_Retour IS NULL`) par exemplaire (index unique partiel sur `Id_Exemplaire`) ; `Date_Retour >= Emprunt.Date_Emprunt`.
 - `Exemplaire` : contrainte unique sur `(ISBN, Numero_Exemplaire)`.
 - `Livre.Retire` remplace la suppression physique ; un livre retiré n'a plus d'exemplaire disponible.
+- `Auteur.Style_Ecriture` (migration 005) : facultatif ; `NULL` = pas de description, jamais une chaîne vide ou faite d'espaces (contrainte `auteur_style_non_vide`). Écart au MLD validé, ajouté à la demande de l'humain le 2026-12-16.
 - `Livre.Resume` (migration 004) : facultatif ; `NULL` = pas de résumé, jamais une chaîne vide ou faite d'espaces (contrainte `livre_resume_non_vide`). Écart au MLD validé le 2026-12-14, ajouté à la demande de l'humain le 2026-12-16.
 - `Compte` : un compte `client` a un `Id_Client` ; un compte `bibliothecaire` n'en a pas.
 - `Associer` : association entre une suggestion et les livres proposés ; la clé primaire est `(Id_Suggestion, ISBN)`. Chaque lien doit référencer une suggestion et un livre existants. La justification renvoyée par l'IA n'est pas stockée.

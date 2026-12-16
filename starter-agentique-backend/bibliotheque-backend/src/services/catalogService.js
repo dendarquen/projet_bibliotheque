@@ -9,7 +9,9 @@ import {
   countAuthors,
   countBooks,
   findAllCategories,
+  findAuthorById,
   findAuthorsPage,
+  findBooksByAuthor,
   findBookByIsbn,
   findBooksPage,
   findCopiesByIsbn,
@@ -19,6 +21,9 @@ export const bookNotFound = () => new AppError(404, 'NOT_FOUND', 'Livre introuva
 
 export const toCategory = (row) => ({ id: row.id_categorie, name: row.libelle });
 export const toAuthor = (row) => ({ id: row.id_auteur, firstName: row.prenom, lastName: row.nom });
+// Réponse de création / modification d'un auteur : avec sa description.
+export const toAuthorWithStyle = (row) => ({ ...toAuthor(row), writingStyle: row.style_ecriture ?? null });
+export const authorNotFound = () => new AppError(404, 'NOT_FOUND', 'Auteur introuvable.');
 export const toCopy = (row) => ({
   id: row.id_exemplaire,
   copyNumber: row.numero_exemplaire,
@@ -87,6 +92,24 @@ export async function listCopies(isbn) {
   if (!isbn || !(await findBookByIsbn(isbn))) throw bookNotFound();
   const rows = await findCopiesByIsbn(isbn);
   return { items: rows.map(toCopy) };
+}
+
+// Fiche publique d'un auteur : description et livres au catalogue.
+// Pourquoi deux requêtes en parallèle : l'auteur existe même sans livre
+// (liste vide) ; une jointure unique compliquerait ce cas sans rien gagner.
+export async function getAuthor(authorId) {
+  if (!authorId) throw authorNotFound();
+  const [row, books] = await Promise.all([findAuthorById(authorId), findBooksByAuthor(authorId)]);
+  if (!row) throw authorNotFound();
+  return {
+    ...toAuthorWithStyle(row),
+    books: books.map((book) => ({
+      isbn: book.isbn,
+      title: book.titre,
+      category: book.categorie,
+      available: book.disponible,
+    })),
+  };
 }
 
 export async function searchAuthors({ search, page, pageSize }) {

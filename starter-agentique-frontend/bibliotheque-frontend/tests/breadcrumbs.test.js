@@ -28,5 +28,6 @@ describe('breadcrumbTrail', () => {
 
   it('n\'affiche jamais un nom tiré de l\'URL (libellés fixes)', () => {
     expect(labels('/catalogue/%3Cscript%3E')).toBe('Accueil › Catalogue › Fiche du livre');
+    expect(labels('/catalogue/auteurs/%3Cscript%3E')).toBe("Accueil › Catalogue › Fiche de l'auteur");
   });
 });

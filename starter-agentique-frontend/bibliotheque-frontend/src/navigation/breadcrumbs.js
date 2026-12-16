@@ -18,6 +18,7 @@ const PAGES = [
   { pattern: /^\/$/, label: 'Accueil', parent: null },
   { pattern: /^\/catalogue$/, label: 'Catalogue', parent: PATHS.home },
   { pattern: /^\/catalogue\/[^/]+$/, label: 'Fiche du livre', parent: PATHS.catalog },
+  { pattern: /^\/catalogue\/auteurs\/[^/]+$/, label: "Fiche de l'auteur", parent: PATHS.catalog },
   { pattern: /^\/connexion$/, label: 'Connexion', parent: PATHS.home },
   { pattern: /^\/mon-espace$/, label: 'Mon espace', parent: PATHS.home },
   { pattern: /^\/mon-espace\/recommandations$/, label: 'Mes recommandations', parent: PATHS.clientHome },

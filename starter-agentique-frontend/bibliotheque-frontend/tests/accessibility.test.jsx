@@ -38,6 +38,10 @@ vi.mock('../src/api/catalogApi.js', async (importOriginal) => ({
     authors: [{ id: 'a1', firstName: 'Léonie', lastName: 'Martel' }], available: true, availableCopies: 2, totalCopies: 3,
   })),
   fetchAuthors: vi.fn(async () => page([{ id: 'a1', firstName: 'Léonie', lastName: 'Martel' }])),
+  fetchAuthor: vi.fn(async () => ({
+    id: 'a1', firstName: 'Léonie', lastName: 'Martel', writingStyle: 'Une prose douce et sensorielle.',
+    books: [{ isbn: BOOK.isbn, title: BOOK.title, category: 'Roman', available: true }],
+  })),
 }));
 vi.mock('../src/api/catalogAdminApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -99,6 +103,7 @@ const ROUTES = [
   ['/', null, /Bienvenue|Bibliothèque/],
   ['/catalogue', null, 'Catalogue'],
   [`/catalogue/${BOOK.isbn}`, null, BOOK.title],
+  ['/catalogue/auteurs/a1', null, 'Léonie Martel'],
   ['/connexion', null, 'Connexion'],
   ['/page-inexistante', null, /introuvable/i],
   ['/mon-espace', 'client', 'Mon espace'],
@@ -137,6 +142,7 @@ const EXPECTED_TRAIL = {
   '/': null,
   '/catalogue': 'Accueil › Catalogue',
   [`/catalogue/${BOOK.isbn}`]: 'Accueil › Catalogue › Fiche du livre',
+  '/catalogue/auteurs/a1': "Accueil › Catalogue › Fiche de l'auteur",
   '/connexion': 'Accueil › Connexion',
   '/page-inexistante': 'Accueil › Page introuvable',
   '/mon-espace': 'Accueil › Mon espace',

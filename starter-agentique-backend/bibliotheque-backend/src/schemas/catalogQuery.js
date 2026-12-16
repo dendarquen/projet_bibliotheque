@@ -81,3 +81,12 @@ const bookDetailQuerySchema = z.strictObject({ includeRetired: booleanParam.opti
 export function parseBookDetailQuery(query) {
   return parseOrThrow(bookDetailQuerySchema, query, 'Paramètres invalides.');
 }
+
+// GET /api/authors/:id : aucun paramètre de requête n'est prévu.
+// Pourquoi les refuser plutôt que les ignorer : même règle que le reste du
+// catalogue (paramètre inconnu → 400), qui signale tôt une faute d'appel.
+const noQuerySchema = z.strictObject({});
+
+export function parseNoQuery(query) {
+  return parseOrThrow(noQuerySchema, query, 'Paramètres invalides.');
+}

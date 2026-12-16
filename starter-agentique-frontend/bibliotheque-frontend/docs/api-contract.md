@@ -35,7 +35,7 @@ Statut : **proposé — à valider**. Ce fichier est identique dans les deux pro
 |---|---|---|
 | GET | `/api/health` | `{ "status": "ok" }` — aucune information de version ni de configuration |
 | POST | `/api/auth/login` | Corps `{ email, password }` → 200 `{ user }` + cookie ; 401 `Identifiants incorrects.` identique pour e-mail inconnu, mauvais mot de passe, compte verrouillé (5 échecs → 15 min) ou désactivé ; 429 `RATE_LIMITED` si trop de tentatives depuis la même IP |
-| GET | `/api/categories`, `/api/books`, `/api/books/:isbn`, `/api/authors` | Consultation du catalogue (voir « Catalogue »), en lecture seule. Avec `includeRetired`, `/api/books` et `/api/books/:isbn` deviennent des routes bibliothécaire (401 sans session, 403 pour un client) |
+| GET | `/api/categories`, `/api/books`, `/api/books/:isbn`, `/api/authors`, `/api/authors/:id` | Consultation du catalogue (voir « Catalogue »), en lecture seule. Avec `includeRetired`, `/api/books` et `/api/books/:isbn` deviennent des routes bibliothécaire (401 sans session, 403 pour un client) |
 
 Pourquoi la consultation du catalogue est publique (décision du 2026-12-15) : elle ne contient aucune donnée personnelle, et toute modification reste réservée au bibliothécaire. Les livres retirés n'y apparaissent pas.
 
@@ -67,8 +67,9 @@ Session : expiration après 30 min d'inactivité et au plus tard 8 h après la c
 | POST | `/api/categories` | bibliothécaire | Crée `{ name }` (1–50 caractères) → 201 `{ id, name }` ; nom déjà pris, casse ignorée → 409 |
 | PUT | `/api/categories/:id` | bibliothécaire | Renomme `{ name }` → 200 `{ id, name }` ; mêmes règles. Pas de suppression de catégorie |
 | GET | `/api/authors?q=&page=&pageSize=` | public | `{ "items": [{ id, firstName, lastName }], page, pageSize, total }`, triés par nom puis prénom ; `q` cherche dans « prénom nom », sans tenir compte des accents ni de la casse |
-| POST | `/api/authors` | bibliothécaire | Crée `{ lastName, firstName? }` (`lastName` 1–100 caractères ; `firstName` facultatif, chaîne vide par défaut) → 201 `{ id, firstName, lastName }` |
-| PUT | `/api/authors/:id` | bibliothécaire | Remplace `{ lastName, firstName? }` → 200 |
+| GET | `/api/authors/:id` | public | Fiche d'un auteur (ajoutée le 2026-12-16) : `{ id, firstName, lastName, writingStyle, books: [{ isbn, title, category, available }] }`. `writingStyle` : description de son style d'écriture (texte brut, ≤ 500 caractères) ou `null`. `books` : ses livres non retirés, triés par titre (liste vide possible) ; `available` vaut `true` si au moins un exemplaire est disponible. Identifiant inconnu ou mal formé → 404 ; paramètre de requête → 400 |
+| POST | `/api/authors` | bibliothécaire | Crée `{ lastName, firstName?, writingStyle? }` (`lastName` 1–100 caractères ; `firstName` facultatif, chaîne vide par défaut) → 201 `{ id, firstName, lastName, writingStyle }` |
+| PUT | `/api/authors/:id` | bibliothécaire | Remplace `{ lastName, firstName?, writingStyle? }` → 200 `{ id, firstName, lastName, writingStyle }`. `writingStyle` (facultatif) : texte ≤ 500 caractères, sans caractère de contrôle hors retour à la ligne et tabulation ; `null` ou chaîne vide = pas de description ; absent du PUT = description inchangée |
 | DELETE | `/api/authors/:id` | bibliothécaire | 204 si l'auteur n'est lié à aucun livre, sinon 409 |
 
 Règles communes à la gestion : corps stricts (tout champ non prévu → 400 `Paramètre inconnu.`), erreurs par champ dans `fields` (y compris `authorIds.0` pour un élément de liste) ; identifiant d'URL mal formé → 404.

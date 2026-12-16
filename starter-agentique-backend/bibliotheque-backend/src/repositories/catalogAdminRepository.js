@@ -52,18 +52,24 @@ export async function findExistingAuthorIds(db, ids) {
   return rows.map((row) => row.id_auteur);
 }
 
-export async function insertAuthor(db, { lastName, firstName }) {
+export async function insertAuthor(db, { lastName, firstName, writingStyle = null }) {
   const { rows: [row] } = await db.query(
-    'INSERT INTO auteur (nom, prenom) VALUES ($1, $2) RETURNING id_auteur, prenom, nom',
-    [lastName, firstName],
+    `INSERT INTO auteur (nom, prenom, style_ecriture) VALUES ($1, $2, $3)
+     RETURNING id_auteur, prenom, nom, style_ecriture`,
+    [lastName, firstName, writingStyle],
   );
   return row;
 }
 
-export async function updateAuthor(db, authorId, { lastName, firstName }) {
+// Pourquoi le CASE : writingStyle absent (undefined) laisse la description
+// telle quelle, null l'efface ; un client qui l'ignore ne la perd pas.
+export async function updateAuthor(db, authorId, { lastName, firstName, writingStyle }) {
   const { rows: [row] } = await db.query(
-    'UPDATE auteur SET nom = $2, prenom = $3 WHERE id_auteur = $1 RETURNING id_auteur, prenom, nom',
-    [authorId, lastName, firstName],
+    `UPDATE auteur SET nom = $2, prenom = $3,
+            style_ecriture = CASE WHEN $4::boolean THEN $5 ELSE style_ecriture END
+      WHERE id_auteur = $1
+      RETURNING id_auteur, prenom, nom, style_ecriture`,
+    [authorId, lastName, firstName, writingStyle !== undefined, writingStyle ?? null],
   );
   return row;
 }

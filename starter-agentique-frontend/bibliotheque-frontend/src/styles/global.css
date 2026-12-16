@@ -667,6 +667,30 @@ legend {
   white-space: pre-line;
 }
 
+/* Fiche d'un auteur : ses livres, un par ligne (titre, catégorie, état). */
+.author-books {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.author-books li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.author-books li:last-child {
+  border-bottom: 0;
+}
+
+.author-books .book-meta {
+  color: var(--muted);
+}
+
 /* Zone de résumé du formulaire : pleine largeur, agrandissable en hauteur
    seulement (un redimensionnement en largeur casserait la mise en page). */
 textarea {
@@ -1034,6 +1058,32 @@ textarea {
 
 .manage-page .entity-name {
   overflow-wrap: anywhere;
+}
+
+/* Zone « Style d'écriture » d'un formulaire en ligne : sur sa propre ligne,
+   pleine largeur (bornée pour rester lisible), sous le nom et le prénom.
+   Pourquoi annuler le décalage des boutons : ce décalage aligne les boutons
+   sur des champs voisins ; ici, ils passent seuls sur la ligne suivante
+   (flex-basis 100 %), en ajout comme en modification. */
+.inline-form > .wide-field {
+  flex-basis: 100%;
+  max-width: 40rem;
+}
+
+.inline-form > .wide-field ~ .inline-actions {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
+.inline-form > .wide-field .form-field {
+  margin-bottom: 0;
+}
+
+/* Le loader de la modification en ligne occupe la ligne entière. */
+.manage-page .entity-list > li > [role='status'],
+.manage-page .entity-list > li > .load-error {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 /* --- 15. Écrans étroits et préférences --- */

@@ -37,6 +37,12 @@ export function fetchBook(isbn, { includeRetired = false } = {}, options) {
   return http.get(`/books/${encodeURIComponent(isbn)}${query}`, options);
 }
 
+// Fiche d'un auteur (style d'écriture et livres au catalogue). Identifiant
+// encodé pour la même raison que l'ISBN ci-dessus.
+export function fetchAuthor(id, options) {
+  return http.get(`/authors/${encodeURIComponent(id)}`, options);
+}
+
 export function fetchAuthors({ q, page = 1, pageSize = CATALOG_PAGE_SIZE } = {}, options) {
   const params = new URLSearchParams();
   if (q && q.trim()) params.set('q', q.trim());

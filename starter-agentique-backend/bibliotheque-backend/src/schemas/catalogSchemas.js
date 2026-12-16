@@ -41,18 +41,22 @@ const authorIdsField = z
   .max(20, { error: '20 auteurs au maximum.' })
   .refine((ids) => new Set(ids).size === ids.length, { error: 'Un auteur est cité deux fois.' });
 
-// Résumé facultatif : null ou chaîne vide = « pas de résumé » (stocké NULL).
+// Texte long facultatif (résumé d'un livre, style d'un auteur) : null ou
+// chaîne vide = « pas de texte » (stocké NULL).
 // Pourquoi refuser les caractères de contrôle (sauf retour à la ligne et
 // tabulation) : invisibles à l'écran, ils pourraient masquer ou altérer le
-// texte affiché ; le résumé n'est de toute façon rendu qu'en texte brut.
+// texte affiché ; ces textes ne sont de toute façon rendus qu'en texte brut.
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
-const summaryField = z
-  .string({ error: 'Texte attendu.' })
-  .trim()
-  .max(1000, { error: '1000 caractères au maximum.' })
-  .refine((text) => !CONTROL_CHARS.test(text), { error: 'Caractère non autorisé.' })
-  .transform((text) => (text === '' ? null : text))
-  .nullable();
+function optionalLongText(max) {
+  return z
+    .string({ error: 'Texte attendu.' })
+    .trim()
+    .max(max, { error: `${max} caractères au maximum.` })
+    .refine((text) => !CONTROL_CHARS.test(text), { error: 'Caractère non autorisé.' })
+    .transform((text) => (text === '' ? null : text))
+    .nullable();
+}
+const summaryField = optionalLongText(1000);
 
 const bookFields = {
   title: requiredText(255, 'Le titre'),
@@ -78,6 +82,9 @@ const authorSchema = z.strictObject({
   // Prénom facultatif (pseudonymes, auteurs collectifs) mais jamais absent :
   // une chaîne vide est stockée, comme l'exige la colonne NOT NULL.
   firstName: z.string({ error: 'Texte attendu.' }).trim().max(100, { error: '100 caractères au maximum.' }).default(''),
+  // Facultatif, même logique que le résumé d'un livre : en création, absent =
+  // pas de description ; en modification, absent = description inchangée.
+  writingStyle: optionalLongText(500).optional(),
 });
 
 const categorySchema = z.strictObject({ name: requiredText(50, 'Le nom') });

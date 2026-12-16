@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import pg from 'pg';
-import { BOOKS, CLIENTS, LIBRARIAN_EMAIL, SUMMARIES, isbnFor } from '../../src/db/seed/dataset.js';
+import { AUTHORS, BOOKS, CLIENTS, LIBRARIAN_EMAIL, SUMMARIES, WRITING_STYLES, isbnFor } from '../../src/db/seed/dataset.js';
 import { countRows, seedDatabase, seedUuid } from '../../src/db/seed/seedDatabase.js';
 import { createFieldCrypto } from '../../src/security/fieldCrypto.js';
 import { verifyPassword } from '../../src/security/password.js';
@@ -64,6 +64,32 @@ describe('Générateur de données fictives', { skip }, () => {
       const row = rows.find((r) => r.isbn === isbnFor(book.n));
       assert.equal(row.resume, SUMMARIES[book.n], `livre ${book.n}`);
       assert.equal(sentenceCount(row.resume), 5, `livre ${book.n} : ${row.resume}`);
+    }
+  });
+
+  it("donne à chaque auteur un style d'écriture de trois phrases", async () => {
+    for (const key of Object.keys(AUTHORS)) {
+      const style = await scalar('SELECT style_ecriture FROM auteur WHERE id_auteur = $1', [seedUuid(`auteur:${key}`)]);
+      assert.equal(style, WRITING_STYLES[key], key);
+      assert.equal(sentenceCount(style), 3, `${key} : ${style}`);
+    }
+  });
+
+  it('complète un style manquant sans écraser un style modifié', async () => {
+    const owner = new pg.Client({ connectionString: tempDatabase.ownerUrl });
+    await owner.connect();
+    const [martel, dubrac] = [seedUuid('auteur:martel'), seedUuid('auteur:dubrac')];
+    const styleOf = (id) => scalar('SELECT style_ecriture FROM auteur WHERE id_auteur = $1', [id]);
+    try {
+      await owner.query('UPDATE auteur SET style_ecriture = NULL WHERE id_auteur = $1', [martel]);
+      await owner.query("UPDATE auteur SET style_ecriture = 'Style modifié.' WHERE id_auteur = $1", [dubrac]);
+      await seedDatabase({ connectionString: tempDatabase.ownerUrl, ...secrets });
+      assert.equal(await styleOf(martel), WRITING_STYLES.martel);
+      assert.equal(await styleOf(dubrac), 'Style modifié.');
+      // Remise en état pour les tests suivants.
+      await owner.query('UPDATE auteur SET style_ecriture = $2 WHERE id_auteur = $1', [dubrac, WRITING_STYLES.dubrac]);
+    } finally {
+      await owner.end();
     }
   });
 
