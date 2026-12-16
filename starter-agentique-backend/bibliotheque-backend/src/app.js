@@ -15,7 +15,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
-import { loginRateLimiter } from './middlewares/rateLimiters.js';
+import { aiRateLimiter, loginRateLimiter } from './middlewares/rateLimiters.js';
 import { requestLogger } from './middlewares/requestLogger.js';
 import { requireAuth } from './middlewares/requireAuth.js';
 import { createSessionMiddleware, sessionCookieName, sessionCookieOptions } from './middlewares/session.js';
@@ -24,12 +24,15 @@ import { protectedAuthRouter, publicAuthRouter } from './routes/auth.js';
 import { catalogRouter } from './routes/catalog.js';
 import { catalogAdminRouter } from './routes/catalogAdmin.js';
 import { clientsLoansRouter } from './routes/clientsLoans.js';
+import { recommendationsRouter } from './routes/recommendations.js';
+import { createRecommender } from './integrations/openaiClient.js';
 import { createFieldCrypto } from './security/fieldCrypto.js';
 import { healthRouter } from './routes/health.js';
 
 // config : configuration validée (src/config.js) ; logger : journal pino ;
 // sessionStore : magasin des sessions (PostgreSQL en vrai, mémoire en test) ;
-// options : réglages réduits pour les tests (limites, durée absolue).
+// options : réglages réduits pour les tests (limites, durée absolue) ; les
+// tests y passent aussi un recommandeur SIMULÉ (aucun appel réel à OpenAI).
 export function createApp({ config, logger, sessionStore, options = {} }) {
   const app = express();
 
@@ -77,6 +80,11 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
   app.use('/api', catalogAdminRouter);
   // Clients et emprunts : rôle vérifié route par route (bibliothécaire ou client).
   app.use('/api', clientsLoansRouter({ fieldCrypto: createFieldCrypto(config.dataEncryptionKey) }));
+  // Recommandations IA (rôle client) : OpenAI seulement si une clé est configurée.
+  app.use('/api', recommendationsRouter({
+    recommender: options.recommender ?? createRecommender(config.openai),
+    aiRateLimiter: aiRateLimiter(options.aiRateLimit),
+  }));
 
   // Toujours en dernier : ils reçoivent ce qu'aucune route n'a traité.
   app.use(notFoundHandler);

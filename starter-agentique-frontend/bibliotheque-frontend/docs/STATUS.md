@@ -1,19 +1,19 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-15
+Dernière mise à jour : 2026-12-16 (jalon 6)
 
 ## En cours
 
 - [ ] Jalon 3 — authentification : contrôlé contre le backend réel ; relecture humaine attendue.
 - [ ] Jalon 4 — détail public d'un livre (`/catalogue/:isbn`), gestion des livres, exemplaires, auteurs et catégories (`/gestion/...`) : tests d'interface réussis, contrat contrôlé contre le backend réel (PostgreSQL 19) ; rendu navigateur non contrôlé ; relecture humaine attendue.
 - [ ] Jalon 5 — clients (`/gestion/clients`), emprunts et retours (`/gestion/emprunts`), « Mes emprunts » (`/mon-espace`) : tests d'interface réussis, parcours API réel via le proxy Vite réussi ; rendu navigateur non contrôlé ; relecture humaine attendue.
+- [ ] Jalon 6 — « Mes recommandations » (`/mon-espace/recommandations`, T8) : tests d'interface réussis, contrat contrôlé contre le backend réel (sans clé OpenAI) ; rendu navigateur non contrôlé ; relecture humaine attendue.
 - [ ] Validation par l'humain des ADR-001 à ADR-003 et du contrat d'API (catalogue public validé le 2026-12-15)
 
 ## À faire
 
 - [ ] T2 (suite) — Règle ESLint contre `dangerouslySetInnerHTML` (ESLint pas encore installé)
 - [ ] T4 (suite) — `errorReporter` et envoi à `/api/client-errors` (jalon 7)
-- [ ] T8 — Mes recommandations : quota, demande, affichage, messages 422/429/503, historique (F4)
 - [ ] T12 — Revue accessibilité, `npm audit`, vérification de la CSP sur le build
 
 ## Terminé
@@ -26,6 +26,14 @@ Dernière mise à jour : 2026-12-15
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Jalon 6 — vérifications (2026-12-16)
+
+- `src/pages/MyRecommendationsPage.jsx` (quota, demande unique protégée par un ref + bouton désactivé, livres proposés avec disponibilité et justification, messages 422 / 429 avec heure locale de `nextAvailableAt` / 503, historique paginé, demande sans proposition signalée) ; `src/api/recommendationsApi.js` (délai porté à 65 s pour attendre l'IA) ; `ApiError.details` conserve les champs supplémentaires du contrat ; `formatDateTime` (heure locale).
+- `npm test` : 73 tests réussis (10 nouveaux dans `tests/recommendations.test.jsx`), aucun avertissement : double clic → une seule demande, texte HTML de l'IA affiché littéralement (aucun élément créé), quota épuisé → bouton désactivé.
+- Compatibilité du contrat contre le backend réel, à travers le proxy Vite : `INTEGRATION_API_ORIGIN=http://localhost:5173 node --env-file=../../.env node_modules/vitest/vitest.mjs run tests/integration` → **9 tests réussis** (dont 3 nouveaux : quota, historique, 503 sans décompte quand aucune clé OpenAI n'est configurée).
+- `npm run build` réussi (même avertissement de taille de fichier qu'au jalon 5) ; `npm audit` : 0 vulnérabilité.
+- **Non vérifié** : rendu dans un navigateur ; réponse réelle d'OpenAI (aucune clé, validation RGPD en attente).
 
 ## Jalons 4 et 5 — vérifications (2026-12-15)
 
@@ -58,5 +66,4 @@ Dernière mise à jour : 2026-12-15
 - Codes d'erreur propres au navigateur (`NETWORK_ERROR`, `TIMEOUT`, `INVALID_RESPONSE`) : hors contrat d'API, car jamais renvoyés par le serveur.
 - Pas de CSP sur le serveur de développement (incompatible avec le rechargement à chaud) ; la CSP d'ADR-003 relève du serveur de production, à décider.
 - La garde `RequireRole` et l'état de session ne servent qu'à l'affichage : l'API refuse elle-même tout accès sans session ou avec le mauvais rôle.
-- Les espaces `/mon-espace` et `/gestion` sont des pages d'accueil minimales, à remplir aux jalons 4 et 5.
 - Les questions ouvertes du backend (décompte d'un essai en échec, durées de conservation) peuvent changer les messages affichés en F4.

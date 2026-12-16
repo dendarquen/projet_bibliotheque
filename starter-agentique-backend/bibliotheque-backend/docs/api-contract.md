@@ -27,7 +27,7 @@ Statut : **proposé — à valider**. Ce fichier est identique dans les deux pro
 | 422 | `NO_LOAN_HISTORY` | Recommandation impossible : aucun emprunt |
 | 429 | `RATE_LIMITED` / `QUOTA_EXCEEDED` | Trop de tentatives de connexion depuis la même adresse IP / quota de recommandations atteint |
 | 500 | `INTERNAL_ERROR` | Erreur inattendue (message générique) |
-| 503 | `AI_UNAVAILABLE` | OpenAI indisponible ou délai dépassé |
+| 503 | `AI_UNAVAILABLE` | Service de recommandation indisponible : OpenAI en panne ou trop lent, réponse inutilisable, service non configuré ou saturé |
 
 ## Routes publiques (sans session)
 
@@ -103,11 +103,21 @@ Modèle (décision du 2026-12-15) : un emprunt est créé pour un livre à la fo
 
 ## Recommandations (client)
 
+Réservées au rôle `client` (visiteur → 401, bibliothécaire → 403). Le client est identifié par sa session : tout paramètre de requête ou champ de corps (dont `clientId`) → 400 `VALIDATION_ERROR`.
+
 | Méthode | Route | Description |
 |---|---|---|
 | GET | `/api/me/recommendations/quota` | `{ "used": 1, "remaining": 2, "limit": 3, "nextAvailableAt": null }` |
 | POST | `/api/me/recommendations` | Corps vide. 201 → suggestion ; 422 `NO_LOAN_HISTORY` ; 429 `QUOTA_EXCEEDED` ; 503 `AI_UNAVAILABLE` |
-| GET | `/api/me/recommendations?page=` | Historique de ses suggestions ; chaque entrée contient ses livres liés par `Associer` |
+| GET | `/api/me/recommendations?page=&pageSize=` | Historique de ses suggestions ; chaque entrée contient ses livres liés par `Associer` |
+
+Quota : 3 demandes sur 24 heures **glissantes**. `nextAvailableAt` vaut `null` tant que `remaining > 0` ; sinon, c'est l'heure (ISO 8601, UTC) à laquelle la plus ancienne demande de la fenêtre sort du décompte.
+
+Décompte (décisions du 2026-12-16) :
+
+- 422 `NO_LOAN_HISTORY` : client sans aucun emprunt ; rien n'est décompté.
+- 503 `AI_UNAVAILABLE` après un appel à l'IA en échec (panne, délai, réponse illisible) ou dont **aucun** livre proposé n'est un candidat valide du catalogue : la demande **est décomptée** et apparaît dans l'historique avec `books: []`.
+- 503 `AI_UNAVAILABLE` sans appel à l'IA (service non configuré, limite globale atteinte, aucun livre candidat) : rien n'est décompté.
 
 Réponse 201 :
 
@@ -119,13 +129,39 @@ Réponse 201 :
     "attempt": 2,
     "remaining": 1,
     "books": [
-      { "isbn": "9782070000000", "title": "…", "category": "Policier", "authors": ["…"], "reason": "Courte justification" }
+      { "isbn": "9782070000000", "title": "…", "category": "Policier", "authors": ["…"], "available": true, "reason": "Courte justification" }
     ]
   }
 }
 ```
 
+- `attempt` : rang de la demande dans la fenêtre de 24 h (1 à 3) ; `remaining` : demandes encore possibles.
+- `books` : 1 à 10 livres, dans l'ordre proposé ; uniquement des livres du catalogue, non retirés, jamais empruntés par le client. `available` : au moins un exemplaire est disponible maintenant.
+- `reason` : texte brut d'au plus 200 caractères, à afficher comme du texte (jamais interprété comme du HTML).
+
 La justification `reason` n'est renvoyée que dans la réponse 201 : la relation `Associer (#ISBN, #id_suggestion)` du MLD ne la stocke pas, l'historique (`GET /api/me/recommendations`) renvoie donc les livres sans `reason`.
+
+Historique (du plus récent au plus ancien ; `page` ≥ 1, `pageSize` 1 à 100, défaut 20) :
+
+```json
+{
+  "items": [
+    {
+      "id": 42,
+      "createdAt": "2026-12-14T14:03:00Z",
+      "attempt": 2,
+      "books": [
+        { "isbn": "9782070000000", "title": "…", "category": "Policier", "authors": ["…"], "available": false }
+      ]
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 5
+}
+```
+
+Dans l'historique, `available` reflète l'état **actuel** du livre (un livre retiré depuis est indiqué indisponible).
 
 Réponse 429 :
 

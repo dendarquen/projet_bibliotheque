@@ -24,13 +24,16 @@ const GENERIC_MESSAGES = {
 
 // Erreur typée : les écrans décident quoi afficher d'après `code` (celui du
 // contrat d'API, ex. QUOTA_EXCEEDED), jamais d'après le texte.
+// `details` : champs supplémentaires prévus par le contrat pour un code
+// précis (ex. nextAvailableAt avec QUOTA_EXCEEDED), conservés tels quels.
 export class ApiError extends Error {
-  constructor({ status, code, message, fields }) {
+  constructor({ status, code, message, fields, ...details }) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.details = details;
   }
 }
 

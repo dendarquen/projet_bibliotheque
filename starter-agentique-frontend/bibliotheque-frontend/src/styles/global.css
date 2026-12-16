@@ -293,3 +293,20 @@ fieldset {
   align-items: baseline;
   margin-bottom: 0.5rem;
 }
+
+/* Recommandations IA (jalon 6) : justification en retrait, lisible mais
+   distincte du titre ; historique aéré entre deux demandes. */
+.recommendation-list > li,
+.recommendation-history > li {
+  margin-bottom: 1rem;
+}
+
+.recommendation-reason {
+  margin: 0.25rem 0 0 1rem;
+  font-style: italic;
+}
+
+.recommendation-history h3 {
+  font-size: 1rem;
+  margin-bottom: 0.25rem;
+}

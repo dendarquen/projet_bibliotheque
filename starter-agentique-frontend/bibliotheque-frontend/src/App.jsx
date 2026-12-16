@@ -28,6 +28,7 @@ import { ManageAuthorsPage } from './pages/librarian/ManageAuthorsPage.jsx';
 import { ManageBooksPage } from './pages/librarian/ManageBooksPage.jsx';
 import { ManageCategoriesPage } from './pages/librarian/ManageCategoriesPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { MyRecommendationsPage } from './pages/MyRecommendationsPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { PATHS } from './paths.js';
 
@@ -41,6 +42,7 @@ export function AppRoutes() {
         <Route path={PATHS.login} element={<LoginPage />} />
         <Route element={<RequireRole roles={[ROLES.client]} />}>
           <Route path={PATHS.clientHome} element={<ClientHomePage />} />
+          <Route path={PATHS.clientRecommendations} element={<MyRecommendationsPage />} />
         </Route>
         <Route element={<RequireRole roles={[ROLES.librarian]} />}>
           <Route path={PATHS.librarianHome} element={<LibrarianHomePage />} />

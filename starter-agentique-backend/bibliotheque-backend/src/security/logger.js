@@ -18,6 +18,8 @@ const SENSITIVE_KEYS = [
   'cookie', 'authorization', 'sessionSecret', 'secret', 'token',
   // Mot de passe provisoire d'un nouveau client (jalon 5) : jamais journalisé.
   'temporaryPassword', 'dataEncryptionKey',
+  // Clé OpenAI (jalon 6) : ne doit jamais quitter le serveur, ni par le journal.
+  'apiKey', 'openaiApiKey',
 ];
 const REDACT_PATHS = [
   ...SENSITIVE_KEYS,

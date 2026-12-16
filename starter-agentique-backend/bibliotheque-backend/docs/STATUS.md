@@ -1,20 +1,18 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-15 (vérification PostgreSQL 19)
+Dernière mise à jour : 2026-12-16 (jalon 6)
 
 ## En cours
 
 - [ ] Jalon 3 — API de base et authentification : vérifié sur une base jetable (PostgreSQL 17) ; relecture humaine attendue.
 - [ ] Jalon 4 — Catalogue, auteurs, catégories, exemplaires (T7 suite, T8) : vérifié sur PostgreSQL 19 (base locale du `.env` racine) ; relecture humaine attendue.
 - [ ] Jalon 5 — Clients, emprunts et retours (T9, T10) : vérifié sur PostgreSQL 19 ; relecture humaine attendue.
+- [ ] Jalon 6 — Recommandations IA (T11 à T14) : vérifié sur PostgreSQL 19 avec OpenAI **simulé** ; aucun appel réel ; relecture humaine attendue.
 - [ ] Validation par l'humain des ADR-001, ADR-004 à ADR-006 et du contrat d'API (ADR-002, ADR-003 et MLD complété validés le 2026-12-14 ; catalogue public validé le 2026-12-15)
 
 ## À faire
 
-- [ ] T11 — Historique des suggestions et quota (F6) — tables `suggestions` et `associer` créées par la migration 001
-- [ ] T12 — Service de quota (transaction + verrou) et `GET /api/me/recommendations/quota` (F6)
-- [ ] T13 — Client OpenAI (fetch, timeout, schéma de réponse) avec mock pour les tests (F6)
-- [ ] T14 — `POST /api/me/recommendations` et historique (F6)
+- [ ] Essai réel OpenAI (données fictives) — après la validation RGPD (ADR-006) et le choix de `OPENAI_MODEL`
 - [ ] T15 — `POST /api/client-errors` (F7)
 - [ ] T16 — Tests des cas d'abus AB1–AB18 de `docs/threat-model.md`
 - [ ] T17 — SBOM, `npm audit`, revue de configuration de production
@@ -54,6 +52,16 @@ Dernière mise à jour : 2026-12-15 (vérification PostgreSQL 19)
 - `npm audit` : 0 vulnérabilité.
 - **Non vérifié** : rendu des écrans des jalons 4 et 5 dans un navigateur ; derrière un vrai proxy inverse (`TRUST_PROXY`) et en HTTPS réel.
 - Le parcours a laissé dans la base de développement un client fictif « Parcours Test » (`parcours.*@example.test`) avec un emprunt rendu ; `npm run db:seed -- --reset` le supprime.
+
+## Jalon 6 — contenu et vérifications (2026-12-16)
+
+- Décisions du 2026-12-16 : échec de l'IA décompté ; aucun ISBN valide = échec (503, décompté) ; contrat complété (`available` sur les livres, format de l'historique, forme du quota, 403 au bibliothécaire) ; ADR-005 accepté, OpenAI simulé uniquement.
+- `src/integrations/openaiClient.js` (fetch natif, prompt système fixe, données en JSON séparé, `json_schema` strict + revalidation zod, délai `AbortSignal.timeout`, `max_completion_tokens`) ; `src/repositories/recommendationRepository.js` (historique ≤ 50, candidats ≤ 100 jamais empruntés, non retirés, avec exemplaires, catégories lues en premier ; quota glissant calculé en base) ; `src/services/recommendationService.js` ; `src/routes/recommendations.js` ; limite globale `aiRateLimiter` ; `OPENAI_*` facultatives dans `config.js` ; `AppError` accepte des champs supplémentaires (`nextAvailableAt`).
+- `npm test` sur PostgreSQL 19 : **176 tests réussis, 0 ignoré** (29 nouveaux : client OpenAI simulé par un faux `fetch`, configuration, filtrage des ISBN, intégration `tests/recommendations.test.js`).
+- Cas d'abus vérifiés : AB3 (10 demandes simultanées → exactement 3 × 201 et 7 × 429, rangs 1-2-3) ; AB1/AB4 (`clientId` en corps ou en paramètre → 400, historique d'un autre client invisible) ; AB5 (quota en base) ; AB6 (titre piégé absent du prompt système, transmis comme donnée JSON) ; AB7 (ISBN inventé, déjà lu, retiré ou en double écartés ; HTML, JSON tronqué ou mauvais format → 503) ; AB8 (limite globale → 503 sans décompte ni appel ; délai réellement abandonné) ; AB18 (pannes → 503 neutre). Contexte envoyé à l'IA : uniquement `history[{title, category}]` et `candidates[{isbn, title, category}]`, ni nom, ni e-mail, ni identifiant. Journal : ni prompt, ni réponse, ni donnée personnelle.
+- Chaîne réelle (base de développement, API sans clé, proxy Vite) : quota et historique au format du contrat, POST → 503 `AI_UNAVAILABLE` sans décompte ; journal : `ai_unavailable` / `disabled`, aucune donnée sensible.
+- `npm audit` : 0 vulnérabilité ; aucune dépendance ajoutée.
+- **Non vérifié** : appel réel à OpenAI (interdit avant validation RGPD ; le respect du format par le modèle choisi reste à confirmer) ; limite globale partagée entre plusieurs instances (compteur en mémoire).
 
 ## Vérifications du jalon 3 (2026-12-15)
 

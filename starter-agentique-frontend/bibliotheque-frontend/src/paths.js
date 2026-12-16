@@ -13,6 +13,7 @@ export const PATHS = Object.freeze({
   catalog: '/catalogue',
   login: '/connexion',
   clientHome: '/mon-espace',
+  clientRecommendations: '/mon-espace/recommandations',
   librarianHome: '/gestion',
   librarianBooks: '/gestion/livres',
   librarianNewBook: '/gestion/livres/nouveau',

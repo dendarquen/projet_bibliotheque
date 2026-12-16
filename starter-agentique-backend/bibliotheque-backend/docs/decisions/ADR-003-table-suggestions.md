@@ -1,6 +1,6 @@
 # ADR-003 — Table Suggestions et quota de 3 essais par 24 heures
 
-Date : 2026-12-14 · Statut : accepté pour la structure des tables (validé par l'humain le 2026-12-14) ; question ouverte sur le décompte d'un essai en échec
+Date : 2026-12-14 · Statut : accepté (structure validée le 2026-12-14 ; décompte des échecs tranché le 2026-12-16)
 
 ## Contexte
 
@@ -27,6 +27,7 @@ la fin du délai.
 
 ## Conséquences
 
-- **Question ouverte pour l'humain** : un essai en échec côté OpenAI doit-il être décompté ? (proposition : oui)
+- Décision du 2026-12-16 : un essai dont l'appel à OpenAI échoue (panne, délai, réponse illisible) **est décompté** ; une réponse dont aucun ISBN n'est un candidat valide est traitée comme un échec (503, décomptée). Rien n'est décompté sans appel à l'IA : client sans emprunt (422), service non configuré, limite globale atteinte, aucun livre candidat.
+- Mise en œuvre (jalon 6) : la demande est enregistrée dans une transaction courte (verrou `FOR UPDATE` sur `client`), l'appel à l'IA se fait HORS transaction, puis les livres retenus sont écrits dans `Associer`. Un essai en échec apparaît dans l'historique sans livre. Vérifié par 10 demandes simultanées : exactement 3 acceptées.
 - Index `(Id_Client, Date_Heure)` nécessaire.
 - La durée de conservation des suggestions est fixée dans ADR-006.

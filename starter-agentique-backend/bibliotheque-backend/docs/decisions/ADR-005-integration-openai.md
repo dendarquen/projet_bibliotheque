@@ -1,6 +1,6 @@
 # ADR-005 — Intégration d'OpenAI limitée à la recommandation d'emprunts
 
-Date : 2026-12-11 · Statut : proposé, à valider
+Date : 2026-12-11 · Statut : accepté par l'humain le 2026-12-16 (« tel quel, simulé seulement »)
 
 ## Contexte
 
@@ -23,4 +23,8 @@ L'application appelle OpenAI pour recommander des livres à partir des emprunts 
 ## Conséquences
 
 - L'humain vérifie les conditions de traitement des données d'OpenAI (non-utilisation pour l'entraînement, rétention, transferts hors UE, contrat de sous-traitance) avant tout usage avec des données réelles, et met à jour le registre des traitements.
-- Les tests simulent OpenAI ; un test manuel avec une vraie clé et des données fictives est prévu.
+- Les tests simulent OpenAI ; un test manuel avec une vraie clé et des données fictives est prévu, après la validation RGPD.
+- Mise en œuvre (jalon 6, 2026-12-16) : `src/integrations/openaiClient.js`. La borne de jetons passe par `max_completion_tokens` (remplace `max_tokens` dans l'API Chat Completions) ; la sortie est imposée par `response_format` de type `json_schema` strict, puis revalidée par zod côté serveur ; les justifications sont nettoyées et tronquées à 200 caractères plutôt que la réponse rejetée.
+- Clé facultative : sans `OPENAI_API_KEY`, un recommandeur désactivé répond 503 avant tout décompte. Une limite globale (30 demandes par minute, en mémoire par instance) borne le coût total (AB8).
+- Seule la catégorie d'échec est journalisée (`ai_unavailable` + `reason` : timeout, http_<code>, network, invalid_response, refused, no_valid_isbn, disabled) ; jamais le prompt ni la réponse.
+- L'essai réel n'a pas encore eu lieu : le respect du format par le modèle choisi reste à vérifier à ce moment-là.

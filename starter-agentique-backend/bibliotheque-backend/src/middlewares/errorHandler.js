@@ -35,6 +35,8 @@ export function errorHandler(error, req, res, next) {
   if (known) {
     const body = { code: known.code, message: known.message };
     if (known.fields) body.fields = known.fields;
+    // Pourquoi après code/message : un champ supplémentaire ne peut pas les écraser.
+    if (known.extra) Object.assign(body, known.extra, { code: known.code, message: known.message });
     res.status(known.status).json({ error: body });
     return;
   }

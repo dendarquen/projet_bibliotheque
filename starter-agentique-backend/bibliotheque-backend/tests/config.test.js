@@ -38,6 +38,29 @@ describe('loadAppConfig', () => {
     assert.throws(() => loadAppConfig({ ...validEnv, FRONTEND_ORIGIN: 'http://localhost:5173/app' }), ConfigError);
   });
 
+  // Jalon 6 : OpenAI facultatif. Pourquoi : aucun appel réel avant la
+  // validation RGPD ; sans clé, l'API démarre et les recommandations répondent 503.
+  it('démarre sans configuration OpenAI (service de recommandation désactivé)', () => {
+    const { openai } = loadAppConfig(validEnv);
+    assert.equal(openai.apiKey, null);
+    assert.equal(openai.timeoutMs, 20_000);
+  });
+
+  it('exige un modèle dès qu\'une clé OpenAI est fournie, sans recopier la clé', () => {
+    const key = 'sk-cle-fictive-a-ne-pas-afficher';
+    assert.throws(
+      () => loadAppConfig({ ...validEnv, OPENAI_API_KEY: key }),
+      (error) => error instanceof ConfigError && error.message.includes('OPENAI_MODEL') && !error.message.includes(key),
+    );
+    assert.equal(loadAppConfig({ ...validEnv, OPENAI_API_KEY: key, OPENAI_MODEL: 'modele-fictif' }).openai.model, 'modele-fictif');
+  });
+
+  it('refuse un délai OpenAI hors bornes ou non entier', () => {
+    for (const value of ['0', '999', '60001', 'abc', '1500.5']) {
+      assert.throws(() => loadAppConfig({ ...validEnv, OPENAI_TIMEOUT_MS: value }), ConfigError, value);
+    }
+  });
+
   it('refuse un secret de session trop court', () => {
     assert.throws(
       () => loadAppConfig({ ...validEnv, SESSION_SECRET: 'court' }),

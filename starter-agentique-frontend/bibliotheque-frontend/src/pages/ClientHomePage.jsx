@@ -24,7 +24,8 @@ export function ClientHomePage() {
       <h1>Mon espace</h1>
       <p>Bonjour {user.firstName ?? ''}.</p>
       <p>
-        Parcourir le <Link to={PATHS.catalog}>catalogue</Link>.
+        Parcourir le <Link to={PATHS.catalog}>catalogue</Link> ou demander des{' '}
+        <Link to={PATHS.clientRecommendations}>recommandations de lecture</Link>.
       </p>
 
       <h2>Mes emprunts</h2>

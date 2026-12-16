@@ -10,9 +10,8 @@
 // Node (`--env-file-if-exists=../../.env` dans package.json) ; aucun secret n'est
 // écrit dans le code.
 //
-// Les secrets des jalons suivants (DATA_ENCRYPTION_KEY pour l'API, OPENAI_*)
-// seront exigés ici quand le code qui les utilise sera ajouté : exiger dès
-// maintenant une valeur inutilisée pousserait à y mettre un faux secret.
+// OPENAI_* reste facultatif (voir readOpenAi) : sans clé, les recommandations
+// répondent 503 au lieu d'appeler OpenAI.
 
 const NODE_ENVIRONMENTS = ['development', 'test', 'production'];
 
@@ -129,6 +128,25 @@ function readTrustProxy(env, problems) {
   return value;
 }
 
+// Configuration OpenAI (jalon 6, ADR-005). FACULTATIVE : sans clé, l'API
+// démarre et toute demande de recommandation reçoit 503 AI_UNAVAILABLE.
+// Pourquoi facultative : aucun appel réel n'est autorisé avant la validation
+// RGPD ; exiger la clé pousserait à y mettre une fausse valeur.
+// Pourquoi le modèle devient obligatoire avec une clé : pas de modèle choisi
+// en silence par le code (coût et traitement des données en dépendent).
+// Pourquoi borner le délai : un appel bloqué ne doit pas retenir la requête du
+// client (et une connexion) indéfiniment ; trop court, il échouerait toujours.
+function readOpenAi(env, problems) {
+  const apiKey = env.OPENAI_API_KEY || null;
+  const model = env.OPENAI_MODEL || null;
+  const timeoutMs = Number(env.OPENAI_TIMEOUT_MS || 20_000);
+  if (apiKey && !model) problems.push('OPENAI_MODEL est obligatoire lorsque OPENAI_API_KEY est renseignée.');
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > 60_000) {
+    problems.push('OPENAI_TIMEOUT_MS doit être un entier entre 1000 et 60000 (millisecondes).');
+  }
+  return Object.freeze({ apiKey, model, timeoutMs });
+}
+
 function throwIfProblems(problems) {
   if (problems.length > 0) throw new ConfigError(problems);
 }
@@ -149,6 +167,7 @@ export function loadAppConfig(env = process.env) {
     // échouerait plus tard, au milieu d'une requête ; mieux vaut refuser de
     // démarrer (échec sûr, A10).
     dataEncryptionKey: readEncryptionKey(env, problems),
+    openai: readOpenAi(env, problems),
   };
   throwIfProblems(problems);
   // Pourquoi figer l'objet : la configuration ne doit pas être modifiée en cours

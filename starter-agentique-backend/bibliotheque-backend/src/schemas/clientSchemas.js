@@ -63,7 +63,8 @@ function positiveIntParam(max) {
     .pipe(z.number().int().min(1, { error: message }).max(max, { error: message }));
 }
 
-const pagination = {
+// Exportée : même pagination pour l'historique des recommandations (jalon 6).
+export const pagination = {
   page: positiveIntParam(10_000).default(1),
   pageSize: positiveIntParam(100).default(20),
 };
