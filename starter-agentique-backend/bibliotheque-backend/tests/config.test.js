@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ConfigError, loadAppConfig } from '../src/config.js';
+import { ConfigError, loadAppConfig, loadBackupConfig } from '../src/config.js';
 
 const validEnv = {
   NODE_ENV: 'test',
@@ -87,5 +87,31 @@ describe('loadAppConfig', () => {
       () => loadAppConfig({ ...validEnv, DATABASE_URL: secretLike }),
       (error) => error instanceof ConfigError && !error.message.includes('SuperSecret'),
     );
+  });
+});
+
+// Jalon 8 : clé de sauvegarde. Pourquoi exiger une clé DISTINCTE de
+// DATA_ENCRYPTION_KEY : une fuite de l'une ne doit pas ouvrir l'autre.
+describe('loadBackupConfig', () => {
+  const backupEnv = {
+    DATABASE_MIGRATION_URL: 'postgres://owner:motdepassefictif@localhost:5432/bibliotheque',
+    DATA_ENCRYPTION_KEY: Buffer.alloc(32).toString('base64'),
+    BACKUP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+  };
+
+  it('accepte une configuration complète', () => {
+    const config = loadBackupConfig(backupEnv);
+    assert.equal(config.backupKey.length, 32);
+    assert.equal(config.pgBinDir, null);
+  });
+
+  it('refuse une clé absente, mal formée ou identique à DATA_ENCRYPTION_KEY, sans la recopier', () => {
+    for (const BACKUP_ENCRYPTION_KEY of [undefined, 'trop-courte', backupEnv.DATA_ENCRYPTION_KEY]) {
+      assert.throws(
+        () => loadBackupConfig({ ...backupEnv, BACKUP_ENCRYPTION_KEY }),
+        (error) => error instanceof ConfigError && error.message.includes('BACKUP_ENCRYPTION_KEY')
+          && !error.message.includes('trop-courte'),
+      );
+    }
   });
 });

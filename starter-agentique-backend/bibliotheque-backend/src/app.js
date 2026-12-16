@@ -18,6 +18,7 @@ import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import { aiRateLimiter, apiRateLimiter, clientErrorRateLimiter, loginRateLimiter } from './middlewares/rateLimiters.js';
 import { clientErrorsRouter } from './routes/clientErrors.js';
+import { frontendRouter } from './routes/frontend.js';
 import { requestLogger } from './middlewares/requestLogger.js';
 import { requireAuth } from './middlewares/requireAuth.js';
 import { createSessionMiddleware, sessionCookieName, sessionCookieOptions } from './middlewares/session.js';
@@ -47,7 +48,9 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
   app.use(requestLogger(logger));
   // En-têtes de sécurité par défaut de Helmet (nosniff, HSTS, frameguard,
   // CSP restrictive…) : l'API ne sert que du JSON, rien ne doit s'y exécuter.
-  app.use(helmet());
+  // HSTS d'un an (ADR-003) : une fois venu en HTTPS, le navigateur refuse le
+  // HTTP pour ce site. Ignoré par les navigateurs tant que le site est en HTTP.
+  app.use(helmet({ strictTransportSecurity: { maxAge: 31_536_000, includeSubDomains: true } }));
   // Pourquoi CORS limité à une origine exacte avec credentials : seul le
   // frontend peut lire les réponses d'une requête accompagnée du cookie ;
   // jamais d'origine générique « * » (règle A02). Pourquoi une liste plutôt
@@ -93,6 +96,13 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
     recommender: options.recommender ?? createRecommender(config.openai),
     aiRateLimiter: aiRateLimiter(options.aiRateLimit),
   }));
+
+  // Interface (build du frontend), si FRONTEND_DIST_DIR est configuré (jalon 8).
+  // Montée APRÈS /api : une adresse /api inconnue reste une erreur JSON
+  // (401/404), jamais la page d'accueil.
+  if (config.frontendDistDir) {
+    app.use(frontendRouter({ distDir: config.frontendDistDir, production: config.nodeEnv === 'production' }));
+  }
 
   // Toujours en dernier : ils reçoivent ce qu'aucune route n'a traité.
   app.use(notFoundHandler);

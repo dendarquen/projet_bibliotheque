@@ -27,14 +27,16 @@ function urlFor(user, password, database) {
   return url.toString();
 }
 
-export async function createTempDatabase() {
+// `migrate: false` : base et rôles créés mais base VIDE (cible d'une
+// restauration de sauvegarde, jalon 8).
+export async function createTempDatabase({ migrate = true } = {}) {
   const suffix = randomBytes(4).toString('hex');
   const names = { database: `bib_test_${suffix}`, owner: `bib_test_owner_${suffix}`, app: `bib_test_app_${suffix}` };
   const ownerUrl = urlFor(names.owner, randomBytes(16).toString('hex'), names.database);
   const appUrl = urlFor(names.app, randomBytes(16).toString('hex'), names.database);
 
   await setupDatabaseRoles({ adminUrl: testDatabaseConfig.adminUrl, ownerUrl, appUrl });
-  const applied = await runMigrations(ownerUrl);
+  const applied = migrate ? await runMigrations(ownerUrl) : [];
 
   async function drop() {
     const admin = new pg.Client({ connectionString: testDatabaseConfig.adminUrl });

@@ -22,6 +22,8 @@ Chaque cas d'abus est couvert par au moins un test automatisé. Statut au 2026-1
 | AB16 | Remontée d'erreurs client | Inonder `/api/client-errors` ou y injecter des données personnelles | Débit limité, taille bornée, champs filtrés | A09 |
 | AB17 | Fiche client | Lister les numéros nationaux | Jamais renvoyés en liste ; masqués en détail ; chiffrés en base | A04/RGPD |
 | AB18 | Panne base / OpenAI | Accès ouvert « par défaut » en cas d'erreur | Échec sûr : refus d'accès, 503 neutre | A10 |
+| AB19 | Sauvegarde | Lire ou modifier une copie de la base (fichier volé, falsifié) | Chiffrement AES-256-GCM, clé distincte hors serveur, intégrité vérifiée avant restauration, base cible vide exigée | A02/A08/RGPD |
+| AB20 | Interface servie par l'API | Obtenir un fichier hors du build (`/.env`, `../`) ou contourner la CSP | `express.static` limité au dossier `dist`, fichiers cachés refusés, CSP ADR-003 posée par l'API | A05 |
 
 ## Couverture par les tests (jalon 7, 2026-12-16)
 
@@ -47,3 +49,5 @@ Fichiers du backend dans `tests/` ; « frontend e2e » = `e2e/parcours.spec.js` 
 | AB16 | `robustness.test.js` (schéma strict, données personnelles effacées, débit limité) ; frontend `errorReporter.test.js` et e2e |
 | AB17 | `clientsLoans.test.js` (liste sans numéro, détail masqué), `nationalNumber.test.js` |
 | AB18 | `openaiClient.test.js` (pannes → AiUnavailableError), `recommendations.test.js` (503 neutre), `robustness.test.js` (AB15) |
+| AB19 | `backup.test.js` (aucune donnée en clair, mauvaise clé et fichier modifié refusés sans écriture, base non vide refusée, aller-retour) |
+| AB20 | `frontendServing.test.js` (`.env` piège jamais servi, CSP, `/api` reste JSON) ; e2e contre le build servi par Express |

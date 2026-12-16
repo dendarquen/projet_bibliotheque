@@ -17,6 +17,9 @@ import { fetchQuota, fetchRecommendationHistory, requestRecommendations } from '
 const origin = process.env.INTEGRATION_API_ORIGIN;
 const password = process.env.SEED_ACCOUNT_PASSWORD;
 const AI_CONFIGURED = Boolean(process.env.OPENAI_API_KEY);
+// Origine de l'interface à simuler (contrôle CSRF) : celle de Vite en
+// développement ; celle de l'API elle-même quand elle sert le build (jalon 8).
+const frontendOrigin = process.env.INTEGRATION_FRONTEND_ORIGIN ?? 'http://localhost:5173';
 
 describe.skipIf(!origin || !password)('Recommandations via le backend réel', () => {
   beforeAll(async () => {
@@ -27,7 +30,7 @@ describe.skipIf(!origin || !password)('Recommandations via le backend réel', ()
     vi.stubGlobal('fetch', async (path, options = {}) => {
       const response = await realFetch(`${origin}${path}`, {
         ...options,
-        headers: { ...options.headers, Origin: 'http://localhost:5173', ...(cookie && { Cookie: cookie }) },
+        headers: { ...options.headers, Origin: frontendOrigin, ...(cookie && { Cookie: cookie }) },
       });
       const setCookie = response.headers.get('set-cookie');
       if (setCookie) cookie = setCookie.split(';')[0];

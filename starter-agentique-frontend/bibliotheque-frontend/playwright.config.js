@@ -9,8 +9,15 @@
 // sans être affiché) :
 //   npm run build
 //   node --env-file=../../.env node_modules/@playwright/test/cli.js test
+//
+// Jalon 8 (livraison intégrée) : E2E_BASE_URL=http://localhost:3100 vise
+// l'API Express qui sert elle-même le build (FRONTEND_DIST_DIR). Pourquoi :
+// valider l'application exactement comme elle sera déployée, avec la CSP
+// posée par Express et non par Vite. Dans ce cas, pas de `vite preview`.
 
 import { defineConfig } from '@playwright/test';
+
+const externalBaseUrl = process.env.E2E_BASE_URL;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -20,7 +27,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: externalBaseUrl ?? 'http://localhost:5173',
     channel: 'msedge',
     headless: true,
     locale: 'fr-BE',
@@ -28,7 +35,7 @@ export default defineConfig({
     trace: 'off',
   },
   // Démarre la prévisualisation du build si elle ne tourne pas déjà.
-  webServer: {
+  webServer: externalBaseUrl ? undefined : {
     command: 'npx vite preview',
     url: 'http://localhost:5173',
     reuseExistingServer: true,

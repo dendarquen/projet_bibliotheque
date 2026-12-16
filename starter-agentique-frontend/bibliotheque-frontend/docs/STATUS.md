@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-16 (jalon 7)
+Dernière mise à jour : 2026-12-16 (jalon 8)
 
 ## En cours
 
@@ -9,6 +9,7 @@ Dernière mise à jour : 2026-12-16 (jalon 7)
 - [ ] Jalon 5 — clients (`/gestion/clients`), emprunts et retours (`/gestion/emprunts`), « Mes emprunts » (`/mon-espace`) : tests d'interface réussis, parcours API réel via le proxy Vite réussi ; rendu navigateur non contrôlé ; relecture humaine attendue.
 - [ ] Jalon 6 — « Mes recommandations » (`/mon-espace/recommandations`, T8) : tests d'interface réussis, contrat contrôlé contre le backend réel (sans clé OpenAI) ; parcouru dans Edge au jalon 7 ; relecture humaine attendue.
 - [ ] Jalon 7 — accessibilité, remontée d'erreurs, CSP, analyse statique, tests de bout en bout : vérifié ; relecture humaine attendue.
+- [ ] Jalon 8 — livraison intégrée (build servi par l’API, e2e configurables) : validé dans une copie propre ; relecture humaine attendue.
 - [ ] Validation par l'humain des ADR-001 à ADR-003 et du contrat d'API (catalogue public validé le 2026-12-15)
 
 ## À faire
@@ -26,6 +27,13 @@ Dernière mise à jour : 2026-12-16 (jalon 7)
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Jalon 8 — livraison intégrée (2026-12-16)
+
+- En production, le build (`dist/`) est servi par l'API Express : une seule origine, et la CSP est posée par l'API. Voir `LIVRAISON.md` à la racine.
+- `playwright.config.js` : avec `E2E_BASE_URL`, les parcours visent un serveur existant (l'API qui sert le build) sans lancer `vite preview`.
+- Test de contrat des recommandations : l'origine simulée est réglable par `INTEGRATION_FRONTEND_ORIGIN` (`http://localhost:5173` par défaut).
+- Vérifié dans une copie propre : `npm ci`, `npm audit` (0 vulnérabilité), 99 tests, lint, build de 312 ko, contrat 9/9 et Playwright 6/6 contre le build servi par Express.
 
 ## Jalon 7 — contenu et vérifications (2026-12-16)
 

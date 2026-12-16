@@ -17,7 +17,8 @@ export const TEST_ORIGIN = 'http://localhost:5173';
 
 // `encryptionKey` : la même clé que celle du seed, pour que l'API puisse
 // déchiffrer les numéros nationaux générés (tests clients, jalon 5).
-export function buildTestConfig(databaseUrl = 'postgres://inutilise:inutilise@127.0.0.1:1/inutilise', encryptionKey = randomBytes(32)) {
+// `extraEnv` : variables supplémentaires (ex. NODE_ENV, FRONTEND_DIST_DIR).
+export function buildTestConfig(databaseUrl = 'postgres://inutilise:inutilise@127.0.0.1:1/inutilise', encryptionKey = randomBytes(32), extraEnv = {}) {
   return loadAppConfig({
     NODE_ENV: 'test',
     PORT: '3000',
@@ -26,6 +27,7 @@ export function buildTestConfig(databaseUrl = 'postgres://inutilise:inutilise@12
     SESSION_SECRET: randomBytes(32).toString('hex'),
     DATA_ENCRYPTION_KEY: encryptionKey.toString('base64'),
     LOG_LEVEL: 'info',
+    ...extraEnv,
   });
 }
 
@@ -33,7 +35,7 @@ export function buildTestConfig(databaseUrl = 'postgres://inutilise:inutilise@12
 // Pourquoi relever la limite générale par défaut : une suite de tests envoie
 // des centaines de requêtes en quelques secondes depuis la même « IP » ; un
 // test dédié vérifie la vraie limite en la fixant explicitement.
-export function createTestApp({ sessionStore = new session.MemoryStore(), options = {}, encryptionKey } = {}) {
+export function createTestApp({ sessionStore = new session.MemoryStore(), options = {}, encryptionKey, env } = {}) {
   options = { apiRateLimit: { limit: 100_000 }, ...options };
   const logLines = [];
   const destination = new Writable({
@@ -43,7 +45,7 @@ export function createTestApp({ sessionStore = new session.MemoryStore(), option
     },
   });
   const app = createApp({
-    config: buildTestConfig(undefined, encryptionKey),
+    config: buildTestConfig(undefined, encryptionKey, env),
     logger: createLogger({ level: 'info', destination }),
     sessionStore,
     options,

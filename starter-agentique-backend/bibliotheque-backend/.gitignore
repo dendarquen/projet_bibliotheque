@@ -22,3 +22,8 @@ backups/
 # Fichiers système et d'éditeur
 .DS_Store
 Thumbs.db
+
+# Sauvegardes de la base (chiffrées, mais jamais dans Git : données personnelles).
+sauvegardes/
+*.sauv
+*.sauv.partiel

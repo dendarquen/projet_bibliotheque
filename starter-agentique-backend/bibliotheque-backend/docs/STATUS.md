@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-16 (jalon 7)
+Dernière mise à jour : 2026-12-16 (jalon 8)
 
 ## En cours
 
@@ -9,13 +9,16 @@ Dernière mise à jour : 2026-12-16 (jalon 7)
 - [ ] Jalon 5 — Clients, emprunts et retours (T9, T10) : vérifié sur PostgreSQL 19 ; relecture humaine attendue.
 - [ ] Jalon 6 — Recommandations IA (T11 à T14) : vérifié sur PostgreSQL 19 avec OpenAI **simulé** ; aucun appel réel ; relecture humaine attendue.
 - [ ] Jalon 7 — Robustesse et sécurité (T15 à T17) : vérifié sur PostgreSQL 19 ; relecture humaine attendue.
+- [ ] Jalon 8 — Livraison intégrée : validé dans une copie propre du projet, avec des bases temporaires supprimées à la fin ; relecture humaine attendue.
 - [ ] Validation par l'humain des ADR-001, ADR-004 à ADR-006 et du contrat d'API (ADR-002, ADR-003 et MLD complété validés le 2026-12-14 ; catalogue public validé le 2026-12-15)
 
 ## À faire
 
 - [ ] Essai réel OpenAI (données fictives) — après la validation RGPD (ADR-006) et le choix de `OPENAI_MODEL`
 - [ ] Suppression des comptes inactifs depuis 3 ans (ADR-006) — nécessite d'abord un mécanisme de notification
-- [ ] Planifier `npm run db:purge` chaque jour chez l'hébergeur (jalon 8)
+- [ ] Planifier chez l'hébergeur `npm run db:purge` (chaque jour) et `npm run db:backup` (chaque nuit, avec une copie hors serveur) — voir `LIVRAISON.md`
+- [ ] Ajouter `BACKUP_ENCRYPTION_KEY` au `.env` racine pour utiliser `db:backup` en local
+- [ ] Décider comment créer le **premier compte bibliothécaire** en production (le seed y est interdit ; aucun outil à ce jour)
 - [ ] Limites de débit partagées entre plusieurs instances de l'API (compteurs actuellement en mémoire), si l'hébergement en prévoit plusieurs
 
 ## Terminé
@@ -53,6 +56,33 @@ Dernière mise à jour : 2026-12-16 (jalon 7)
 - `npm audit` : 0 vulnérabilité.
 - **Non vérifié** : rendu des écrans des jalons 4 et 5 dans un navigateur ; derrière un vrai proxy inverse (`TRUST_PROXY`) et en HTTPS réel.
 - Le parcours a laissé dans la base de développement un client fictif « Parcours Test » (`parcours.*@example.test`) avec un emprunt rendu ; `npm run db:seed -- --reset` le supprime.
+
+## Jalon 8 — contenu et vérifications (2026-12-16)
+
+- L'API sert le build React quand `FRONTEND_DIST_DIR` est renseigné : `src/routes/frontend.js`, monté après l'API et avant le 404. Il pose la CSP d'ADR-003 (avec `upgrade-insecure-requests` en production), `Referrer-Policy` et `Permissions-Policy`. Les fichiers `/assets` sont mis en cache un an (« immutable ») et `index.html` en `no-cache`. Les fichiers cachés sont refusés et `/api/...` reste en JSON. HSTS dure un an.
+- Sauvegarde et restauration chiffrées : `src/db/backup.js`, `npm run db:backup` et `npm run db:restore`.
+  - `pg_dump` au format custom, sans les données de session, chiffré en AES-256-GCM avec `BACKUP_ENCRYPTION_KEY`. Cette clé est distincte de `DATA_ENCRYPTION_KEY`.
+  - Les identifiants passent par les variables `PG*`, jamais en argument. Le fichier est écrit sous un nom temporaire, puis renommé.
+  - La restauration vérifie d'abord l'intégrité du fichier, refuse une base non vide et s'exécute en une seule transaction. Le dossier `sauvegardes/` est ignoré par Git.
+- `.env.example` documente `FRONTEND_DIST_DIR`, `BACKUP_ENCRYPTION_KEY` et `PG_BIN_DIR`. Le guide `LIVRAISON.md` est à la racine (installation, mise à jour, sauvegardes, purge, HTTPS, vérifications) ; le `README.md` racine a été réécrit en UTF-8.
+- Le contrat d'API est inchangé.
+- Tests : 205 passés sur 205, dont `frontendServing.test.js` (8 tests), `backup.test.js` (5 tests) et 2 tests de `loadBackupConfig`. Les abus AB19 et AB20 sont ajoutés au modèle de menaces.
+- **Validation dans une copie propre**, faite dans un dossier temporaire, sans `node_modules`, sans `dist` et sans `.env` copié. Les secrets étaient régénérés à chaque passage, avec les bases `bibliotheque_livraison` et `bibliotheque_restauration` et leurs propres rôles. La chaîne complète a réussi :
+  - `npm ci` des deux projets ;
+  - `npm audit` : 0 vulnérabilité ;
+  - `db:roles` → `db:migrate` → `db:seed` ;
+  - tests backend 205/205 et frontend 99/99, lint ;
+  - build de 312 ko ;
+  - API servant le build sur le port 3100 ;
+  - contrat 9/9 ;
+  - Playwright 6/6 contre le build servi par Express ;
+  - `db:backup` : aucun e-mail fictif lisible dans le fichier ;
+  - `db:restore` dans une base neuve, puis `db:migrate`, qui répond « Base déjà à jour » ;
+  - comptes identiques sur les 12 tables ;
+  - le rôle API restauré lit les données, mais pas `migration_history`.
+
+  Les deux bases et leurs rôles ont été supprimés ensuite ; la base `bibliotheque` n'a pas été touchée.
+- **Non vérifié :** un vrai déploiement HTTPS derrière un proxy, un hébergeur Linux (droits `0600` du fichier de sauvegarde), et l'exécution planifiée.
 
 ## Jalon 7 — contenu et vérifications (2026-12-16)
 

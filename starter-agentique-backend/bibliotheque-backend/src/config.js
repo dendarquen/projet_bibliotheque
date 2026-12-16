@@ -13,6 +13,9 @@
 // OPENAI_* reste facultatif (voir readOpenAi) : sans clé, les recommandations
 // répondent 503 au lieu d'appeler OpenAI.
 
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
 const NODE_ENVIRONMENTS = ['development', 'test', 'production'];
 
 // Erreur dédiée : le démarrage l'affiche telle quelle. Pourquoi ne jamais
@@ -147,6 +150,20 @@ function readOpenAi(env, problems) {
   return Object.freeze({ apiKey, model, timeoutMs });
 }
 
+// Dossier du build du frontend (jalon 8, décision du 2026-12-16 : l'API sert
+// l'interface en production). FACULTATIF : absent, l'API ne sert que /api
+// (développement : Vite sert l'interface). Pourquoi vérifier index.html dès le
+// démarrage : un chemin erroné donnerait sinon un site vide sans message.
+function readFrontendDist(env, problems) {
+  const value = env.FRONTEND_DIST_DIR;
+  if (!value) return null;
+  const dir = resolve(value);
+  if (!existsSync(join(dir, 'index.html'))) {
+    problems.push("FRONTEND_DIST_DIR doit désigner le dossier du build du frontend (contenant index.html).");
+  }
+  return dir;
+}
+
 // Règles propres à la production (décision du 2026-12-16 : refuser de démarrer).
 // Pourquoi HTTPS obligatoire : en production le cookie de session est Secure ;
 // servi en HTTP, il ne serait jamais renvoyé et le trafic circulerait en clair.
@@ -183,6 +200,7 @@ export function loadAppConfig(env = process.env) {
     // démarrer (échec sûr, A10).
     dataEncryptionKey: readEncryptionKey(env, problems),
     openai: readOpenAi(env, problems),
+    frontendDistDir: readFrontendDist(env, problems),
   };
   checkProduction(config, problems);
   throwIfProblems(problems);
@@ -249,4 +267,31 @@ export function loadTestDatabaseConfig(env = process.env) {
   readPostgresUrl(env, 'TEST_DATABASE_ADMIN_URL', problems);
   throwIfProblems(problems);
   return Object.freeze({ adminUrl });
+}
+
+// Configuration des sauvegardes (`npm run db:backup` / `db:restore`, jalon 8).
+// Pourquoi une clé DISTINCTE de DATA_ENCRYPTION_KEY : une sauvegarde volée ne
+// doit pas être lisible avec la clé des numéros nationaux, et inversement ;
+// chacune peut être changée sans toucher à l'autre.
+// Pourquoi le rôle propriétaire : il possède toutes les tables (lecture
+// complète pour pg_dump, création des objets pour pg_restore).
+// PG_BIN_DIR (facultatif) : dossier de pg_dump / pg_restore s'ils ne sont pas
+// dans le PATH (Windows : C:\Program Files\PostgreSQL\19\bin).
+export function loadBackupConfig(env = process.env) {
+  const problems = [];
+  const migrationUrl = readPostgresUrl(env, 'DATABASE_MIGRATION_URL', problems);
+  const value = env.BACKUP_ENCRYPTION_KEY;
+  let backupKey;
+  if (!value) {
+    problems.push('BACKUP_ENCRYPTION_KEY est obligatoire (32 octets encodés en base64).');
+  } else {
+    backupKey = Buffer.from(value, 'base64');
+    if (backupKey.length !== 32 || backupKey.toString('base64') !== value) {
+      problems.push('BACKUP_ENCRYPTION_KEY doit être exactement 32 octets encodés en base64.');
+    } else if (env.DATA_ENCRYPTION_KEY && value === env.DATA_ENCRYPTION_KEY) {
+      problems.push('BACKUP_ENCRYPTION_KEY doit être différente de DATA_ENCRYPTION_KEY.');
+    }
+  }
+  throwIfProblems(problems);
+  return Object.freeze({ migrationUrl, backupKey, pgBinDir: env.PG_BIN_DIR || null });
 }

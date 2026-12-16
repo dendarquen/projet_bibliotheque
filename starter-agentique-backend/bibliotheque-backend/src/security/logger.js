@@ -20,6 +20,8 @@ const SENSITIVE_KEYS = [
   'temporaryPassword', 'dataEncryptionKey',
   // Clé OpenAI (jalon 6) : ne doit jamais quitter le serveur, ni par le journal.
   'apiKey', 'openaiApiKey',
+  // Clé des sauvegardes (jalon 8).
+  'backupKey', 'backupEncryptionKey',
 ];
 const REDACT_PATHS = [
   ...SENSITIVE_KEYS,
