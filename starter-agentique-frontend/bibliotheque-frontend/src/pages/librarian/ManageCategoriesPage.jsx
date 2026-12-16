@@ -47,8 +47,10 @@ export function ManageCategoriesPage() {
   const [editingId, setEditingId] = useState(null);
   const [addKey, setAddKey] = useState(0);
 
+  // Classes « manage-page » et « entity-name » : présentation seulement
+  // (alignements, voir global.css), aucun effet sur le comportement.
   return (
-    <section>
+    <section className="manage-page">
       <h1>Catégories</h1>
       <CategoryForm
         key={addKey}
@@ -82,7 +84,7 @@ export function ManageCategoriesPage() {
                 />
               ) : (
                 <>
-                  <span>{category.name}</span>
+                  <span className="entity-name">{category.name}</span>
                   <button type="button" onClick={() => setEditingId(category.id)}>
                     Renommer {category.name}
                   </button>

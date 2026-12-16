@@ -334,3 +334,156 @@ fieldset {
 .site-main:focus {
   outline: none;
 }
+
+/* --- Pages de gestion des auteurs et des catégories (.manage-page) ---
+   Pourquoi limiter ces règles à .manage-page : les classes inline-form,
+   entity-list et catalog-search servent aussi aux livres, clients et
+   emprunts ; ces pages-là doivent rester exactement comme elles sont. */
+
+/* Champs et boutons de même hauteur, même bordure, mêmes coins : sans cela,
+   chaque navigateur les dessine différemment et rien ne s'aligne. */
+.manage-page input,
+.manage-page button {
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid #767676;
+  border-radius: 4px;
+}
+
+.manage-page input {
+  width: 16rem;
+  max-width: 100%;
+}
+
+.manage-page button {
+  background: #f4f5f7;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.manage-page button:hover:not(:disabled) {
+  background: #e4e7eb;
+}
+
+.manage-page button:disabled {
+  cursor: not-allowed;
+}
+
+/* Pourquoi répéter la bordure d'erreur : la règle générique ci-dessus
+   l'écraserait, et le champ invalide ne serait plus signalé visuellement. */
+.manage-page input[aria-invalid='true'] {
+  border: 2px solid #8a1c1c;
+}
+
+/* Formulaires d'ajout et de modification : boutons posés sur la ligne des
+   champs. Comment : on aligne en haut, et les boutons sont décalés de la
+   hauteur d'un libellé (1lh) + l'espace libellé/champ ; un message d'erreur
+   sous un champ ne fait donc plus descendre les boutons. */
+.manage-page .inline-form {
+  align-items: flex-start;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.manage-page .inline-form .form-field {
+  margin-bottom: 0;
+}
+
+.manage-page .inline-form > .inline-actions {
+  margin-top: calc(1lh + 0.25rem);
+}
+
+/* Erreur générale du formulaire : sur sa propre ligne, au-dessus des champs. */
+.manage-page .inline-form > .error-message {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.manage-page .catalog-search {
+  gap: 0.5rem 0.75rem;
+}
+
+/* Listes : présentation en tableau léger. Comment : la liste est une grille
+   (nom | bouton | bouton) et chaque ligne reprend ces colonnes (subgrid) ;
+   tous les boutons d'une même colonne ont donc la même largeur et la même
+   position, quelle que soit la longueur du nom. Le balisage reste une liste
+   (ul/li) : rien ne change pour les lecteurs d'écran. */
+/* Colonnes : le nom garde au moins 12rem ; une colonne de boutons s'ajuste
+   au plus long libellé, sans dépasser 15rem (au-delà, le libellé passe sur
+   deux lignes) — un nom d'auteur très long n'écrase donc plus la liste. */
+.manage-page .entity-list {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) fit-content(15rem);
+  column-gap: 0.75rem;
+  max-width: 52rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #d0d0d0;
+}
+
+.manage-page .entity-list.two-actions {
+  grid-template-columns: minmax(12rem, 1fr) fit-content(15rem) fit-content(15rem);
+}
+
+.manage-page .entity-list > li > button,
+.manage-page .entity-list > li > .inline-actions > button {
+  white-space: normal;
+}
+
+.manage-page .entity-list > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #d0d0d0;
+}
+
+/* Les boutons d'une ligne se placent directement dans les colonnes. */
+.manage-page .entity-list > li > .inline-actions {
+  display: contents;
+}
+
+/* Formulaire de modification en ligne : il occupe toute la largeur. */
+.manage-page .entity-list > li > .inline-form {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+.manage-page .entity-name {
+  overflow-wrap: anywhere;
+}
+
+/* Écran étroit : les noms longs et leurs boutons ne tiennent pas sur une
+   ligne ; on revient à une pile (nom, puis boutons) plutôt que de déborder. */
+@media (max-width: 40rem) {
+  .manage-page .entity-list,
+  .manage-page .entity-list > li {
+    display: block;
+  }
+
+  /* Les champs s'empilent : les boutons passent dessous, le décalage d'un
+     libellé ne ferait plus que creuser un vide. */
+  .manage-page .inline-form > .inline-actions {
+    margin-top: 0;
+  }
+
+  .manage-page .entity-list > li > .entity-name {
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+
+  .manage-page .entity-list > li > .inline-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .manage-page .entity-list > li > button,
+  .manage-page .entity-list > li > .inline-actions > button {
+    white-space: normal;
+  }
+}

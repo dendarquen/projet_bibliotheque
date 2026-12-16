@@ -67,8 +67,10 @@ export function ManageAuthorsPage() {
     }
   }
 
+  // Classes « manage-page », « entity-name » et « two-actions » : présentation
+  // seulement (alignements, voir global.css), aucun effet sur le comportement.
   return (
-    <section>
+    <section className="manage-page">
       <h1>Auteurs</h1>
       <h2>Ajouter un auteur</h2>
       <AuthorForm
@@ -100,7 +102,7 @@ export function ManageAuthorsPage() {
       {actionError && <ErrorMessage>{actionError}</ErrorMessage>}
       {authors.data && (
         <>
-          <ul className="entity-list">
+          <ul className="entity-list two-actions">
             {authors.data.items.map((author) => (
               <li key={author.id}>
                 {editingId === author.id ? (
@@ -117,7 +119,7 @@ export function ManageAuthorsPage() {
                   />
                 ) : (
                   <>
-                    <span>{fullName(author)}</span>
+                    <span className="entity-name">{fullName(author)}</span>
                     <span className="inline-actions">
                       <button type="button" onClick={() => setEditingId(author.id)}>
                         Modifier {fullName(author)}

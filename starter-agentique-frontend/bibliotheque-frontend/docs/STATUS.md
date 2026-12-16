@@ -28,6 +28,19 @@ Dernière mise à jour : 2026-12-16 (jalon 8)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
 
+## Mise en forme des pages Auteurs et Catégories (2026-12-16)
+
+- Ce changement porte uniquement sur la présentation : aucune fonction ajoutée, retirée ni modifiée, et aucun texte changé.
+  - Classes `manage-page`, `entity-name` et `two-actions` ajoutées dans `ManageAuthorsPage.jsx` et `ManageCategoriesPage.jsx`.
+  - Règles CSS limitées à `.manage-page` dans `global.css` : les pages Livres, Clients, Exemplaires et Emprunts, qui partagent `inline-form` et `entity-list`, ne changent pas.
+- Champs et boutons ont la même hauteur. Les boutons de formulaire sont alignés sur la ligne des champs, même quand une erreur s'affiche sous un champ.
+- Les listes forment un tableau léger : nom, puis colonnes de boutons de largeur commune (grille et `subgrid`). Sur un écran étroit (40rem ou moins), le nom et les boutons s'empilent.
+- Vérifié :
+  - 99 tests et lint ;
+  - captures avant et après dans Edge, à 1 280 px et 420 px, avec une API simulée et des données fictives ;
+  - axe-core dans le navigateur (WCAG 2.1 AA, contrastes compris) : aucune violation sur les deux pages.
+- Point d'attention, antérieur et sans lien avec ce changement : `tests/auth.test.jsx` (« renvoie un visiteur vers la connexion… ») échoue par intermittence, environ 1 exécution sur 6 sous charge.
+
 ## Jalon 8 — livraison intégrée (2026-12-16)
 
 - En production, le build (`dist/`) est servi par l'API Express : une seule origine, et la CSP est posée par l'API. Voir `LIVRAISON.md` à la racine.
