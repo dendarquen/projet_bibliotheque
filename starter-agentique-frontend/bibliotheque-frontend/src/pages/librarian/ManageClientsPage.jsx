@@ -29,7 +29,8 @@ export function ManageClientsPage() {
     <section>
       <h1>Clients</h1>
       <p>
-        <Link to={PATHS.librarianNewClient}>Inscrire un client</Link>
+        {/* « button-link » : présentation de bouton pour l'action principale de la page (style seulement). */}
+        <Link to={PATHS.librarianNewClient} className="button-link">Inscrire un client</Link>
       </p>
       <form className="catalog-search" role="search" onSubmit={search} key={q}>
         <label htmlFor="clients-q">Nom, e-mail ou numéro national complet</label>

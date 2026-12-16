@@ -53,7 +53,8 @@ Client      = (Id_Client UUID, Numero_National_Chiffre BYTEA, Numero_National_Em
                Date_Creation TIMESTAMPTZ);
 
 Livre       = (ISBN VARCHAR(13), Titre VARCHAR(255), Retire BOOLEAN,
-               #Id_Categorie);
+               #Id_Categorie, Resume VARCHAR(1000) NULL);
+               -- Resume : migration 004 (demande du 2026-12-16), ajout au MLD validé
 
 Auteur      = (Id_Auteur UUID, Nom VARCHAR(100), Prenom VARCHAR(100));
 
@@ -90,6 +91,7 @@ Session     = (Sid VARCHAR, Sess JSON, Expire TIMESTAMPTZ);
 - `Concerne` : au plus un emprunt **en cours** (`Date_Retour IS NULL`) par exemplaire (index unique partiel sur `Id_Exemplaire`) ; `Date_Retour >= Emprunt.Date_Emprunt`.
 - `Exemplaire` : contrainte unique sur `(ISBN, Numero_Exemplaire)`.
 - `Livre.Retire` remplace la suppression physique ; un livre retiré n'a plus d'exemplaire disponible.
+- `Livre.Resume` (migration 004) : facultatif ; `NULL` = pas de résumé, jamais une chaîne vide ou faite d'espaces (contrainte `livre_resume_non_vide`). Écart au MLD validé le 2026-12-14, ajouté à la demande de l'humain le 2026-12-16.
 - `Compte` : un compte `client` a un `Id_Client` ; un compte `bibliothecaire` n'en a pas.
 - `Associer` : association entre une suggestion et les livres proposés ; la clé primaire est `(Id_Suggestion, ISBN)`. Chaque lien doit référencer une suggestion et un livre existants. La justification renvoyée par l'IA n'est pas stockée.
 - `Suggestions` : index sur `(Id_Client, Date_Heure)` pour le calcul du quota.

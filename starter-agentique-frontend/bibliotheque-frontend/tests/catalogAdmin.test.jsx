@@ -50,6 +50,7 @@ const BOOK = {
   available: true,
   availableCopies: 2,
   totalCopies: 3,
+  summary: 'Une maison entourée de jardins.\nUn secret de famille.',
   retired: false,
 };
 
@@ -91,6 +92,33 @@ describe('Détail public', () => {
     expect(screen.getByText('Léonie Martel')).toBeTruthy();
     expect(screen.getByText(/2 exemplaire\(s\) disponible\(s\) sur 3/)).toBeTruthy();
     expect(catalog.fetchBook).toHaveBeenCalledWith(ISBN, {}, expect.anything());
+  });
+
+  it('affiche le résumé sous son titre, retours à la ligne compris', async () => {
+    catalog.fetchBook.mockResolvedValue(BOOK);
+    renderRoutes(`/catalogue/${ISBN}`);
+
+    const section = await screen.findByRole('region', { name: 'Résumé' });
+    expect(within(section).getByText(/Une maison entourée de jardins\.\s+Un secret de famille\./).textContent).toBe(BOOK.summary);
+  });
+
+  // Sécurité (A03) : un résumé contenant du HTML est affiché comme du texte,
+  // jamais interprété (aucune balise ni script ajouté à la page).
+  it('affiche un résumé contenant du HTML tel quel, sans l’interpréter', async () => {
+    const summary = '<img src=x onerror="alert(1)"><b>Gras</b>';
+    catalog.fetchBook.mockResolvedValue({ ...BOOK, summary });
+    const { container } = renderRoutes(`/catalogue/${ISBN}`);
+
+    expect((await screen.findByText(summary)).textContent).toBe(summary);
+    expect(container.querySelector('img, b')).toBeNull();
+  });
+
+  it("n'affiche pas de rubrique Résumé pour un livre sans résumé", async () => {
+    catalog.fetchBook.mockResolvedValue({ ...BOOK, summary: null });
+    renderRoutes(`/catalogue/${ISBN}`);
+
+    await screen.findByRole('heading', { name: 'Les Jardins de brume' });
+    expect(screen.queryByRole('region', { name: 'Résumé' })).toBeNull();
   });
 
   it('affiche un message clair pour un livre inexistant ou retiré (404)', async () => {
@@ -149,6 +177,7 @@ describe('Création d’un livre', () => {
     await user.selectOptions(screen.getByLabelText('Catégorie'), '1');
     await user.type(screen.getByLabelText('Rechercher un auteur'), 'martel{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Ajouter Léonie Martel' }));
+    await user.type(screen.getByLabelText('Résumé (facultatif)'), 'Un résumé fictif.');
     await user.click(screen.getByRole('button', { name: 'Créer le livre' }));
 
     expect(admin.createBook).toHaveBeenCalledWith({
@@ -156,6 +185,7 @@ describe('Création d’un livre', () => {
       title: 'Les Jardins de brume',
       categoryId: 1,
       authorIds: [MARTEL.id],
+      summary: 'Un résumé fictif.',
     });
     expect(await screen.findByRole('heading', { name: 'Modifier « Les Jardins de brume »' })).toBeTruthy();
   });
@@ -175,9 +205,28 @@ describe('Modification d’un livre', () => {
       title: 'Les Jardins de brume',
       categoryId: 1,
       authorIds: [MARTEL.id],
+      summary: BOOK.summary,
       retired: true,
     });
     expect(await screen.findByText('Modifications enregistrées.')).toBeTruthy();
+  });
+
+  it('préremplit le résumé, le modifie et affiche son erreur sous le champ', async () => {
+    catalog.fetchBook.mockResolvedValue(BOOK);
+    admin.updateBook.mockRejectedValueOnce(validationError({ summary: '1000 caractères au maximum.' }));
+    const user = userEvent.setup();
+    renderRoutes(`/gestion/livres/${ISBN}`);
+
+    const field = await screen.findByLabelText('Résumé (facultatif)');
+    expect(field.value).toBe(BOOK.summary);
+    expect(field.getAttribute('maxlength')).toBe('1000');
+    await user.clear(field);
+    await user.type(field, 'Nouveau résumé.');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }));
+
+    expect(admin.updateBook).toHaveBeenCalledWith(ISBN, expect.objectContaining({ summary: 'Nouveau résumé.' }));
+    expect((await screen.findByText('1000 caractères au maximum.')).id).toBe('book-summary-error');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
   });
 
   it('explique le refus de suppression (409) sans quitter la fiche', async () => {

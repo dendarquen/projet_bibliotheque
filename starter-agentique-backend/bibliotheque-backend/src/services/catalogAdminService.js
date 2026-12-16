@@ -124,12 +124,12 @@ async function checkBookReferences(db, { categoryId, authorIds }) {
 
 const DUPLICATE_BOOK = 'Ce livre existe déjà dans le catalogue (même ISBN, en 10 ou 13 chiffres).';
 
-export async function createBook({ isbn, title, categoryId, authorIds }) {
+export async function createBook({ isbn, title, categoryId, authorIds, summary }) {
   try {
     return await withTransaction(async (db) => {
       if ((await findExistingIsbns(db, isbnEquivalents(isbn))).length > 0) throw conflict(DUPLICATE_BOOK);
       await checkBookReferences(db, { categoryId, authorIds });
-      await insertBook(db, { isbn, title, categoryId });
+      await insertBook(db, { isbn, title, categoryId, summary });
       await replaceBookAuthors(db, isbn, authorIds);
       return toBookDetail(await findBookByIsbn(isbn, db), { librarian: true });
     });
@@ -138,7 +138,8 @@ export async function createBook({ isbn, title, categoryId, authorIds }) {
   }
 }
 
-// PUT : remplace titre, catégorie, auteurs et état « retiré ».
+// PUT : remplace titre, catégorie, auteurs et état « retiré » (et le résumé
+// s'il est fourni).
 // Pourquoi autoriser le retrait d'un livre dont des copies sont sorties : les
 // retours restent possibles (trigger concerne_verifier) ; seul un NOUVEL
 // emprunt est refusé. Remettre en service (retired: false) est aussi permis.

@@ -37,6 +37,9 @@ export function toBookDetail(row, { librarian = false } = {}) {
     available: row.exemplaires_disponibles > 0,
     availableCopies: row.exemplaires_disponibles,
     totalCopies: row.exemplaires_total,
+    // Résumé du livre ou null : seulement dans le détail, pas dans la liste
+    // (inutile pour parcourir le catalogue, et des réponses plus légères).
+    summary: row.resume ?? null,
     ...(librarian && { retired: row.retire }),
   };
 }

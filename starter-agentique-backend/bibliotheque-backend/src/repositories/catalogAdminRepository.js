@@ -90,8 +90,11 @@ export async function findExistingIsbns(db, isbns) {
   return rows.map((row) => row.isbn);
 }
 
-export async function insertBook(db, { isbn, title, categoryId }) {
-  await db.query('INSERT INTO livre (isbn, titre, id_categorie) VALUES ($1, $2, $3)', [isbn, title, categoryId]);
+export async function insertBook(db, { isbn, title, categoryId, summary = null }) {
+  await db.query(
+    'INSERT INTO livre (isbn, titre, id_categorie, resume) VALUES ($1, $2, $3, $4)',
+    [isbn, title, categoryId, summary],
+  );
 }
 
 export async function lockBook(db, isbn) {
@@ -99,10 +102,14 @@ export async function lockBook(db, isbn) {
   return row;
 }
 
-export async function updateBook(db, isbn, { title, categoryId, retired }) {
+// Pourquoi le CASE : summary absent (undefined) laisse le résumé tel quel,
+// summary null l'efface ; un client qui ignore le résumé ne le perd pas.
+export async function updateBook(db, isbn, { title, categoryId, retired, summary }) {
   await db.query(
-    'UPDATE livre SET titre = $2, id_categorie = $3, retire = $4 WHERE isbn = $1',
-    [isbn, title, categoryId, retired],
+    `UPDATE livre SET titre = $2, id_categorie = $3, retire = $4,
+            resume = CASE WHEN $5::boolean THEN $6 ELSE resume END
+      WHERE isbn = $1`,
+    [isbn, title, categoryId, retired, summary !== undefined, summary ?? null],
   );
 }
 

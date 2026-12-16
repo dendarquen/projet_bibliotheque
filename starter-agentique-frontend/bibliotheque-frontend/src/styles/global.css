@@ -1,8 +1,50 @@
-/* Styles de base communs.
+/* Feuille de style unique de l'application (charte « bleu nuit + ambre »,
+   décision du 2026-12-16).
+
    Pourquoi une feuille externe plutôt que des styles en ligne : la CSP de
    production (ADR-003) interdit 'unsafe-inline'.
-   Pourquoi des couleurs à fort contraste : lisibilité pour tous, y compris
-   les personnes malvoyantes (accessibilité). */
+   Pourquoi des variables (--…) : couleurs, espacements et arrondis sont
+   définis une seule fois ; toute l'application reste cohérente et la charte
+   se règle en un endroit.
+   Pourquoi les polices du système : rien à télécharger (performances), et la
+   CSP n'autorise aucune police externe.
+   Accessibilité : chaque couple texte/fond respecte le contraste AA (4,5:1
+   pour le texte, 3:1 pour les bordures de champs et le contour de focus) ;
+   l'information ne repose jamais sur la couleur seule. */
+
+/* --- 1. Charte --- */
+
+:root {
+  --navy: #1f3a5f;
+  --navy-dark: #162a45;
+  --amber: #b45309;
+  --amber-dark: #92400e;
+  --amber-light: #f5b041;
+  --amber-soft: #fdf3e3;
+
+  --bg: #faf7f2;
+  --surface: #ffffff;
+  --surface-alt: #f4efe6;
+  --border: #e2d9cb;
+  --border-strong: #8a7f70;
+
+  --text: #1f2328;
+  --muted: #574e44;
+
+  --success: #1d6b38;
+  --success-soft: #e4f4e9;
+  --danger: #9b1c1c;
+  --danger-soft: #fcebeb;
+
+  --focus: #1f3a5f;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgb(31 35 40 / 6%), 0 2px 8px rgb(31 35 40 / 6%);
+  --shadow-hover: 0 2px 4px rgb(31 35 40 / 8%), 0 8px 20px rgb(31 35 40 / 10%);
+  --content-width: 64rem;
+}
+
+/* --- 2. Base --- */
 
 *,
 *::before,
@@ -13,302 +55,54 @@
 body {
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
-  color: #1a1a1a;
-  background: #ffffff;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--bg);
 }
 
-.site-header {
-  padding: 1rem 1.5rem;
-  background: #1f3a5f;
+h1,
+h2,
+h3 {
+  color: var(--navy);
+  line-height: 1.25;
 }
 
-.site-title {
-  color: #ffffff;
-  font-weight: 700;
-  text-decoration: none;
+h1 {
+  margin: 0.25rem 0 1.25rem;
+  font-size: 1.85rem;
+  letter-spacing: -0.01em;
 }
 
-/* Pourquoi un contour visible : la navigation au clavier doit toujours
-   montrer quel élément a le focus. */
-a:focus-visible {
-  outline: 3px solid #f2b705;
-  outline-offset: 2px;
+h2 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.3rem;
 }
 
-.site-main {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 1.5rem;
+h3 {
+  font-size: 1.05rem;
 }
 
-.site-header nav {
-  display: flex;
-  gap: 1.5rem;
-  align-items: baseline;
+/* Liens soulignés (repère qui ne dépend pas de la couleur), bleu nuit plutôt
+   que le bleu vif du navigateur pour rester dans la charte. */
+a {
+  color: var(--navy);
+  text-underline-offset: 0.15em;
 }
 
-.site-link {
-  color: #ffffff;
+a:hover {
+  color: var(--amber-dark);
 }
 
-/* Rubrique courante soulignée : repère visuel en plus de aria-current. */
-.site-link[aria-current='page'] {
-  text-decoration-thickness: 3px;
-}
-
-/* --- Catalogue --- */
-
-.catalog-search {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: center;
-  margin-bottom: 1.5rem;
-}
-
-.book-list {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 1rem;
-}
-
-.book-card {
-  border: 1px solid #c4c4c4;
-  border-radius: 6px;
-  padding: 1rem;
-}
-
-.book-title {
-  margin: 0 0 0.25rem;
-  font-size: 1.15rem;
-}
-
-.book-meta {
-  margin: 0 0 0.5rem;
-  color: #4a4a4a;
-}
-
-/* Couleurs choisies pour un contraste suffisant (texte foncé sur fond clair) ;
-   le texte « Disponible / Indisponible » porte l'information, la couleur
-   n'est qu'un repère supplémentaire. */
-.availability {
-  display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border-radius: 4px;
-  font-weight: 600;
-}
-
-.availability-yes {
-  background: #dff3e4;
-  color: #145a2a;
-}
-
-.availability-no {
-  background: #fbe4e4;
-  color: #8a1c1c;
-}
-
-.pagination {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-
-.error-message {
-  color: #8a1c1c;
-  font-weight: 600;
-}
-
-/* Pourquoi : par défaut, les navigateurs donnent aux champs et boutons une
-   police plus petite que le texte ; les aligner sur la page améliore la
-   lisibilité et la cohérence du formulaire. */
-button,
-input,
-select {
-  font: inherit;
-}
-
+/* Pourquoi un contour épais et décalé : la navigation au clavier doit toujours
+   montrer quel élément a le focus, quel que soit le fond. */
+a:focus-visible,
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
-  outline: 3px solid #f2b705;
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
-}
-
-/* --- Connexion et compte --- */
-
-/* Zone du compte poussée à droite de l'en-tête. */
-.account-area {
-  display: flex;
-  gap: 1rem;
-  align-items: baseline;
-  margin-left: auto;
-  color: #ffffff;
-}
-
-/* Pourquoi un fond clair : le rouge des erreurs serait illisible sur le bleu
-   foncé de l'en-tête (contraste insuffisant). */
-.account-area .error-message {
-  margin: 0;
-  padding: 0 0.5rem;
-  background: #ffffff;
-}
-
-/* Libellé au-dessus de chaque champ : lecture et clic plus faciles, y compris
-   sur mobile. */
-.login-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  max-width: 24rem;
-}
-
-.login-form button {
-  margin-top: 1rem;
-  align-self: flex-start;
-}
-
-/* --- Gestion du catalogue --- */
-
-/* Libellé au-dessus de chaque champ, erreurs juste en dessous : le message
-   reste visuellement attaché au champ qu'il concerne. */
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin-bottom: 0.75rem;
-}
-
-.form-check {
-  flex-direction: row;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-
-.entity-form {
-  max-width: 36rem;
-}
-
-.inline-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1rem;
-  align-items: flex-end;
-}
-
-/* Pourquoi rouge foncé + texte : le message reste lisible (contraste) et ne
-   repose pas sur la couleur seule. */
-.field-error {
-  margin: 0;
-  color: #8a1c1c;
-  font-weight: 600;
-}
-
-input[aria-invalid='true'],
-select[aria-invalid='true'] {
-  border: 2px solid #8a1c1c;
-}
-
-.notice {
-  color: #1d5a2c;
-  font-weight: 600;
-}
-
-.inline-actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-button.danger {
-  color: #8a1c1c;
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-bottom: 1rem;
-}
-
-.data-table caption {
-  text-align: left;
-  font-weight: 600;
-}
-
-.data-table th,
-.data-table td {
-  padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid #d0d0d0;
-  text-align: left;
-  vertical-align: top;
-}
-
-.entity-list li,
-.author-picker li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: baseline;
-  margin-bottom: 0.5rem;
-}
-
-.author-picker {
-  margin-bottom: 1rem;
-}
-
-.book-detail dt {
-  font-weight: 600;
-}
-
-.book-detail dd {
-  margin: 0 0 0.5rem;
-}
-
-/* --- Clients et emprunts --- */
-
-/* Mot de passe provisoire : police à chasse fixe pour distinguer l, 1, I, O
-   et 0 lors de la recopie ; encadré pour attirer l'attention. */
-.credentials {
-  padding: 1rem;
-  border: 2px solid #1f3a5f;
-}
-
-.secret {
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 1.1rem;
-  padding: 0.1rem 0.4rem;
-  background: #f0f0f0;
-}
-
-fieldset {
-  margin-bottom: 1rem;
-}
-
-.search-picker li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: baseline;
-  margin-bottom: 0.5rem;
-}
-
-/* Recommandations IA (jalon 6) : justification en retrait, lisible mais
-   distincte du titre ; historique aéré entre deux demandes. */
-.recommendation-list > li,
-.recommendation-history > li {
-  margin-bottom: 1rem;
-}
-
-.recommendation-reason {
-  margin: 0.25rem 0 0 1rem;
-  font-style: italic;
-}
-
-.recommendation-history h3 {
-  font-size: 1rem;
-  margin-bottom: 0.25rem;
 }
 
 /* Lien d'évitement (jalon 7) : invisible tant qu'il n'a pas le focus, puis
@@ -320,12 +114,153 @@ fieldset {
   top: -100%;
   z-index: 10;
   padding: 0.5rem 1rem;
-  background: #ffffff;
-  color: #1a1a1a;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--navy);
+  font-weight: 600;
+  box-shadow: var(--shadow-hover);
 }
 
 .skip-link:focus {
   top: 0.5rem;
+}
+
+/* --- 3. En-tête et navigation --- */
+
+.site-header {
+  padding: 0.75rem 1.5rem;
+  background: var(--navy);
+  box-shadow: 0 2px 6px rgb(22 42 69 / 25%);
+}
+
+/* flex-wrap : sur téléphone, la zone du compte passe à la ligne au lieu de
+   déborder de l'écran. */
+.site-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+}
+
+/* Sur fond bleu nuit, le contour de focus bleu serait invisible : jaune vif. */
+.site-header a:focus-visible,
+.site-header button:focus-visible {
+  outline-color: #f2b705;
+}
+
+.site-title {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: #ffffff;
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Petit signet ambre devant le nom : repère décoratif, sans texte. */
+.site-title::before {
+  content: '';
+  width: 0.55rem;
+  height: 1.15rem;
+  border-radius: 2px 2px 0 0;
+  background: var(--amber-light);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+
+.site-title:hover {
+  color: #ffffff;
+}
+
+.site-link {
+  padding: 0.3rem 0;
+  border-bottom: 3px solid transparent;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.site-link:hover {
+  color: #ffffff;
+  border-bottom-color: rgb(255 255 255 / 55%);
+}
+
+/* Rubrique courante : trait ambre sous le lien, repère visuel en plus de
+   aria-current (qui, lui, est annoncé par les lecteurs d'écran). */
+.site-link[aria-current='page'] {
+  border-bottom-color: var(--amber-light);
+}
+
+/* Zone du compte poussée à droite de l'en-tête. */
+.account-area {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-left: auto;
+  color: #e9eef5;
+}
+
+/* Bouton discret (contour blanc) : il ne doit pas concurrencer le contenu. */
+.account-area button {
+  min-height: 2.25rem;
+  border-color: rgb(255 255 255 / 70%);
+  background: transparent;
+  color: #ffffff;
+}
+
+.account-area button:hover:not(:disabled) {
+  border-color: #ffffff;
+  background: rgb(255 255 255 / 12%);
+}
+
+/* Pourquoi un fond clair : le rouge des erreurs serait illisible sur le bleu
+   foncé de l'en-tête (contraste insuffisant). */
+.account-area .error-message {
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  background: var(--surface);
+}
+
+/* Fil d'Ariane : même largeur que le contenu, plus discret que le titre. */
+.breadcrumb {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 0.9rem 1.5rem 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Séparateur décoratif. Pourquoi « / "" » : le texte alternatif vide indique
+   aux lecteurs d'écran de ne pas lire le « › » (la liste suffit). La première
+   ligne sert aux navigateurs qui ignorent la seconde. */
+.breadcrumb li + li::before {
+  content: '›';
+  content: '›' / '';
+  margin: 0 0.5rem;
+}
+
+/* Page courante : en gras, sans lien (on y est déjà). */
+.breadcrumb [aria-current='page'] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* --- 4. Contenu --- */
+
+.site-main {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 1.25rem 1.5rem 3rem;
 }
 
 /* Le contenu reçoit le focus par le code à chaque changement de page ; un
@@ -335,83 +270,715 @@ fieldset {
   outline: none;
 }
 
-/* --- Pages de gestion des auteurs et des catégories (.manage-page) ---
-   Pourquoi limiter ces règles à .manage-page : les classes inline-form,
-   entity-list et catalog-search servent aussi aux livres, clients et
-   emprunts ; ces pages-là doivent rester exactement comme elles sont. */
-
-/* Champs et boutons de même hauteur, même bordure, mêmes coins : sans cela,
-   chaque navigateur les dessine différemment et rien ne s'aligne. */
-.manage-page input,
-.manage-page button {
-  box-sizing: border-box;
-  min-height: 2.5rem;
-  padding: 0.375rem 0.75rem;
-  border: 1px solid #767676;
-  border-radius: 4px;
+/* Messages d'état (« 4 livre(s) trouvé(s). », « Chargement… ») : discrets. */
+p[role='status']:not(.notice) {
+  color: var(--muted);
 }
 
-.manage-page input {
+/* --- 5. Boutons --- */
+
+/* Pourquoi : par défaut, les navigateurs donnent aux champs et boutons une
+   police plus petite que le texte et un aspect propre à chacun ; on les
+   aligne sur la page pour la lisibilité et la cohérence. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  min-height: 2.5rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--navy);
+  background: var(--surface-alt);
+}
+
+/* Bouton qui valide un formulaire = action principale : ambre, texte blanc
+   (contraste 5:1). */
+button[type='submit'] {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+button[type='submit']:hover:not(:disabled) {
+  border-color: var(--amber-dark);
+  background: var(--amber-dark);
+}
+
+/* Action irréversible : texte rouge sur fond clair (le libellé dit déjà
+   « Supprimer » : la couleur n'est qu'un repère supplémentaire). */
+button.danger {
+  border-color: #d9a3a3;
+  background: var(--surface);
+  color: var(--danger);
+}
+
+button.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Lien présenté comme un bouton (action principale d'une page : « Ajouter
+   un livre »…). Il reste un lien : il mène à une autre page. */
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.45rem 1.1rem;
+  border-radius: var(--radius-sm);
+  background: var(--amber);
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+
+.button-link:hover {
+  background: var(--amber-dark);
+  color: #ffffff;
+}
+
+/* --- 6. Champs et formulaires --- */
+
+input:not([type='checkbox'], [type='radio']),
+select,
+textarea {
+  min-height: 2.5rem;
+  max-width: 100%;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+
+input:not([type='checkbox'], [type='radio']):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--navy);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--navy);
+}
+
+/* Libellé au-dessus de chaque champ, erreurs juste en dessous : le message
+   reste visuellement attaché au champ qu'il concerne. */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 1rem;
+}
+
+.form-field > label {
+  font-weight: 600;
+}
+
+/* Champs à largeur confortable : un champ étiré sur toute la page se lit mal. */
+.form-field > input:not([type='checkbox'], [type='radio']),
+.form-field > select {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.form-check {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.form-check > label {
+  font-weight: 400;
+}
+
+/* Pourquoi rouge foncé + texte : le message reste lisible (contraste) et ne
+   repose pas sur la couleur seule. */
+.field-error {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+input[aria-invalid='true'],
+select[aria-invalid='true'] {
+  border: 2px solid var(--danger);
+}
+
+/* Formulaires principaux posés sur un panneau blanc : ils se détachent du
+   fond et se lisent comme un tout. */
+.entity-form,
+.login-form {
+  max-width: 40rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+fieldset {
+  margin: 0 0 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+legend {
+  padding: 0 0.4rem;
+  color: var(--navy);
+  font-weight: 600;
+}
+
+/* Formulaire « en ligne » (champs côte à côte) : boutons posés sur la ligne
+   des champs. Comment : on aligne en haut, et les boutons sont décalés de la
+   hauteur d'un libellé (1lh) + l'espace libellé/champ ; un message d'erreur
+   sous un champ ne fait donc pas descendre les boutons. */
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+.inline-form > .form-field {
+  margin-bottom: 0;
+}
+
+.inline-form > .form-field ~ .inline-actions,
+.inline-form > .form-field ~ button {
+  margin-top: calc(1lh + 0.3rem);
+}
+
+/* Erreur générale du formulaire : sur sa propre ligne, au-dessus des champs. */
+.inline-form > .error-message {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.inline-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Barre de recherche : bandeau blanc, champs et bouton alignés au centre. */
+.catalog-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.catalog-search > label {
+  font-weight: 600;
+}
+
+/* --- 7. Messages --- */
+
+/* Bandeaux : fond teinté + trait à gauche + texte en gras ; le texte porte
+   l'information, la couleur n'est qu'un repère. */
+.error-message,
+.notice {
+  padding: 0.65rem 1rem;
+  border-left: 4px solid currentcolor;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+.error-message {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.notice {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+/* Erreur de chargement + bouton « Réessayer » sur une même ligne. */
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.load-error .error-message {
+  margin: 0;
+}
+
+/* --- 8. Catalogue et livres --- */
+
+/* Grille de cartes : autant de colonnes que la largeur le permet. */
+.book-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.book-list > li {
+  display: flex;
+}
+
+.book-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--navy);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.15s;
+}
+
+.book-card:hover {
+  box-shadow: var(--shadow-hover);
+}
+
+.book-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+}
+
+.book-title a {
+  text-decoration: none;
+}
+
+.book-title a:hover {
+  text-decoration: underline;
+}
+
+.book-meta {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+}
+
+/* Le badge se cale en bas de la carte : toutes les cartes d'une ligne
+   alignent leur disponibilité. */
+.book-card .availability {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+/* Couleurs choisies pour un contraste suffisant (texte foncé sur fond clair) ;
+   le texte « Disponible / Indisponible » porte l'information, la couleur
+   n'est qu'un repère supplémentaire. */
+.availability {
+  display: inline-block;
+  padding: 0.15rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.availability-yes {
+  border-color: #b7dfc3;
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.availability-no {
+  border-color: #efc2c2;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Fiche d'un livre : panneau blanc, libellés à gauche, valeurs à droite. */
+.book-detail {
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.book-detail dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.6rem 1.5rem;
+  margin: 0;
+}
+
+.book-detail dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.book-detail dd {
+  margin: 0;
+}
+
+/* Résumé du livre : séparé des caractéristiques par un filet.
+   Pourquoi pre-line : les retours à la ligne saisis dans le formulaire sont
+   conservés, sans interpréter le texte comme du HTML ; max-width garde des
+   lignes d'une longueur confortable à lire. */
+.book-summary {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.book-summary h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+  color: var(--navy);
+}
+
+.book-summary p {
+  max-width: 65ch;
+  margin: 0;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+/* Zone de résumé du formulaire : pleine largeur, agrandissable en hauteur
+   seulement (un redimensionnement en largeur casserait la mise en page). */
+textarea {
+  width: 100%;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  color: var(--muted);
+}
+
+/* --- 9. Tableaux --- */
+
+/* Tableau sur panneau blanc, en-têtes teintés, lignes alternées : les lignes
+   se suivent sans erreur à l'œil. */
+.data-table {
+  width: 100%;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.data-table caption {
+  padding: 0 0 0.5rem;
+  color: var(--navy);
+  font-weight: 600;
+  text-align: left;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.data-table th {
+  background: var(--surface-alt);
+  color: var(--navy);
+  font-size: 0.9rem;
+}
+
+.data-table tbody tr:nth-child(even) {
+  background: #fcfaf6;
+}
+
+.data-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+/* Une cellule reste une cellule : la classe inline-actions (posée sur certaines
+   cellules de boutons) ne doit pas la transformer en boîte flexible, sinon la
+   ligne du tableau se décale. Les boutons s'espacent par une marge. */
+.data-table td.inline-actions {
+  display: table-cell;
+}
+
+.data-table td.inline-actions > button {
+  margin: 0 0.5rem 0.35rem 0;
+}
+
+/* Date de retour + bouton dans une cellule : libellé, champ et bouton centrés
+   sur une même ligne (ils passent à la ligne si la place manque). */
+.data-table .inline-form {
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0;
+}
+
+/* Champs et boutons d'une cellule (date de retour) : l'un sous l'autre. */
+.data-table td .form-field {
+  margin-bottom: 0.5rem;
+}
+
+/* --- 10. Pages d'accueil --- */
+
+/* Accueil : bandeau de bienvenue sur panneau blanc. */
+.home-page {
+  padding: 2rem;
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--amber);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.home-page h1 {
+  font-size: 2.1rem;
+}
+
+/* Accueil de la gestion : liens présentés en grandes tuiles cliquables. */
+.link-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link-list a {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 4.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--amber);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--navy);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+
+/* Flèche décorative, ignorée par les lecteurs d'écran (texte alternatif vide). */
+.link-list a::after {
+  content: '→';
+  content: '→' / '';
+  color: var(--amber);
+}
+
+.link-list a:hover {
+  border-color: var(--navy);
+  box-shadow: var(--shadow-hover);
+  color: var(--navy);
+}
+
+/* --- 11. Connexion --- */
+
+/* Aligné à gauche comme les autres pages (sous le fil d'Ariane). */
+.login {
+  max-width: 28rem;
+}
+
+/* Libellé au-dessus de chaque champ : lecture et clic plus faciles, y compris
+   sur mobile. */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.login-form label {
+  font-weight: 600;
+}
+
+.login-form button {
+  margin-top: 1rem;
+  align-self: flex-start;
+}
+
+/* --- 12. Clients, emprunts, auteurs d'un livre --- */
+
+/* Mot de passe provisoire : police à chasse fixe pour distinguer l, 1, I, O
+   et 0 lors de la recopie ; encadré ambre pour attirer l'attention. */
+.credentials {
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--amber);
+  border-radius: var(--radius);
+  background: var(--amber-soft);
+}
+
+.secret {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 1.1rem;
+}
+
+/* Recherche d'un client ou d'un livre (nouvel emprunt) : libellé au-dessus,
+   champ et bouton côte à côte, résultats en dessous. */
+.search-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  align-items: center;
+}
+
+.search-picker > label,
+.search-picker > ul,
+.search-picker > p {
+  flex-basis: 100%;
+}
+
+.search-picker > label {
+  font-weight: 600;
+}
+
+.search-picker ul,
+.author-picker ul {
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-picker li,
+.entity-list li,
+.author-picker li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.author-picker {
+  margin-bottom: 1rem;
+}
+
+.author-picker > label {
+  display: block;
+  margin: 0.5rem 0 0.3rem;
+  font-weight: 600;
+}
+
+.author-picker > input {
+  margin-right: 0.5rem;
+}
+
+/* --- 13. Recommandations IA (jalon 6) --- */
+
+/* Chaque proposition et chaque demande passée sur une carte ; justification
+   en retrait, lisible mais distincte du titre. */
+.recommendation-list,
+.recommendation-history {
+  padding-left: 0;
+  list-style: none;
+}
+
+.recommendation-list > li,
+.recommendation-history > li {
+  margin-bottom: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.recommendation-history ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.recommendation-reason {
+  margin: 0.35rem 0 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--amber-light);
+  color: var(--muted);
+  font-style: italic;
+}
+
+.recommendation-history h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+/* --- 14. Pages de gestion des auteurs et des catégories (.manage-page) ---
+   Pourquoi limiter ces règles à .manage-page : les classes inline-form et
+   entity-list servent aussi ailleurs (exemplaires, livres) ; ces pages-là
+   gardent leur disposition. */
+
+.manage-page input:not([type='checkbox'], [type='radio']) {
   width: 16rem;
   max-width: 100%;
 }
 
 .manage-page button {
-  background: #f4f5f7;
-  cursor: pointer;
   white-space: nowrap;
 }
 
-.manage-page button:hover:not(:disabled) {
-  background: #e4e7eb;
-}
-
-.manage-page button:disabled {
-  cursor: not-allowed;
-}
-
-/* Pourquoi répéter la bordure d'erreur : la règle générique ci-dessus
-   l'écraserait, et le champ invalide ne serait plus signalé visuellement. */
-.manage-page input[aria-invalid='true'] {
-  border: 2px solid #8a1c1c;
-}
-
-/* Formulaires d'ajout et de modification : boutons posés sur la ligne des
-   champs. Comment : on aligne en haut, et les boutons sont décalés de la
-   hauteur d'un libellé (1lh) + l'espace libellé/champ ; un message d'erreur
-   sous un champ ne fait donc plus descendre les boutons. */
+/* Formulaires d'ajout : posés sur un panneau blanc (alignement : règles
+   générales de .inline-form). */
 .manage-page .inline-form {
-  align-items: flex-start;
-  gap: 0.75rem 1rem;
   margin-bottom: 1.5rem;
 }
 
-.manage-page .inline-form .form-field {
-  margin-bottom: 0;
+.manage-page > .inline-form {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
-.manage-page .inline-form > .inline-actions {
-  margin-top: calc(1lh + 0.25rem);
-}
 
-/* Erreur générale du formulaire : sur sa propre ligne, au-dessus des champs. */
-.manage-page .inline-form > .error-message {
-  flex-basis: 100%;
-  margin: 0;
-}
-
-.manage-page .catalog-search {
-  gap: 0.5rem 0.75rem;
-}
-
-/* Listes : présentation en tableau léger. Comment : la liste est une grille
-   (nom | bouton | bouton) et chaque ligne reprend ces colonnes (subgrid) ;
-   tous les boutons d'une même colonne ont donc la même largeur et la même
-   position, quelle que soit la longueur du nom. Le balisage reste une liste
-   (ul/li) : rien ne change pour les lecteurs d'écran. */
-/* Colonnes : le nom garde au moins 12rem ; une colonne de boutons s'ajuste
-   au plus long libellé, sans dépasser 15rem (au-delà, le libellé passe sur
-   deux lignes) — un nom d'auteur très long n'écrase donc plus la liste. */
+/* Listes : présentation en tableau léger sur panneau blanc. Comment : la liste
+   est une grille (nom | bouton | bouton) et chaque ligne reprend ces colonnes
+   (subgrid) ; tous les boutons d'une même colonne ont donc la même largeur et
+   la même position. Colonnes : le nom garde au moins 12rem ; une colonne de
+   boutons s'ajuste au plus long libellé, sans dépasser 15rem (au-delà, le
+   libellé passe sur deux lignes). Le balisage reste une liste (ul/li) : rien
+   ne change pour les lecteurs d'écran. */
 .manage-page .entity-list {
   display: grid;
   grid-template-columns: minmax(12rem, 1fr) fit-content(15rem);
@@ -420,16 +987,15 @@ fieldset {
   margin: 0 0 1.5rem;
   padding: 0;
   list-style: none;
-  border-top: 1px solid #d0d0d0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
 }
 
 .manage-page .entity-list.two-actions {
   grid-template-columns: minmax(12rem, 1fr) fit-content(15rem) fit-content(15rem);
-}
-
-.manage-page .entity-list > li > button,
-.manage-page .entity-list > li > .inline-actions > button {
-  white-space: normal;
 }
 
 .manage-page .entity-list > li {
@@ -438,8 +1004,21 @@ fieldset {
   grid-template-columns: subgrid;
   align-items: center;
   margin: 0;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid #d0d0d0;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.manage-page .entity-list > li:last-child {
+  border-bottom: 0;
+}
+
+.manage-page .entity-list > li:nth-child(even) {
+  background: #fcfaf6;
+}
+
+.manage-page .entity-list > li > button,
+.manage-page .entity-list > li > .inline-actions > button {
+  white-space: normal;
 }
 
 /* Les boutons d'une ligne se placent directement dans les colonnes. */
@@ -457,18 +1036,55 @@ fieldset {
   overflow-wrap: anywhere;
 }
 
-/* Écran étroit : les noms longs et leurs boutons ne tiennent pas sur une
-   ligne ; on revient à une pile (nom, puis boutons) plutôt que de déborder. */
+/* --- 15. Écrans étroits et préférences --- */
+
 @media (max-width: 40rem) {
+  .site-header,
+  .site-main,
+  .breadcrumb {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+  }
+
+  .home-page {
+    padding: 1.25rem;
+  }
+
+  .entity-form,
+  .login-form,
+  .book-detail {
+    padding: 1.1rem;
+  }
+
+  .book-detail dl {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+
+  .book-detail dd {
+    margin-bottom: 0.5rem;
+  }
+
+  /* Tableaux : texte un peu plus petit et cellules resserrées pour tenir dans
+     la largeur d'un téléphone ; un mot trop long (ISBN, numéro d'emprunt) peut
+     y être coupé plutôt que de faire déborder la page (sur grand écran, on
+     évite ces coupures). */
+  .data-table th,
+  .data-table td {
+    padding: 0.5rem 0.4rem;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* Gestion des auteurs et catégories : les noms longs et leurs boutons ne
+     tiennent pas sur une ligne ; on revient à une pile (nom, puis boutons). */
   .manage-page .entity-list,
   .manage-page .entity-list > li {
     display: block;
-  }
-
-  /* Les champs s'empilent : les boutons passent dessous, le décalage d'un
-     libellé ne ferait plus que creuser un vide. */
-  .manage-page .inline-form > .inline-actions {
-    margin-top: 0;
   }
 
   .manage-page .entity-list > li > .entity-name {
@@ -482,45 +1098,19 @@ fieldset {
     gap: 0.5rem;
   }
 
-  .manage-page .entity-list > li > button,
-  .manage-page .entity-list > li > .inline-actions > button {
-    white-space: normal;
+  /* Les champs s'empilent : les boutons passent dessous, le décalage d'un
+     libellé ne ferait plus que creuser un vide. */
+  .inline-form > .form-field ~ .inline-actions,
+  .inline-form > .form-field ~ button {
+    margin-top: 0;
   }
 }
 
-/* --- Fil d'Ariane (sous le menu) --- */
-
-/* Même largeur et même marge que le contenu : le fil s'aligne sur le titre. */
-.breadcrumb {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 0.75rem 1.5rem 0;
-}
-
-.breadcrumb ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Séparateur décoratif. Pourquoi « / "" » : le texte alternatif vide indique
-   aux lecteurs d'écran de ne pas lire le « › » (la liste suffit). */
-/* La première ligne sert aux navigateurs qui ignorent la seconde. */
-.breadcrumb li + li::before {
-  content: '›';
-  content: '›' / '';
-  margin: 0 0.5rem;
-  color: #4a4a4a;
-}
-
-.breadcrumb a {
-  color: #1f3a5f;
-}
-
-/* Page courante : en gras, sans lien (on y est déjà). */
-.breadcrumb [aria-current='page'] {
-  font-weight: 600;
+/* Personnes sensibles aux animations (réglage du système) : aucune transition. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
 }

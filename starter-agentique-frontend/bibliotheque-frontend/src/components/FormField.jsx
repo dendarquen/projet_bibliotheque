@@ -29,6 +29,18 @@ export function TextField({ id, label, error, ...inputProps }) {
   );
 }
 
+// Zone de texte sur plusieurs lignes (résumé d'un livre…), mêmes règles
+// d'accessibilité que TextField.
+export function TextAreaField({ id, label, error, ...textareaProps }) {
+  return (
+    <div className="form-field">
+      <label htmlFor={id}>{label}</label>
+      <textarea id={id} {...fieldA11y(id, error)} {...textareaProps} />
+      <FieldError id={id} error={error} />
+    </div>
+  );
+}
+
 export function SelectField({ id, label, error, children, ...selectProps }) {
   return (
     <div className="form-field">

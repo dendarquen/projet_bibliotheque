@@ -14,7 +14,7 @@ import pg from 'pg';
 import { createFieldCrypto } from '../../security/fieldCrypto.js';
 import { hashPassword } from '../../security/password.js';
 import {
-  AUTHORS, BOOKS, CATEGORIES, CLIENTS, LIBRARIAN_EMAIL, LOANS, SUGGESTIONS, isbnFor,
+  AUTHORS, BOOKS, CATEGORIES, CLIENTS, LIBRARIAN_EMAIL, LOANS, SUGGESTIONS, SUMMARIES, isbnFor,
 } from './dataset.js';
 
 // UUID déterministe dérivé d'un nom (ex. « auteur:martel »).
@@ -57,9 +57,13 @@ async function seedAuthors(db) {
 async function seedBooks(db, categoryIds) {
   for (const book of BOOKS) {
     const isbn = isbnFor(book.n);
+    // Pourquoi DO UPDATE … WHERE resume IS NULL : relancé sur une base créée
+    // avant la migration 004, le seed complète les résumés manquants, sans
+    // jamais écraser un résumé que le bibliothécaire aurait modifié.
     await db.query(
-      'INSERT INTO livre (isbn, titre, id_categorie) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-      [isbn, book.titre, categoryIds.get(book.categorie)],
+      `INSERT INTO livre (isbn, titre, id_categorie, resume) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (isbn) DO UPDATE SET resume = EXCLUDED.resume WHERE livre.resume IS NULL`,
+      [isbn, book.titre, categoryIds.get(book.categorie), SUMMARIES[book.n]],
     );
     for (const authorKey of book.auteurs) {
       await db.query('INSERT INTO ecrit (isbn, id_auteur) VALUES ($1, $2) ON CONFLICT DO NOTHING', [

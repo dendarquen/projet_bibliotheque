@@ -28,6 +28,38 @@ Dernière mise à jour : 2026-12-16 (jalon 8)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
 
+## Résumé des livres (2026-12-16)
+
+- Fiche du livre : rubrique « Résumé » (titre h2, région nommée) sous les caractéristiques, absente quand `summary` vaut `null`. Texte rendu par React (jamais interprété comme HTML), retours à la ligne conservés (`white-space: pre-line`).
+- Formulaire livre (création et modification) : zone « Résumé (facultatif) », `maxLength` 1000, erreur de l'API affichée sous le champ ; `summary` toujours envoyé (champ vidé = résumé effacé). Nouveau composant `TextAreaField` dans `FormField.jsx`.
+- Contrat mis à jour à l'identique avec le backend (`cmp`).
+- Vérifié : `npm test` → **136 tests réussis** (9 ignorés : intégration sans backend) dont 5 nouveaux (affichage, HTML affiché littéralement sans balise créée, absence de rubrique, envoi en création, préremplissage + erreur sous le champ en modification) ; `npm run lint` OK ; `npm run build` OK ; captures Edge 1280 et 420 px de la fiche et des deux formulaires : 0 violation axe, aucun débordement.
+- **Non vérifié** : la chaîne réelle navigateur → API → base après migration 004 (la base de développement doit d'abord être migrée, voir STATUS du backend).
+
+## Nouvelle charte visuelle « bleu nuit + ambre » (2026-12-16)
+
+- Décisions de l'humain : la palette bleu nuit et ambre, et uniquement du style (aucun texte ajouté ni modifié).
+- `src/styles/global.css` est réécrit autour de variables de charte (couleurs, arrondis, ombres). Les éléments suivants sont restylés :
+  - fond crème, en-tête bleu nuit avec un signet décoratif, rubrique active soulignée en ambre ;
+  - boutons : bouton de validation en ambre, secondaires, « danger » ;
+  - champs, et formulaires sur panneaux blancs ;
+  - barres de recherche, cartes de livres en grille ;
+  - tableaux à en-têtes teintés et lignes alternées ;
+  - bandeaux d'erreur et de confirmation ;
+  - tuiles de l'accueil de la gestion, et accueil en bandeau.
+- Le téléphone est pris en charge : l'en-tête passe à la ligne et les tableaux ne débordent plus. Les animations sont coupées si le système le demande (`prefers-reduced-motion`).
+- Noms de classes ajoutés, uniquement pour la présentation :
+  - `home-page` (HomePage) ;
+  - `button-link` sur « Consulter le catalogue », « Ajouter un livre », « Inscrire un client » et « Enregistrer un emprunt ».
+- Défaut corrigé au passage : la cellule d'actions du tableau des exemplaires (`td.inline-actions`) devenait une boîte flexible et décalait la ligne. Elle reste maintenant une cellule.
+- Vérifié :
+  - captures avant et après des 18 pages dans Edge, à 1 280 px et 420 px, avec une API simulée ;
+  - axe-core WCAG 2.1 AA, contrastes compris : 0 violation sur les 36 vues ;
+  - aucun débordement horizontal ;
+  - 132 tests et le lint passent.
+- Limite connue : sur téléphone, les tableaux à 5 ou 6 colonnes (emprunts, fiche client) tiennent dans l'écran mais coupent les mots serré. Une présentation en cartes sur mobile demanderait de modifier le balisage.
+- Non vérifié : les navigateurs autres qu'Edge, et un lecteur d'écran réel.
+
 ## Auteurs : bouton « Afficher tous les auteurs » (2026-12-16)
 
 - Le bouton est affiché à côté de « Rechercher » **seulement pendant une recherche** (critère non vide). Au clic, le champ est vidé, la liste complète revient en page 1 et le focus revient dans le champ, car le bouton disparaît. C'est la même requête que la liste affichée à l'ouverture de la page ; aucun changement de l'API.

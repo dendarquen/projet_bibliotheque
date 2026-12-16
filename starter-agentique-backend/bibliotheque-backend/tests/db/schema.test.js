@@ -44,7 +44,9 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
 
   before(async () => {
     tempDatabase = await createTempDatabase();
-    assert.deepEqual(tempDatabase.applied, ['001_schema_initial.sql', '002_recherche_sans_accents.sql', '003_verrouillage_comptes.sql']);
+    assert.deepEqual(tempDatabase.applied, [
+      '001_schema_initial.sql', '002_recherche_sans_accents.sql', '003_verrouillage_comptes.sql', '004_resume_livre.sql',
+    ]);
     ownerUrl = tempDatabase.ownerUrl;
 
     appDb = new pg.Client({ connectionString: tempDatabase.appUrl });
@@ -248,6 +250,13 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
         appDb.query("INSERT INTO livre (isbn, titre, id_categorie) VALUES ('978-2-07', 'X', 1)"),
         CHECK_VIOLATION,
       );
+    });
+
+    // Migration 004 : un résumé vide ou fait d'espaces est refusé, NULL accepté.
+    it('accepte un résumé absent mais refuse un résumé vide (migration 004)', async () => {
+      await appDb.query('UPDATE livre SET resume = NULL WHERE isbn = $1', [isbn]);
+      await appDb.query("UPDATE livre SET resume = 'Un résumé fictif.' WHERE isbn = $1", [isbn]);
+      await rejectsWithCode(appDb.query("UPDATE livre SET resume = '   ' WHERE isbn = $1", [isbn]), CHECK_VIOLATION);
     });
 
     it("refuse deux exemplaires portant le même numéro pour un livre", async () => {

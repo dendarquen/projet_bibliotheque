@@ -41,10 +41,27 @@ const authorIdsField = z
   .max(20, { error: '20 auteurs au maximum.' })
   .refine((ids) => new Set(ids).size === ids.length, { error: 'Un auteur est cité deux fois.' });
 
+// Résumé facultatif : null ou chaîne vide = « pas de résumé » (stocké NULL).
+// Pourquoi refuser les caractères de contrôle (sauf retour à la ligne et
+// tabulation) : invisibles à l'écran, ils pourraient masquer ou altérer le
+// texte affiché ; le résumé n'est de toute façon rendu qu'en texte brut.
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+const summaryField = z
+  .string({ error: 'Texte attendu.' })
+  .trim()
+  .max(1000, { error: '1000 caractères au maximum.' })
+  .refine((text) => !CONTROL_CHARS.test(text), { error: 'Caractère non autorisé.' })
+  .transform((text) => (text === '' ? null : text))
+  .nullable();
+
 const bookFields = {
   title: requiredText(255, 'Le titre'),
   categoryId: categoryIdField,
   authorIds: authorIdsField,
+  // Pourquoi optional : les clients écrits avant le résumé ne l'envoient pas.
+  // En création, absent = pas de résumé ; en modification, absent = résumé
+  // inchangé (un ancien client ne doit pas l'effacer sans le savoir).
+  summary: summaryField.optional(),
 };
 
 // Pourquoi l'ISBN n'est pas modifiable (absent du PUT) : c'est la clé du livre,

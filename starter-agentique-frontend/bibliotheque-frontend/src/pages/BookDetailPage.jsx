@@ -1,4 +1,9 @@
-// Détail public d'un livre : auteurs, catégorie et disponibilité des copies.
+// Détail public d'un livre : auteurs, catégorie, disponibilité des copies et
+// résumé.
+//
+// Pourquoi le résumé est rendu comme texte React (jamais en HTML) : il est
+// saisi par un utilisateur ; une balise éventuelle s'affiche telle quelle au
+// lieu d'être interprétée (pas d'injection de script, A03).
 //
 // Pourquoi un même message pour « inexistant » et « retiré » : l'API répond
 // 404 dans les deux cas ; un livre retiré n'existe plus pour le public.
@@ -30,7 +35,7 @@ export function BookDetailPage() {
     );
   }
 
-  const { title, authors, category, available, availableCopies, totalCopies } = book.data;
+  const { title, authors, category, available, availableCopies, totalCopies, summary } = book.data;
   return (
     <article className="book-detail">
       <h1>{title}</h1>
@@ -46,6 +51,13 @@ export function BookDetailPage() {
           <AvailabilityBadge available={available} /> — {availableCopies} exemplaire(s) disponible(s) sur {totalCopies}
         </dd>
       </dl>
+      {/* Rubrique absente quand le livre n'a pas de résumé (summary null). */}
+      {summary && (
+        <section className="book-summary" aria-labelledby="book-summary-title">
+          <h2 id="book-summary-title">Résumé</h2>
+          <p>{summary}</p>
+        </section>
+      )}
     </article>
   );
 }

@@ -23,8 +23,9 @@ export function HomePage() {
     return () => controller.abort();
   }, []);
 
+  // « home-page » et « button-link » : présentation seulement (global.css).
   return (
-    <section>
+    <section className="home-page">
       <h1>Bienvenue à la bibliothèque</h1>
       {/* Pourquoi role="status" : un lecteur d'écran annonce le changement
           d'état sans que l'utilisateur ait à chercher l'information. */}
@@ -34,7 +35,7 @@ export function HomePage() {
         {apiStatus === 'error' && 'Le service est momentanément indisponible.'}
       </p>
       <p>
-        <Link to={PATHS.catalog}>Consulter le catalogue</Link>
+        <Link to={PATHS.catalog} className="button-link">Consulter le catalogue</Link>
       </p>
     </section>
   );

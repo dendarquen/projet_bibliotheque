@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import request from 'supertest';
 import { closePool, createPool } from '../src/db/pool.js';
-import { CLIENTS, isbnFor, LIBRARIAN_EMAIL } from '../src/db/seed/dataset.js';
+import { CLIENTS, isbnFor, LIBRARIAN_EMAIL, SUMMARIES } from '../src/db/seed/dataset.js';
 import { seedDatabase } from '../src/db/seed/seedDatabase.js';
 import { createTempDatabase, createTestSeedSecrets, skipWithoutDatabase as skip } from './helpers/tempDatabase.js';
 import { createTestApp, TEST_ORIGIN } from './helpers/testApp.js';
@@ -99,7 +99,11 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
     it('renvoie le détail public au format du contrat', async () => {
       const response = await request(app).get(`/api/books/${isbnFor(2)}`);
       assert.equal(response.status, 200);
-      assert.deepEqual(Object.keys(response.body).sort(), ['authors', 'available', 'availableCopies', 'category', 'isbn', 'title', 'totalCopies']);
+      assert.deepEqual(
+        Object.keys(response.body).sort(),
+        ['authors', 'available', 'availableCopies', 'category', 'isbn', 'summary', 'title', 'totalCopies'],
+      );
+      assert.equal(response.body.summary, SUMMARIES[2]);
       assert.equal(response.body.category.name, 'Roman');
       assert.deepEqual(response.body.authors.map((a) => a.lastName), ['Aubin', 'Martel']);
       assert.ok(response.body.authors.every((a) => /^[0-9a-f-]{36}$/.test(a.id)));
@@ -156,6 +160,10 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
         [{ isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: ['pas-un-uuid'] }, 'authorIds.0'],
         [{ isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: [authorId, authorId] }, 'authorIds'],
         [{ isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: [], retired: true }, 'retired'],
+        [{ isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: [], summary: 'x'.repeat(1001) }, 'summary'],
+        [{ isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: [], summary: 'a\u0000b' }, 'summary'],
+        [{ isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: [], summary: 'a\u001Bb' }, 'summary'],
+        [{ isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: [], summary: 42 }, 'summary'],
       ];
       for (const [body, field] of cases) {
         const response = await librarian().post('/api/books', body);
@@ -201,6 +209,26 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
         (await librarian().put(`/api/books/${isbnFor(99)}`, { title: 'X', categoryId: romanId, authorIds: [], retired: false })).status,
         404,
       );
+    });
+
+    // Contrat : summary facultatif. Création sans résumé → null ; PUT sans
+    // summary → inchangé (compatibilité des anciens clients) ; null ou chaîne
+    // vide → effacé ; le texte est enregistré tel quel (pas d'interprétation HTML).
+    it('enregistre, conserve et efface le résumé (champ facultatif)', async () => {
+      const base = { title: 'Titre corrigé', categoryId: romanId, authorIds: [], retired: false };
+      const url = `/api/books/${NEW_ISBN_13}`;
+      assert.equal((await request(app).get(url)).body.summary, null);
+
+      const html = '  <b>Gras ?</b>\nDeuxième ligne.  ';
+      assert.equal((await librarian().put(url, { ...base, summary: html })).body.summary, '<b>Gras ?</b>\nDeuxième ligne.');
+      assert.equal((await librarian().put(url, base)).body.summary, '<b>Gras ?</b>\nDeuxième ligne.');
+      assert.equal((await request(app).get(url)).body.summary, '<b>Gras ?</b>\nDeuxième ligne.');
+      assert.equal((await librarian().put(url, { ...base, summary: '   ' })).body.summary, null);
+      assert.equal((await librarian().put(url, { ...base, summary: 'Court.' })).body.summary, 'Court.');
+      assert.equal((await librarian().put(url, { ...base, summary: null })).body.summary, null);
+      // Le résumé n'apparaît pas dans la liste (réponses légères).
+      const list = await request(app).get('/api/books?pageSize=100');
+      assert.ok(list.body.items.every((item) => !('summary' in item)));
     });
 
     it('retire puis remet en service un livre (PUT retired)', async () => {

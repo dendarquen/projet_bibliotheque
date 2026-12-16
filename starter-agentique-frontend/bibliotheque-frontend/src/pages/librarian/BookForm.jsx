@@ -11,7 +11,7 @@
 
 import { useState } from 'react';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
-import { fieldErrorsOf, SelectField, TextField } from '../../components/FormField.jsx';
+import { fieldErrorsOf, SelectField, TextAreaField, TextField } from '../../components/FormField.jsx';
 import { AuthorPicker } from './AuthorPicker.jsx';
 
 export function BookForm({ initialBook, categories, onSubmit }) {
@@ -21,6 +21,8 @@ export function BookForm({ initialBook, categories, onSubmit }) {
   const [categoryId, setCategoryId] = useState(initialBook ? String(initialBook.category.id) : '');
   const [authors, setAuthors] = useState(initialBook?.authors ?? []);
   const [retired, setRetired] = useState(initialBook?.retired ?? false);
+  // Résumé facultatif ; null (pas de résumé) devient un champ vide.
+  const [summary, setSummary] = useState(initialBook?.summary ?? '');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -36,6 +38,9 @@ export function BookForm({ initialBook, categories, onSubmit }) {
       // Number('') vaut 0 : l'API refusera la catégorie avec un message clair.
       categoryId: Number(categoryId),
       authorIds: authors.map((author) => author.id),
+      // Toujours envoyé : un champ vidé efface le résumé (l'API stocke alors
+      // null) ; le texte est nettoyé et validé par l'API, seule juge.
+      summary,
       ...(editing ? { retired } : { isbn }),
     };
     try {
@@ -92,6 +97,15 @@ export function BookForm({ initialBook, categories, onSubmit }) {
         selected={authors}
         onChange={setAuthors}
         error={fields.authorIds ?? Object.entries(fields).find(([key]) => key.startsWith('authorIds.'))?.[1]}
+      />
+      <TextAreaField
+        id="book-summary"
+        label="Résumé (facultatif)"
+        error={fields.summary}
+        value={summary}
+        onChange={(event) => setSummary(event.target.value)}
+        maxLength={1000}
+        rows={6}
       />
       {editing && (
         <div className="form-field form-check">

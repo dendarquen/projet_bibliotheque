@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import pg from 'pg';
-import { CLIENTS, LIBRARIAN_EMAIL, isbnFor } from '../../src/db/seed/dataset.js';
+import { BOOKS, CLIENTS, LIBRARIAN_EMAIL, SUMMARIES, isbnFor } from '../../src/db/seed/dataset.js';
 import { countRows, seedDatabase, seedUuid } from '../../src/db/seed/seedDatabase.js';
 import { createFieldCrypto } from '../../src/security/fieldCrypto.js';
 import { verifyPassword } from '../../src/security/password.js';
@@ -52,6 +52,35 @@ describe('Générateur de données fictives', { skip }, () => {
   it('produit une base propre et identique avec --reset', async () => {
     const resetCounts = await seedDatabase({ connectionString: tempDatabase.ownerUrl, ...secrets, reset: true });
     assert.deepEqual(resetCounts, firstCounts);
+  });
+
+  // Compte les phrases : un signe final (. ! ?) suivi d'un espace ou de la fin.
+  const sentenceCount = (text) => text.match(/[.!?](\s|$)/g)?.length ?? 0;
+
+  it('donne à chaque livre un résumé de cinq phrases', async () => {
+    const { rows } = await appDb.query('SELECT isbn, resume FROM livre');
+    assert.equal(rows.length, BOOKS.length);
+    for (const book of BOOKS) {
+      const row = rows.find((r) => r.isbn === isbnFor(book.n));
+      assert.equal(row.resume, SUMMARIES[book.n], `livre ${book.n}`);
+      assert.equal(sentenceCount(row.resume), 5, `livre ${book.n} : ${row.resume}`);
+    }
+  });
+
+  it('complète un résumé manquant sans écraser un résumé modifié', async () => {
+    const owner = new pg.Client({ connectionString: tempDatabase.ownerUrl });
+    await owner.connect();
+    try {
+      await owner.query('UPDATE livre SET resume = NULL WHERE isbn = $1', [isbnFor(1)]);
+      await owner.query("UPDATE livre SET resume = 'Résumé modifié.' WHERE isbn = $1", [isbnFor(2)]);
+      await seedDatabase({ connectionString: tempDatabase.ownerUrl, ...secrets });
+      assert.equal(await scalar('SELECT resume FROM livre WHERE isbn = $1', [isbnFor(1)]), SUMMARIES[1]);
+      assert.equal(await scalar('SELECT resume FROM livre WHERE isbn = $1', [isbnFor(2)]), 'Résumé modifié.');
+      // Remise en état pour les tests suivants.
+      await owner.query('UPDATE livre SET resume = $2 WHERE isbn = $1', [isbnFor(2), SUMMARIES[2]]);
+    } finally {
+      await owner.end();
+    }
   });
 
   it('contient des exemplaires disponibles et des exemplaires empruntés', async () => {

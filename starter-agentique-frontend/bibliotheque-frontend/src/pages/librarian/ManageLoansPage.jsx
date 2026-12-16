@@ -9,7 +9,8 @@ export function ManageLoansPage() {
     <section>
       <h1>Emprunts et retours</h1>
       <p>
-        <Link to={PATHS.librarianNewLoan}>Enregistrer un emprunt</Link>
+        {/* « button-link » : présentation de bouton pour l'action principale de la page (style seulement). */}
+        <Link to={PATHS.librarianNewLoan} className="button-link">Enregistrer un emprunt</Link>
       </p>
       <LoanLinesTable showClient />
     </section>

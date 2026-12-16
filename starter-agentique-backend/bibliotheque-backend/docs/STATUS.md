@@ -57,6 +57,14 @@ Dernière mise à jour : 2026-12-16 (jalon 8)
 - **Non vérifié** : rendu des écrans des jalons 4 et 5 dans un navigateur ; derrière un vrai proxy inverse (`TRUST_PROXY`) et en HTTPS réel.
 - Le parcours a laissé dans la base de développement un client fictif « Parcours Test » (`parcours.*@example.test`) avec un emprunt rendu ; `npm run db:seed -- --reset` le supprime.
 
+## Résumé des livres (2026-12-16)
+
+- Migration `004_resume_livre.sql` : colonne `livre.resume` facultative (`VARCHAR(1000)`, `NULL` = pas de résumé, texte vide refusé par `livre_resume_non_vide`). Écart au MLD validé, documenté dans `docs/data-model.md`.
+- Contrat (les deux copies, identiques — `cmp`) : `GET /api/books/:isbn` renvoie `summary` (texte ou `null`) ; `POST`/`PUT /api/books` acceptent `summary` facultatif (≤ 1000 caractères, caractères de contrôle refusés sauf retour à la ligne et tabulation, vide ou `null` = pas de résumé). **PUT sans `summary` = résumé inchangé**, pour qu'un ancien client ne l'efface pas. La liste `GET /api/books` ne le renvoie pas ; il n'est pas envoyé à OpenAI.
+- Seed : un résumé inventé de 5 phrases pour chacun des 20 livres, cohérent avec sa catégorie (`SUMMARIES` dans `dataset.js`). Relancé, le seed complète les résumés manquants sans écraser un résumé modifié.
+- Vérifié : `npm test` → **210 tests réussis** (PostgreSQL 19) : contrainte de la migration, 5 phrases par livre, seed complétant sans écraser, refus (trop long, `\u0000`, `\u001B`, non-texte), enregistrement / conservation / effacement par PUT, HTML stocké tel quel, absence dans la liste, format du détail.
+- **À faire sur la base de développement** : `npm run db:migrate` puis `npm run db:seed` (sans ces commandes, la fiche d'un livre renvoie une erreur 500, la colonne `resume` étant absente).
+
 ## Catalogue : filtre par catégorie (2026-12-16)
 
 - Le frontend applique maintenant la catégorie dès qu'elle est choisie. Le code du backend n'a pas changé. Un test est ajouté dans `catalogQuery.test.js` : une catégorie forgée est refusée (texte, tentative d'injection, 0, négative, décimale, hors bornes, vide, répétée).

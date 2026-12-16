@@ -32,7 +32,8 @@ export function ManageBooksPage() {
       {/* Message laissé par l'écran précédent (ex. « Livre supprimé. »). */}
       {navigationState?.notice && <p role="status" className="notice">{navigationState.notice}</p>}
       <p>
-        <Link to={PATHS.librarianNewBook}>Ajouter un livre</Link>
+        {/* « button-link » : présentation de bouton pour l'action principale de la page (style seulement). */}
+        <Link to={PATHS.librarianNewBook} className="button-link">Ajouter un livre</Link>
       </p>
       <form className="catalog-search" role="search" onSubmit={search} key={q}>
         <label htmlFor="manage-q">Titre ou auteur</label>

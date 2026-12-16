@@ -95,6 +95,7 @@ export async function findBookByIsbn(isbn, db = getPool()) {
     `SELECT l.isbn,
             l.titre,
             l.retire,
+            l.resume,
             c.id_categorie,
             c.libelle AS categorie,
             d.exemplaires_total::int AS exemplaires_total,
@@ -108,7 +109,7 @@ export async function findBookByIsbn(isbn, db = getPool()) {
        LEFT JOIN ecrit e ON e.isbn = l.isbn
        LEFT JOIN auteur a ON a.id_auteur = e.id_auteur
       WHERE l.isbn = $1
-      GROUP BY l.isbn, l.titre, l.retire, c.id_categorie, c.libelle, d.exemplaires_total, d.exemplaires_disponibles`,
+      GROUP BY l.isbn, l.titre, l.retire, l.resume, c.id_categorie, c.libelle, d.exemplaires_total, d.exemplaires_disponibles`,
     [isbn],
   );
   return row;
