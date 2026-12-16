@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchLoans, returnLoanLine } from '../../api/loansApi.js';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
+import { LoadError } from '../../components/LoadError.jsx';
 import { fieldA11y, FieldError, fieldErrorsOf } from '../../components/FormField.jsx';
 import { Pagination } from '../../components/Pagination.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
@@ -72,7 +73,7 @@ export function LoanLinesTable({ clientId, showClient = false }) {
           <option value="">Tous les emprunts</option>
         </select>
       </div>
-      {loans.status === 'error' && <ErrorMessage>{loans.error.message}</ErrorMessage>}
+      {loans.status === 'error' && <LoadError error={loans.error} onRetry={loans.reload} />}
       {loans.status === 'loading' && !loans.data && <p role="status">Chargement des emprunts…</p>}
       {loans.data && loans.data.total === 0 && <p role="status">Aucun emprunt.</p>}
       {loans.data && loans.data.total > 0 && (

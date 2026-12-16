@@ -9,6 +9,7 @@ import { createAuthor, deleteAuthor, updateAuthor } from '../../api/catalogAdmin
 import { fetchAuthors } from '../../api/catalogApi.js';
 import { ConfirmButton } from '../../components/ConfirmButton.jsx';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
+import { LoadError } from '../../components/LoadError.jsx';
 import { fieldErrorsOf, TextField } from '../../components/FormField.jsx';
 import { Pagination } from '../../components/Pagination.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
@@ -95,7 +96,7 @@ export function ManageAuthorsPage() {
         <input id="authors-q" name="q" type="search" maxLength={100} />
         <button type="submit">Rechercher</button>
       </form>
-      {authors.status === 'error' && <ErrorMessage>{authors.error.message}</ErrorMessage>}
+      {authors.status === 'error' && <LoadError error={authors.error} onRetry={authors.reload} />}
       {actionError && <ErrorMessage>{actionError}</ErrorMessage>}
       {authors.data && (
         <>

@@ -6,8 +6,13 @@
 // l'Error Boundary : une page qui plante n'emporte pas l'en-tête avec elle.
 // Pourquoi key={pathname} : changer de page remet l'Error Boundary à zéro, sinon
 // le message d'erreur resterait affiché partout.
+// Accessibilité (jalon 7) : lien d'évitement « Aller au contenu », titre de
+// l'onglet mis à jour et focus placé sur le contenu à chaque changement de
+// page. Pourquoi : dans une application monopage, le navigateur ne recharge
+// rien ; sans cela, un lecteur d'écran n'annonce pas la nouvelle page et le
+// focus clavier reste sur le lien cliqué.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { ROLES } from '../auth/roles.js';
@@ -56,9 +61,32 @@ export function Layout() {
   const { status, user } = useAuth();
   const { pathname } = useLocation();
   const role = status === 'authenticated' ? user.role : null;
+  const mainRef = useRef(null);
+  const isFirstPage = useRef(true);
+
+  useEffect(() => {
+    // Attendre l'affichage de la nouvelle page pour lire son titre <h1>.
+    const frame = requestAnimationFrame(() => {
+      const heading = mainRef.current?.querySelector('h1');
+      document.title = heading?.textContent ? `${heading.textContent} — Bibliothèque` : 'Bibliothèque';
+      // Pas de déplacement du focus au premier affichage : l'utilisateur
+      // commence normalement en haut de la page.
+      if (isFirstPage.current) {
+        isFirstPage.current = false;
+        return;
+      }
+      mainRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pathname]);
 
   return (
     <>
+      {/* Premier élément atteint au clavier : évite de parcourir toute la
+          navigation à chaque page (WCAG 2.4.1). */}
+      <a href="#contenu" className="skip-link">
+        Aller au contenu
+      </a>
       <header className="site-header">
         <nav aria-label="Navigation principale">
           <Link to={PATHS.home} className="site-title">
@@ -82,7 +110,9 @@ export function Layout() {
           <AccountArea />
         </nav>
       </header>
-      <main className="site-main">
+      {/* tabIndex={-1} : focalisable par le code (changement de page, lien
+          d'évitement) sans devenir un arrêt de la touche Tab. */}
+      <main className="site-main" id="contenu" tabIndex={-1} ref={mainRef}>
         <ErrorBoundary key={pathname}>
           <Outlet />
         </ErrorBoundary>

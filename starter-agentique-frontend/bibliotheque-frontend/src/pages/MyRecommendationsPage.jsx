@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom';
 import { fetchQuota, fetchRecommendationHistory, requestRecommendations } from '../api/recommendationsApi.js';
 import { AvailabilityBadge } from '../components/AvailabilityBadge.jsx';
 import { ErrorMessage } from '../components/ErrorMessage.jsx';
+import { LoadError } from '../components/LoadError.jsx';
 import { Pagination } from '../components/Pagination.jsx';
 import { useApiData } from '../hooks/useApiData.js';
 import { bookPath, PATHS } from '../paths.js';
@@ -127,7 +128,7 @@ export function MyRecommendationsPage() {
       )}
 
       <h2>Historique de mes demandes</h2>
-      {history.status === 'error' && <ErrorMessage>{history.error.message}</ErrorMessage>}
+      {history.status === 'error' && <LoadError error={history.error} onRetry={history.reload} />}
       {history.status === 'loading' && !history.data && <p role="status">Chargement de l'historique…</p>}
       {history.data && history.data.total === 0 && <p>Aucune demande pour l'instant.</p>}
       {history.data && history.data.total > 0 && (

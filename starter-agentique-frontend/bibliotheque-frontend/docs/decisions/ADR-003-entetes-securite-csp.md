@@ -31,3 +31,4 @@ Aucun script ni feuille de style tiers ; s'il en faut un, SRI obligatoire et CSP
 
 - Pas de styles ou scripts en ligne dans `index.html` ; vérifier que le build Vite n'en génère pas.
 - Le choix de l'hébergement (et donc de l'endroit où configurer ces en-têtes) reste à décider.
+- Vérifié au jalon 7 (2026-12-16) : `vite preview` sert le build avec cette CSP (sans `upgrade-insecure-requests` ni HSTS, la prévisualisation étant en HTTP) ; les tests Playwright (`e2e/`) parcourent l'application dans Edge sans aucune violation, et un script injecté dans la page est bien bloqué. Le build ne contient ni script ni style en ligne, ni carte de source.

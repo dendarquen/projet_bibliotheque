@@ -45,3 +45,38 @@ export function aiRateLimiter({ windowMs = 60 * 1000, limit = 30 } = {}) {
     },
   });
 }
+
+// Limite GÉNÉRALE par adresse IP sur toute l'API (jalon 7, décision du
+// 2026-12-16 : 120 requêtes par minute). Pourquoi : une inondation automatisée
+// (aspiration du catalogue, épuisement des connexions à la base) est coupée
+// tôt et à bas coût ; un usage normal (quelques requêtes par page) en reste
+// très loin. Placée avant la lecture du corps : une requête refusée ne coûte
+// presque rien (AB14, A06).
+export function apiRateLimiter({ windowMs = 60 * 1000, limit = 120 } = {}) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (req, res, next) => {
+      req.log?.warn({ event: 'api_rate_limited', ip: req.ip });
+      next(new AppError(429, 'RATE_LIMITED', 'Trop de requêtes, réessayez dans un instant.'));
+    },
+  });
+}
+
+// Remontée d'erreurs du frontend (F7, AB16) : endpoint public, donc limité
+// plus strictement. Pourquoi : un navigateur en boucle d'erreurs ou un script
+// malveillant ne doit pas pouvoir remplir le journal.
+export function clientErrorRateLimiter({ windowMs = 60 * 1000, limit = 10 } = {}) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (req, res, next) => {
+      req.log?.warn({ event: 'client_error_rate_limited', ip: req.ip });
+      next(new AppError(429, 'RATE_LIMITED', 'Trop de requêtes, réessayez dans un instant.'));
+    },
+  });
+}

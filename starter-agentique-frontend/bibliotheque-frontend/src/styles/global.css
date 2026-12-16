@@ -310,3 +310,27 @@ fieldset {
   font-size: 1rem;
   margin-bottom: 0.25rem;
 }
+
+/* Lien d'évitement (jalon 7) : invisible tant qu'il n'a pas le focus, puis
+   affiché en haut à gauche dès qu'on arrive dessus au clavier. Pourquoi pas
+   display:none : un élément masqué ainsi ne peut plus recevoir le focus. */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -100%;
+  z-index: 10;
+  padding: 0.5rem 1rem;
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* Le contenu reçoit le focus par le code à chaque changement de page ; un
+   cadre autour de toute la zone gênerait sans rien apprendre à l'utilisateur
+   (le lecteur d'écran, lui, annonce bien la page). */
+.site-main:focus {
+  outline: none;
+}

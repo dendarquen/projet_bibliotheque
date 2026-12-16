@@ -5,8 +5,12 @@
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { installGlobalErrorReporting } from './api/errorReporter.js';
 import { App } from './App.jsx';
 import './styles/global.css';
+
+// Erreurs hors rendu (événements, promesses) : signalées à l'API (F7).
+installGlobalErrorReporting();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

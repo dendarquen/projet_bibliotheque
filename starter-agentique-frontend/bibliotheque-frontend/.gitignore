@@ -16,3 +16,7 @@ coverage/
 # Fichiers système et d'éditeur
 .DS_Store
 Thumbs.db
+
+# Résultats des tests de bout en bout (Playwright) : régénérés à chaque exécution.
+test-results/
+playwright-report/

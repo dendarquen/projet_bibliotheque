@@ -7,7 +7,7 @@
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { fetchBooks } from '../../api/catalogApi.js';
 import { AvailabilityBadge } from '../../components/AvailabilityBadge.jsx';
-import { ErrorMessage } from '../../components/ErrorMessage.jsx';
+import { LoadError } from '../../components/LoadError.jsx';
 import { Pagination } from '../../components/Pagination.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
 import { librarianBookPath, PATHS } from '../../paths.js';
@@ -40,7 +40,7 @@ export function ManageBooksPage() {
         <button type="submit">Rechercher</button>
       </form>
 
-      {books.status === 'error' && <ErrorMessage>{books.error.message}</ErrorMessage>}
+      {books.status === 'error' && <LoadError error={books.error} onRetry={books.reload} />}
       {books.status === 'loading' && !books.data && <p role="status">Chargement des livres…</p>}
       {books.data && (
         <>

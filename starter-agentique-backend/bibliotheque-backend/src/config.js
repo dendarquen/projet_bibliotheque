@@ -147,6 +147,21 @@ function readOpenAi(env, problems) {
   return Object.freeze({ apiKey, model, timeoutMs });
 }
 
+// Règles propres à la production (décision du 2026-12-16 : refuser de démarrer).
+// Pourquoi HTTPS obligatoire : en production le cookie de session est Secure ;
+// servi en HTTP, il ne serait jamais renvoyé et le trafic circulerait en clair.
+// Pourquoi interdire LOG_LEVEL=silent : le journal de sécurité (A09 : échecs de
+// connexion, accès refusés) ne doit jamais être coupé en production.
+function checkProduction(config, problems) {
+  if (config.nodeEnv !== 'production') return;
+  if (config.frontendOrigin && !config.frontendOrigin.startsWith('https://')) {
+    problems.push('En production, FRONTEND_ORIGIN doit être une origine HTTPS.');
+  }
+  if (config.logLevel === 'silent') {
+    problems.push('En production, LOG_LEVEL ne peut pas valoir silent (journal de sécurité obligatoire).');
+  }
+}
+
 function throwIfProblems(problems) {
   if (problems.length > 0) throw new ConfigError(problems);
 }
@@ -169,6 +184,7 @@ export function loadAppConfig(env = process.env) {
     dataEncryptionKey: readEncryptionKey(env, problems),
     openai: readOpenAi(env, problems),
   };
+  checkProduction(config, problems);
   throwIfProblems(problems);
   // Pourquoi figer l'objet : la configuration ne doit pas être modifiée en cours
   // d'exécution par un module distrait.

@@ -7,7 +7,7 @@
 
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchClients } from '../../api/clientsApi.js';
-import { ErrorMessage } from '../../components/ErrorMessage.jsx';
+import { LoadError } from '../../components/LoadError.jsx';
 import { Pagination } from '../../components/Pagination.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
 import { librarianClientPath, PATHS } from '../../paths.js';
@@ -36,7 +36,7 @@ export function ManageClientsPage() {
         <input id="clients-q" name="q" type="search" maxLength={100} defaultValue={q} autoComplete="off" />
         <button type="submit">Rechercher</button>
       </form>
-      {clients.status === 'error' && <ErrorMessage>{clients.error.message}</ErrorMessage>}
+      {clients.status === 'error' && <LoadError error={clients.error} onRetry={clients.reload} />}
       {clients.status === 'loading' && !clients.data && <p role="status">Chargement des clients…</p>}
       {clients.data && (
         <>

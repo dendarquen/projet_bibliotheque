@@ -129,6 +129,16 @@ describe('Recommandations IA (OpenAI simulé)', { skip }, () => {
       assert.equal(await countFor(ids.alice), 3);
     });
 
+    it('nouvelle session et nouvelle instance (cookies effacés, autre IP) : quota inchangé (AB5)', async () => {
+      // Autre instance de l'API = autre magasin de sessions et autres compteurs
+      // en mémoire ; seul le quota en base doit compter.
+      const { app: otherApp } = createTestApp({ encryptionKey: secrets.encryptionKey, options: { recommender: fake } });
+      const freshCookie = cookieOf(await login(otherApp, CLIENTS.alice.email));
+      const response = await post('/api/me/recommendations', freshCookie, undefined, otherApp);
+      assert.equal(response.status, 429);
+      assert.equal(fake.calls.length, 0);
+    });
+
     it("répond 422 NO_LOAN_HISTORY à un client sans emprunt, sans décompte ni appel", async () => {
       const response = await post('/api/me/recommendations', cookies.chloe);
       assert.equal(response.status, 422);

@@ -25,7 +25,7 @@ Statut : **proposé — à valider**. Ce fichier est identique dans les deux pro
 | 404 | `NOT_FOUND` | Inexistant **ou** appartenant à un autre utilisateur |
 | 409 | `CONFLICT` | Aucun exemplaire disponible, suppression impossible… |
 | 422 | `NO_LOAN_HISTORY` | Recommandation impossible : aucun emprunt |
-| 429 | `RATE_LIMITED` / `QUOTA_EXCEEDED` | Trop de tentatives de connexion depuis la même adresse IP / quota de recommandations atteint |
+| 429 | `RATE_LIMITED` / `QUOTA_EXCEEDED` | Trop de requêtes depuis la même adresse IP (connexion : 20 / 15 min ; toute l'API : 120 / min ; remontée d'erreurs : 10 / min) / quota de recommandations atteint |
 | 500 | `INTERNAL_ERROR` | Erreur inattendue (message générique) |
 | 503 | `AI_UNAVAILABLE` | Service de recommandation indisponible : OpenAI en panne ou trop lent, réponse inutilisable, service non configuré ou saturé |
 
@@ -174,3 +174,10 @@ Réponse 429 :
 | Méthode | Route | Rôle | Description |
 |---|---|---|---|
 | POST | `/api/client-errors` | tous (session facultative) | `{ message (≤ 500), page (chemin sans paramètres), timestamp }` → 204. Débit limité. Aucune donnée personnelle. |
+
+Précisions (jalon 7, 2026-12-16) :
+
+- `message` : texte de 1 à 500 caractères ; `page` : chemin commençant par `/`, sans `?` ni `#` (200 caractères au plus) ; `timestamp` : date-heure ISO 8601 avec fuseau. Tout autre champ → 400 `VALIDATION_ERROR`.
+- En-tête `Origin` du frontend obligatoire, comme pour toute requête modifiante (sinon 403).
+- 10 rapports par minute et par adresse IP au plus (429 `RATE_LIMITED`).
+- Le frontend retire e-mails, numéros et identifiants du message avant l'envoi ; le serveur les retire de nouveau avant d'écrire dans son journal.

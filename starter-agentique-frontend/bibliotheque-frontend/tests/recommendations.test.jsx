@@ -139,6 +139,20 @@ describe('Mes recommandations', () => {
   });
 });
 
+describe('Erreur réseau au chargement (jalon 7)', () => {
+  it("propose « Réessayer » et recharge l'historique sans recharger la page", async () => {
+    api.fetchQuota.mockResolvedValue(quota(1));
+    api.fetchRecommendationHistory
+      .mockRejectedValueOnce(new ApiError({ status: 0, code: 'NETWORK_ERROR', message: 'Impossible de joindre le serveur.' }))
+      .mockResolvedValue(emptyHistory);
+    render(<MemoryRouter><MyRecommendationsPage /></MemoryRouter>);
+    expect((await screen.findByRole('alert')).textContent).toBe('Impossible de joindre le serveur.');
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByText("Aucune demande pour l'instant.")).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('ApiError', () => {
   it('conserve les champs supplémentaires du contrat (ex. nextAvailableAt)', () => {
     const error = new ApiError({ status: 429, code: 'QUOTA_EXCEEDED', message: 'm', nextAvailableAt: '2026-12-16T18:00:00Z' });

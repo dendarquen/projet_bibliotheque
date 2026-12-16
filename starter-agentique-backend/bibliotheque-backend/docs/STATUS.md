@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-16 (jalon 6)
+Dernière mise à jour : 2026-12-16 (jalon 7)
 
 ## En cours
 
@@ -8,14 +8,15 @@ Dernière mise à jour : 2026-12-16 (jalon 6)
 - [ ] Jalon 4 — Catalogue, auteurs, catégories, exemplaires (T7 suite, T8) : vérifié sur PostgreSQL 19 (base locale du `.env` racine) ; relecture humaine attendue.
 - [ ] Jalon 5 — Clients, emprunts et retours (T9, T10) : vérifié sur PostgreSQL 19 ; relecture humaine attendue.
 - [ ] Jalon 6 — Recommandations IA (T11 à T14) : vérifié sur PostgreSQL 19 avec OpenAI **simulé** ; aucun appel réel ; relecture humaine attendue.
+- [ ] Jalon 7 — Robustesse et sécurité (T15 à T17) : vérifié sur PostgreSQL 19 ; relecture humaine attendue.
 - [ ] Validation par l'humain des ADR-001, ADR-004 à ADR-006 et du contrat d'API (ADR-002, ADR-003 et MLD complété validés le 2026-12-14 ; catalogue public validé le 2026-12-15)
 
 ## À faire
 
 - [ ] Essai réel OpenAI (données fictives) — après la validation RGPD (ADR-006) et le choix de `OPENAI_MODEL`
-- [ ] T15 — `POST /api/client-errors` (F7)
-- [ ] T16 — Tests des cas d'abus AB1–AB18 de `docs/threat-model.md`
-- [ ] T17 — SBOM, `npm audit`, revue de configuration de production
+- [ ] Suppression des comptes inactifs depuis 3 ans (ADR-006) — nécessite d'abord un mécanisme de notification
+- [ ] Planifier `npm run db:purge` chaque jour chez l'hébergeur (jalon 8)
+- [ ] Limites de débit partagées entre plusieurs instances de l'API (compteurs actuellement en mémoire), si l'hébergement en prévoit plusieurs
 
 ## Terminé
 
@@ -52,6 +53,18 @@ Dernière mise à jour : 2026-12-16 (jalon 6)
 - `npm audit` : 0 vulnérabilité.
 - **Non vérifié** : rendu des écrans des jalons 4 et 5 dans un navigateur ; derrière un vrai proxy inverse (`TRUST_PROXY`) et en HTTPS réel.
 - Le parcours a laissé dans la base de développement un client fictif « Parcours Test » (`parcours.*@example.test`) avec un emprunt rendu ; `npm run db:seed -- --reset` le supprime.
+
+## Jalon 7 — contenu et vérifications (2026-12-16)
+
+- Décisions du 2026-12-16 : purge des suggestions > 12 mois et des emprunts entièrement rendus depuis > 2 ans ; limite générale de 120 requêtes par minute et par IP ; refus de démarrer en production si `FRONTEND_ORIGIN` n'est pas en HTTPS ou si `LOG_LEVEL=silent`.
+- T15 — `POST /api/client-errors` (`src/routes/clientErrors.js`) : publique, `Origin` exigée, schéma strict (`src/schemas/clientErrorSchemas.js`), 10 rapports par minute et par IP, texte nettoyé par `src/security/scrubText.js` (e-mails, numéros, UUID, caractères de contrôle) avant l'événement `client_error`.
+- Limite générale `apiRateLimiter` montée avant la lecture du corps (429 `RATE_LIMITED`, événement `api_rate_limited`) ; l'application de test relève cette limite par défaut, un test dédié vérifie la vraie.
+- `config.js` : contrôles propres à la production. `npm run db:purge` (`src/db/purge.js`, `scripts/purge.js`, rôle propriétaire, transaction, `--dry-run`).
+- T16 — cas d'abus AB1 à AB18 : tous reliés à des tests (tableau « Couverture par les tests » de `docs/threat-model.md`) ; ajoutés : AB5, AB15, AB16, limite générale (AB14).
+- T17 — SBOM CycloneDX 1.5 des dépendances livrées (`docs/sbom.cdx.json`, 94 composants, `npm sbom --sbom-format cyclonedx --omit dev`) ; `npm audit` : 0 vulnérabilité ; aucune dépendance backend ajoutée.
+- `npm test` sur PostgreSQL 19 : **190 tests réussis, 0 ignoré** (14 nouveaux : `robustness.test.js`, `purge.test.js`, configuration de production, AB5).
+- Chaîne réelle : `npm run db:purge -- --dry-run` sur la base de développement (0 et 0, rien supprimé) ; parcours Playwright du frontend contre l'API réelle ; journal du serveur sans e-mail, mot de passe, numéro national ni cookie, rapports d'erreur reçus nettoyés (« [e-mail] »).
+- **Non vérifié** : configuration réelle de production (HTTPS, proxy inverse, `TRUST_PROXY`, gestionnaire de secrets) — relève du jalon 8 ; purge sur des données réellement anciennes de la base de développement (vérifiée sur base jetable).
 
 ## Jalon 6 — contenu et vérifications (2026-12-16)
 

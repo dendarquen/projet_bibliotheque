@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { createCategory, updateCategory } from '../../api/catalogAdminApi.js';
 import { fetchCategories } from '../../api/catalogApi.js';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
+import { LoadError } from '../../components/LoadError.jsx';
 import { fieldErrorsOf, TextField } from '../../components/FormField.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
 
@@ -61,7 +62,7 @@ export function ManageCategoriesPage() {
           categories.reload();
         }}
       />
-      {categories.status === 'error' && <ErrorMessage>{categories.error.message}</ErrorMessage>}
+      {categories.status === 'error' && <LoadError error={categories.error} onRetry={categories.reload} />}
       {categories.data && (
         <ul className="entity-list">
           {categories.data.items.map((category) => (

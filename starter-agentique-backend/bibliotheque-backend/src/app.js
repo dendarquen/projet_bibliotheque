@@ -7,7 +7,8 @@
 // L'ORDRE des middlewares est une décision de sécurité :
 //   1. journal et en-têtes de sécurité, pour toutes les réponses (même d'erreur) ;
 //   2. CORS, limite de corps, contrôle d'Origin, AVANT toute route ;
-//   3. routes publiques explicitement listées dans le contrat d'API ;
+//   3. routes publiques explicitement listées dans le contrat d'API
+//      (santé, catalogue, connexion, remontée d'erreurs du frontend) ;
 //   4. requireAuth pour TOUT le reste : une route ajoutée plus tard est protégée
 //      par défaut, même si son auteur oublie de le faire (règle A01).
 
@@ -15,7 +16,8 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
-import { aiRateLimiter, loginRateLimiter } from './middlewares/rateLimiters.js';
+import { aiRateLimiter, apiRateLimiter, clientErrorRateLimiter, loginRateLimiter } from './middlewares/rateLimiters.js';
+import { clientErrorsRouter } from './routes/clientErrors.js';
 import { requestLogger } from './middlewares/requestLogger.js';
 import { requireAuth } from './middlewares/requireAuth.js';
 import { createSessionMiddleware, sessionCookieName, sessionCookieOptions } from './middlewares/session.js';
@@ -52,6 +54,9 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
   // qu'une chaîne : avec une liste, l'en-tête n'est renvoyé qu'à l'origine
   // autorisée ; une autre origine ne reçoit aucune indication.
   app.use(cors({ origin: [config.frontendOrigin], credentials: true }));
+  // Limite générale par IP AVANT la lecture du corps : une inondation est
+  // refusée au plus tôt, au moindre coût (jalon 7, AB14).
+  app.use('/api', apiRateLimiter(options.apiRateLimit));
 
   // Pourquoi une limite de 10 ko : aucune requête du contrat n'en a besoin de
   // plus ; un corps énorme ne sert qu'à épuiser la mémoire (AB14, A06).
@@ -66,6 +71,9 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
   app.use('/api', healthRouter);
   app.use('/api', catalogRouter);
   app.use('/api', publicAuthRouter({ loginLimiter: loginRateLimiter(options.loginRateLimit) }));
+  // Remontée d'erreurs du frontend : publique (une erreur peut survenir avant
+  // la connexion), mais limitée et filtrée (AB16).
+  app.use('/api', clientErrorsRouter({ limiter: clientErrorRateLimiter(options.clientErrorRateLimit) }));
 
   // Refus par défaut : tout ce qui suit exige une session valide.
   app.use('/api', requireAuth({ absoluteTimeoutMs: options.absoluteTimeoutMs }));

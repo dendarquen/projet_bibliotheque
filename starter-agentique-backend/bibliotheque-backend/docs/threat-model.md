@@ -1,6 +1,6 @@
 # Menaces et cas d'abus
 
-Chaque cas d'abus est couvert par au moins un test automatisé. Statut initial : à implémenter.
+Chaque cas d'abus est couvert par au moins un test automatisé. Statut au 2026-12-16 (jalon 7) : tous couverts ; voir « Couverture par les tests » en fin de document.
 
 | # | Cas d'usage | Cas d'abus | Contre-mesure backend | OWASP |
 |---|---|---|---|---|
@@ -22,3 +22,28 @@ Chaque cas d'abus est couvert par au moins un test automatisé. Statut initial :
 | AB16 | Remontée d'erreurs client | Inonder `/api/client-errors` ou y injecter des données personnelles | Débit limité, taille bornée, champs filtrés | A09 |
 | AB17 | Fiche client | Lister les numéros nationaux | Jamais renvoyés en liste ; masqués en détail ; chiffrés en base | A04/RGPD |
 | AB18 | Panne base / OpenAI | Accès ouvert « par défaut » en cas d'erreur | Échec sûr : refus d'accès, 503 neutre | A10 |
+
+## Couverture par les tests (jalon 7, 2026-12-16)
+
+Fichiers du backend dans `tests/` ; « frontend e2e » = `e2e/parcours.spec.js` du frontend (navigateur réel, build sous CSP).
+
+| # | Tests |
+|---|---|
+| AB1 | `clientsLoans.test.js` (emprunts d'un autre client), `recommendations.test.js` (historique d'un autre client) |
+| AB2 | `catalogAdmin.test.js` (client sur les routes de gestion → 403), `requireRole.test.js` |
+| AB3 | `recommendations.test.js` (10 demandes simultanées → exactement 3 acceptées) |
+| AB4 | `app.test.js`, `clientsLoans.test.js`, `recommendations.test.js` (`clientId` en corps ou en paramètre → 400) |
+| AB5 | `recommendations.test.js` (nouvelle session sur une autre instance → quota inchangé, 429) |
+| AB6 | `openaiClient.test.js` (titre piégé absent du prompt système, transmis comme donnée JSON) |
+| AB7 | `openaiClient.test.js` (HTML, JSON tronqué, mauvais format), `recommendations.test.js` (ISBN inventés ou hors candidats écartés) |
+| AB8 | `recommendations.test.js` (limite globale → 503 sans appel), `openaiClient.test.js` (délai réellement abandonné) |
+| AB9 | `auth.test.js` (verrouillage par compte, 429 par IP) |
+| AB10 | `auth.test.js` (réponse identique pour e-mail inconnu et mauvais mot de passe) |
+| AB11 | `auth.test.js` (cookie HttpOnly, SameSite=Strict) ; frontend e2e (cookie illisible en JavaScript, script injecté bloqué par la CSP) |
+| AB12 | `app.test.js` (Origin absente ou étrangère → 403), `robustness.test.js` (remontée d'erreurs) |
+| AB13 | `catalog.test.js` (injection SQL et jokers sans effet) |
+| AB14 | `app.test.js` (corps > 10 ko), `catalogQuery.test.js` (pageSize ≤ 100), `robustness.test.js` (limite générale par IP) |
+| AB15 | `robustness.test.js` (erreur inattendue → 500 neutre, détail seulement dans le journal) |
+| AB16 | `robustness.test.js` (schéma strict, données personnelles effacées, débit limité) ; frontend `errorReporter.test.js` et e2e |
+| AB17 | `clientsLoans.test.js` (liste sans numéro, détail masqué), `nationalNumber.test.js` |
+| AB18 | `openaiClient.test.js` (pannes → AiUnavailableError), `recommendations.test.js` (503 neutre), `robustness.test.js` (AB15) |

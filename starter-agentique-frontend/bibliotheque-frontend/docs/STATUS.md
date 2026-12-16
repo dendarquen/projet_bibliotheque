@@ -1,20 +1,20 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-16 (jalon 6)
+Dernière mise à jour : 2026-12-16 (jalon 7)
 
 ## En cours
 
 - [ ] Jalon 3 — authentification : contrôlé contre le backend réel ; relecture humaine attendue.
 - [ ] Jalon 4 — détail public d'un livre (`/catalogue/:isbn`), gestion des livres, exemplaires, auteurs et catégories (`/gestion/...`) : tests d'interface réussis, contrat contrôlé contre le backend réel (PostgreSQL 19) ; rendu navigateur non contrôlé ; relecture humaine attendue.
 - [ ] Jalon 5 — clients (`/gestion/clients`), emprunts et retours (`/gestion/emprunts`), « Mes emprunts » (`/mon-espace`) : tests d'interface réussis, parcours API réel via le proxy Vite réussi ; rendu navigateur non contrôlé ; relecture humaine attendue.
-- [ ] Jalon 6 — « Mes recommandations » (`/mon-espace/recommandations`, T8) : tests d'interface réussis, contrat contrôlé contre le backend réel (sans clé OpenAI) ; rendu navigateur non contrôlé ; relecture humaine attendue.
+- [ ] Jalon 6 — « Mes recommandations » (`/mon-espace/recommandations`, T8) : tests d'interface réussis, contrat contrôlé contre le backend réel (sans clé OpenAI) ; parcouru dans Edge au jalon 7 ; relecture humaine attendue.
+- [ ] Jalon 7 — accessibilité, remontée d'erreurs, CSP, analyse statique, tests de bout en bout : vérifié ; relecture humaine attendue.
 - [ ] Validation par l'humain des ADR-001 à ADR-003 et du contrat d'API (catalogue public validé le 2026-12-15)
 
 ## À faire
 
-- [ ] T2 (suite) — Règle ESLint contre `dangerouslySetInnerHTML` (ESLint pas encore installé)
-- [ ] T4 (suite) — `errorReporter` et envoi à `/api/client-errors` (jalon 7)
-- [ ] T12 — Revue accessibilité, `npm audit`, vérification de la CSP sur le build
+- [ ] Test avec un vrai lecteur d'écran (NVDA ou Narrateur) par une personne : les contrôles automatiques ne remplacent pas cet essai
+- [ ] Configurer les en-têtes d'ADR-003 (avec `upgrade-insecure-requests` et HSTS) chez l'hébergeur de production (jalon 8)
 
 ## Terminé
 
@@ -26,6 +26,24 @@ Dernière mise à jour : 2026-12-16 (jalon 6)
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Jalon 7 — contenu et vérifications (2026-12-16)
+
+- Dépendances de développement validées le 2026-12-16 et installées : `eslint` 9 + `eslint-plugin-react` (le greffon ne prend pas encore en charge ESLint 10), `axe-core`, `@playwright/test` (utilise Edge déjà installé, aucun navigateur téléchargé). `npm audit` : 0 vulnérabilité.
+- **Défaut corrigé** : le build était produit en mode DÉVELOPPEMENT, car Vite reprenait `NODE_ENV=development` du `.env` racine partagé avec le backend (557 ko, `jsxDEV`, messages de débogage). `vite.config.js` neutralise ce NODE_ENV pour la commande `build` : 312 ko, plus d'avertissement de taille.
+- T2 — `eslint.config.js` (`npm run lint`, 0 problème) : `dangerouslySetInnerHTML`, `eval`, `new Function`, URL `javascript:` et `target=_blank` sans `rel` refusés (vérifié sur un fichier sonde).
+- T4 — `src/api/errorReporter.js` : Error Boundary et erreurs globales (`error`, `unhandledrejection`) signalées à `/api/client-errors` ; message nettoyé avant l'envoi, chemin sans paramètres, 5 rapports au plus par chargement, jamais d'erreur en cas d'échec d'envoi.
+- T12 — accessibilité : lien « Aller au contenu », titre de l'onglet et focus sur le contenu à chaque changement de page (`Layout.jsx`) ; bouton « Réessayer » sur les échecs de chargement (`LoadError.jsx`). axe-core sans aucune violation WCAG 2.1 A/AA sur les 18 écrans (jsdom) et, contraste compris, dans Edge.
+- CSP d'ADR-003 appliquée à `vite preview` ; build sans script ni style en ligne, sans carte de source, sans nom de secret.
+- `npm test` : 99 tests réussis (26 nouveaux : `accessibility.test.jsx`, `errorReporter.test.js`, réessai).
+- `npm run test:e2e` (Playwright, Edge sans interface, build sous CSP, API réelle) : **6 parcours réussis** — en-têtes de sécurité ; visiteur au clavier (lien d'évitement, recherche) ; bibliothécaire (connexion au clavier, cookie illisible en JavaScript, écrans de gestion, numéro national masqué) ; client (emprunts, recommandations 503 sans perte de quota, déconnexion) ; erreur signalée sans e-mail ; script injecté bloqué par la CSP. Aucune violation de CSP, aucune violation axe.
+- SBOM CycloneDX des dépendances livrées : `docs/sbom.cdx.json` (4 composants).
+- **Non vérifié** : lecteur d'écran réel (NVDA, Narrateur) ; autres navigateurs que Edge ; en-têtes du serveur de production (hébergement non choisi).
+
+### Commandes ajoutées
+
+- `npm run lint` : analyse statique.
+- `npm run test:e2e` : parcours de bout en bout. Prérequis : API démarrée, `npm run build` fait, serveur de développement arrêté (la prévisualisation utilise le port 5173). Le mot de passe des comptes de test est lu dans le `.env` racine, sans être affiché.
 
 ## Jalon 6 — vérifications (2026-12-16)
 

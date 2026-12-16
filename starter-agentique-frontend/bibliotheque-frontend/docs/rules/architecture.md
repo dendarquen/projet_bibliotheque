@@ -16,7 +16,9 @@ Chaque choix structurant est justifié par un ADR (`docs/decisions/`).
 | `react-router-dom` | Navigation entre écrans |
 | `vite`, `@vitejs/plugin-react` (dev) | Serveur de développement et build |
 | `vitest`, `@testing-library/react`, `jsdom` (dev) | Tests |
-| `eslint` + `eslint-plugin-react` (dev) | Analyse statique, interdiction de `dangerouslySetInnerHTML` |
+| `eslint` + `eslint-plugin-react` (dev) | Analyse statique, interdiction de `dangerouslySetInnerHTML` (ESLint 9 : `eslint-plugin-react` ne prend pas encore en charge ESLint 10) |
+| `axe-core` (dev) | Tests automatiques d'accessibilité (WCAG 2.1 A/AA), validé le 2026-12-16 |
+| `@playwright/test` (dev) | Tests de bout en bout dans Edge (déjà installé, aucun navigateur téléchargé), validé le 2026-12-16 |
 
 Pas de bibliothèque d'état global, de client HTTP (`fetch` natif) ni de framework CSS : à justifier par un ADR si le besoin apparaît.
 

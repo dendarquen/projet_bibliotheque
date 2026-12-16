@@ -11,6 +11,7 @@ import { createCopy, deleteCopy, fetchCopies, updateCopy } from '../../api/catal
 import { AvailabilityBadge } from '../../components/AvailabilityBadge.jsx';
 import { ConfirmButton } from '../../components/ConfirmButton.jsx';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
+import { LoadError } from '../../components/LoadError.jsx';
 import { fieldErrorsOf, TextField } from '../../components/FormField.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
 
@@ -98,7 +99,7 @@ export function CopiesManager({ isbn, retired, onChange }) {
   return (
     <section aria-labelledby="copies-title">
       <h2 id="copies-title">Exemplaires</h2>
-      {copies.status === 'error' && <ErrorMessage>{copies.error.message}</ErrorMessage>}
+      {copies.status === 'error' && <LoadError error={copies.error} onRetry={copies.reload} />}
       {actionError && <ErrorMessage>{actionError}</ErrorMessage>}
       {copies.data && items.length === 0 && <p>Aucun exemplaire.</p>}
       {items.length > 0 && (

@@ -30,7 +30,11 @@ export function buildTestConfig(databaseUrl = 'postgres://inutilise:inutilise@12
 }
 
 // Renvoie { app, logLines } ; logLines contient chaque ligne JSON écrite.
-export function createTestApp({ sessionStore = new session.MemoryStore(), options, encryptionKey } = {}) {
+// Pourquoi relever la limite générale par défaut : une suite de tests envoie
+// des centaines de requêtes en quelques secondes depuis la même « IP » ; un
+// test dédié vérifie la vraie limite en la fixant explicitement.
+export function createTestApp({ sessionStore = new session.MemoryStore(), options = {}, encryptionKey } = {}) {
+  options = { apiRateLimit: { limit: 100_000 }, ...options };
   const logLines = [];
   const destination = new Writable({
     write(chunk, encoding, callback) {

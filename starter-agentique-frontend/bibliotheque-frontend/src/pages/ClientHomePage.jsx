@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchMyLoans } from '../api/loansApi.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { ErrorMessage } from '../components/ErrorMessage.jsx';
+import { LoadError } from '../components/LoadError.jsx';
 import { Pagination } from '../components/Pagination.jsx';
 import { useApiData } from '../hooks/useApiData.js';
 import { PATHS } from '../paths.js';
@@ -37,7 +37,7 @@ export function ClientHomePage() {
           <option value="">Tous</option>
         </select>
       </div>
-      {loans.status === 'error' && <ErrorMessage>{loans.error.message}</ErrorMessage>}
+      {loans.status === 'error' && <LoadError error={loans.error} onRetry={loans.reload} />}
       {loans.status === 'loading' && !loans.data && <p role="status">Chargement de vos emprunts…</p>}
       {loans.data && loans.data.total === 0 && <p role="status">Aucun emprunt.</p>}
       {loans.data && loans.data.total > 0 && (

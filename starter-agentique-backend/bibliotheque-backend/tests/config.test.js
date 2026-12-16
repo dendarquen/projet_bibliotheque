@@ -61,6 +61,19 @@ describe('loadAppConfig', () => {
     }
   });
 
+  // Jalon 7 (décision du 2026-12-16) : échec sûr en production.
+  it('refuse de démarrer en production sans HTTPS ou avec le journal coupé', () => {
+    const production = { ...validEnv, NODE_ENV: 'production', FRONTEND_ORIGIN: 'https://bibliotheque.example.test' };
+    assert.equal(loadAppConfig(production).nodeEnv, 'production');
+    assert.throws(
+      () => loadAppConfig({ ...production, FRONTEND_ORIGIN: 'http://bibliotheque.example.test' }),
+      (error) => error instanceof ConfigError && error.message.includes('HTTPS'),
+    );
+    assert.throws(() => loadAppConfig({ ...production, LOG_LEVEL: 'silent' }), (error) => error.message.includes('LOG_LEVEL'));
+    // En développement, HTTP et silent restent permis (localhost, tests).
+    assert.equal(loadAppConfig({ ...validEnv, LOG_LEVEL: 'silent' }).logLevel, 'silent');
+  });
+
   it('refuse un secret de session trop court', () => {
     assert.throws(
       () => loadAppConfig({ ...validEnv, SESSION_SECRET: 'court' }),
