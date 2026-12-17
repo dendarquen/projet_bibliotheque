@@ -5,6 +5,9 @@
 // vide, conserve l'ancien numéro. Les erreurs de l'API s'affichent par champ.
 // Pourquoi autoComplete="off" sur le numéro national : le navigateur ne doit
 // pas le mémoriser ni le proposer sur un poste partagé.
+// Pourquoi le libellé « numéro de Registre national » : c'est le nom officiel
+// du numéro belge figurant sur la carte d'identité ; « numéro national » seul
+// laissait le bibliothécaire deviner de quel numéro il s'agit.
 
 import { useState } from 'react';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
@@ -52,8 +55,8 @@ export function ClientForm({ initialClient, submitLabel, onSubmit }) {
       <TextField
         id="client-national-number"
         label={editing
-          ? `Nouveau numéro national (actuel : ${initialClient.maskedNationalNumber} ; laisser vide pour le conserver)`
-          : 'Numéro national (11 chiffres, séparateurs acceptés)'}
+          ? `Nouveau numéro de Registre national (actuel : ${initialClient.maskedNationalNumber} ; laisser vide pour le conserver)`
+          : 'Numéro de Registre national (11 chiffres, séparateurs acceptés)'}
         required={!editing}
         maxLength={20}
         inputMode="numeric"

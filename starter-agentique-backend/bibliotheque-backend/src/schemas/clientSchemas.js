@@ -20,10 +20,12 @@ function requiredText(max, label) {
     .max(max, { error: `${max} caractères au maximum.` });
 }
 
+// Messages au nom officiel « numéro de Registre national » : le même terme que
+// les libellés de l'interface, pour que le bibliothécaire sache quel champ corriger.
 const nationalNumberField = z
-  .string({ error: 'Le numéro national est obligatoire.' })
-  .max(20, { error: 'Numéro national invalide.' })
-  .refine(isValidNationalNumber, { error: 'Numéro national invalide (11 chiffres, clé de contrôle incorrecte).' })
+  .string({ error: 'Le numéro de Registre national est obligatoire.' })
+  .max(20, { error: 'Numéro de Registre national invalide.' })
+  .refine(isValidNationalNumber, { error: 'Numéro de Registre national invalide (11 chiffres, clé de contrôle incorrecte).' })
   // Stocké sans séparateurs : une seule forme, donc une seule empreinte.
   .transform(normalizeNationalNumber);
 

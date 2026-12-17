@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-16 (jalon 8)
+Dernière mise à jour : 2026-12-17 (libellé « Numéro de Registre national »)
 
 ## En cours
 
@@ -27,6 +27,20 @@ Dernière mise à jour : 2026-12-16 (jalon 8)
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Libellé « Numéro de Registre national » (2026-12-17)
+
+- `ClientForm.jsx` : le champ s'intitule « Numéro de Registre national (11 chiffres, séparateurs acceptés) » à l'inscription et « Nouveau numéro de Registre national (actuel : … ; laisser vide pour le conserver) » à la modification. Tests `tests/clientsLoans.test.jsx` adaptés.
+- Étendu ensuite (même jour) : recherches « Nom, e-mail ou numéro de Registre national complet » (`ManageClientsPage.jsx`) et « … du client » (`NewLoanPage.jsx`) ; messages d'erreur du backend renommés de même. `npm test` 155 réussis, lint et build OK.
+- Vérifié : `npm test` (155 réussis, 9 ignorés ; un échec isolé du test intermittent connu de `auth.test.jsx`, puis 3 passages complets réussis), `npm run lint`, `npm run build`.
+
+## Redirection après connexion limitée aux pages du rôle (2026-12-17)
+
+- Défaut constaté : session du bibliothécaire terminée sans déconnexion sur `/gestion/emprunts/nouveau`, puis connexion d'un client → renvoi vers cette page → « Accès refusé ».
+- Correction : `src/auth/roles.js`, nouvelle fonction `canVisit(path, role)` (`/gestion…` réservé au bibliothécaire, `/mon-espace…` au client, le reste public) ; `safeRedirectTarget` ne garde la page retenue que si elle est permise au rôle, sinon accueil du rôle. Contrôles anti-redirection ouverte inchangés.
+- Tests ajoutés dans `tests/auth.test.jsx` (pages de l'autre rôle ignorées, pages permises et publiques conservées, `/gestionnaire` non confondu avec `/gestion`).
+- Vérifié : `npm test` (155 réussis, 9 ignorés), `npm run lint`, `npm run build`.
+- Non vérifié : le scénario complet dans un navigateur réel (expiration de session puis connexion d'un client).
 
 ## Fiche d'un auteur : style d'écriture et ouvrages (2026-12-16)
 

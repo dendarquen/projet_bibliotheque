@@ -190,6 +190,31 @@ describe('safeRedirectTarget (redirection ouverte)', () => {
   });
 });
 
+// Cas réel : session du bibliothécaire terminée sur une page de gestion, puis
+// connexion d'un client ; il doit arriver dans son espace, pas sur « Accès refusé ».
+describe('safeRedirectTarget (page permise au rôle)', () => {
+  it.each([
+    ['/gestion/emprunts/nouveau', 'client', '/mon-espace'],
+    ['/gestion', 'client', '/mon-espace'],
+    ['/gestion?x=1', 'client', '/mon-espace'],
+    ['/mon-espace/recommandations', 'bibliothecaire', '/gestion'],
+    ['/mon-espace', 'bibliothecaire', '/gestion'],
+  ])('ignore %s pour le rôle %s → %s', (from, role, expected) => {
+    expect(safeRedirectTarget(from, role)).toBe(expected);
+  });
+
+  it.each([
+    ['/gestion/livres', 'bibliothecaire'],
+    ['/mon-espace/recommandations', 'client'],
+    ['/catalogue/auteurs/a1', 'client'],
+    ['/catalogue/auteurs/a1', 'bibliothecaire'],
+    // Pas un espace réservé : seul le préfixe ressemble à « /gestion ».
+    ['/gestionnaire', 'client'],
+  ])('conserve %s pour le rôle %s', (from, role) => {
+    expect(safeRedirectTarget(from, role)).toBe(from);
+  });
+});
+
 describe('ErrorBoundary', () => {
   it('remplace un écran qui plante par un message neutre, sans détail technique', () => {
     const Broken = () => {
