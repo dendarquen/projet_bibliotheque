@@ -181,6 +181,11 @@ describe('Création d’un livre', () => {
     await user.type(screen.getByLabelText('Rechercher un auteur'), 'martel{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Ajouter Léonie Martel' }));
     await user.type(screen.getByLabelText('Résumé (facultatif)'), 'Un résumé fictif.');
+    const copyCount = screen.getByLabelText(/Nombre d'exemplaires disponibles/);
+    expect(copyCount.value).toBe('1');
+    await user.clear(copyCount);
+    await user.type(copyCount, '3');
+    await user.type(screen.getByLabelText("Maison d'édition des exemplaires"), 'Éditions Fictives');
     await user.click(screen.getByRole('button', { name: 'Créer le livre' }));
 
     expect(admin.createBook).toHaveBeenCalledWith({
@@ -189,12 +194,42 @@ describe('Création d’un livre', () => {
       categoryId: 1,
       authorIds: [MARTEL.id],
       summary: 'Un résumé fictif.',
+      copyCount: 3,
+      publisher: 'Éditions Fictives',
     });
     expect(await screen.findByRole('heading', { name: 'Modifier « Les Jardins de brume »' })).toBeTruthy();
   });
 });
 
+describe('Création d’un livre : exemplaires', () => {
+  it('affiche sous leurs champs les erreurs de nombre et de maison d’édition', async () => {
+    admin.createBook.mockRejectedValue(
+      validationError({ copyCount: 'Entre 1 et 50 exemplaires.', publisher: "La maison d'édition est obligatoire." }),
+    );
+    const user = userEvent.setup();
+    renderRoutes('/gestion/livres/nouveau');
+
+    const copyCount = await screen.findByLabelText(/Nombre d'exemplaires disponibles/);
+    await user.clear(copyCount);
+    await user.type(copyCount, '0');
+    await user.click(screen.getByRole('button', { name: 'Créer le livre' }));
+
+    expect(await screen.findByText('Entre 1 et 50 exemplaires.')).toBeTruthy();
+    expect(copyCount.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText("Maison d'édition des exemplaires").getAttribute('aria-invalid')).toBe('true');
+    expect(admin.createBook).toHaveBeenCalledWith(expect.objectContaining({ copyCount: 0, publisher: '' }));
+  });
+});
+
 describe('Modification d’un livre', () => {
+  it('ne propose pas le nombre d’exemplaires (géré exemplaire par exemplaire)', async () => {
+    catalog.fetchBook.mockResolvedValue(BOOK);
+    renderRoutes(`/gestion/livres/${ISBN}`);
+    await screen.findByRole('button', { name: 'Enregistrer les modifications' });
+    expect(screen.queryByLabelText(/Nombre d'exemplaires disponibles/)).toBeNull();
+    expect(screen.queryByLabelText("Maison d'édition des exemplaires")).toBeNull();
+  });
+
   it('retire le livre du catalogue via la case à cocher', async () => {
     catalog.fetchBook.mockResolvedValue(BOOK);
     admin.updateBook.mockResolvedValue({ ...BOOK, retired: true });

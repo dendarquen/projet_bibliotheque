@@ -8,6 +8,9 @@
 // Pourquoi pas de contrôle de la clé ISBN ici : l'API la vérifie ; dupliquer
 // l'algorithme risquerait deux règles divergentes. Seules des aides de saisie
 // (required, maxLength) sont posées, pour un retour immédiat.
+// Pourquoi le nombre d'exemplaires et leur maison d'édition seulement à la
+// création : l'API crée alors les exemplaires 1 à N avec le livre ; ensuite,
+// chaque exemplaire se gère un par un sur la fiche (éditeurs différents possibles).
 
 import { useState } from 'react';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
@@ -23,6 +26,9 @@ export function BookForm({ initialBook, categories, onSubmit }) {
   const [retired, setRetired] = useState(initialBook?.retired ?? false);
   // Résumé facultatif ; null (pas de résumé) devient un champ vide.
   const [summary, setSummary] = useState(initialBook?.summary ?? '');
+  // 1 par défaut : un livre est créé avec au moins un exemplaire (règle de l'API).
+  const [copyCount, setCopyCount] = useState('1');
+  const [publisher, setPublisher] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -41,7 +47,8 @@ export function BookForm({ initialBook, categories, onSubmit }) {
       // Toujours envoyé : un champ vidé efface le résumé (l'API stocke alors
       // null) ; le texte est nettoyé et validé par l'API, seule juge.
       summary,
-      ...(editing ? { retired } : { isbn }),
+      // Number('') vaut 0 : l'API refusera le nombre avec un message clair.
+      ...(editing ? { retired } : { isbn, copyCount: Number(copyCount), publisher }),
     };
     try {
       await onSubmit(book);
@@ -98,6 +105,31 @@ export function BookForm({ initialBook, categories, onSubmit }) {
         onChange={setAuthors}
         error={fields.authorIds ?? Object.entries(fields).find(([key]) => key.startsWith('authorIds.'))?.[1]}
       />
+      {!editing && (
+        <>
+          <TextField
+            id="book-copy-count"
+            label="Nombre d'exemplaires disponibles (1 à 50)"
+            error={fields.copyCount}
+            type="number"
+            min={1}
+            max={50}
+            step={1}
+            value={copyCount}
+            onChange={(event) => setCopyCount(event.target.value)}
+            required
+          />
+          <TextField
+            id="book-publisher"
+            label="Maison d'édition des exemplaires"
+            error={fields.publisher}
+            value={publisher}
+            onChange={(event) => setPublisher(event.target.value)}
+            required
+            maxLength={100}
+          />
+        </>
+      )}
       <TextAreaField
         id="book-summary"
         label="Résumé (facultatif)"

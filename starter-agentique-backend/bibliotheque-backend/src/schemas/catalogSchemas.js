@@ -71,7 +71,23 @@ const bookFields = {
 // Pourquoi l'ISBN n'est pas modifiable (absent du PUT) : c'est la clé du livre,
 // référencée par les exemplaires, emprunts et suggestions ; un ISBN erroné se
 // corrige en supprimant le livre (s'il n'a jamais servi) puis en le recréant.
-const bookCreateSchema = z.strictObject({ isbn: isbnField, ...bookFields });
+// Création : le livre arrive avec ses premiers exemplaires (numérotés 1 à N,
+// même maison d'édition). Pourquoi au moins 1 : un livre sans exemplaire
+// serait au catalogue sans pouvoir jamais être emprunté (décision du
+// 2026-12-17). Pourquoi 50 au plus : borne réaliste pour une bibliothèque,
+// qui empêche une requête de créer des milliers de lignes d'un coup (A06).
+const copyCountField = z
+  .number({ error: "Nombre d'exemplaires obligatoire." })
+  .int({ error: 'Nombre entier attendu.' })
+  .min(1, { error: 'Entre 1 et 50 exemplaires.' })
+  .max(50, { error: 'Entre 1 et 50 exemplaires.' });
+
+const bookCreateSchema = z.strictObject({
+  isbn: isbnField,
+  ...bookFields,
+  copyCount: copyCountField,
+  publisher: requiredText(100, "La maison d'édition"),
+});
 const bookUpdateSchema = z.strictObject({
   ...bookFields,
   retired: z.boolean({ error: 'true ou false attendu.' }),

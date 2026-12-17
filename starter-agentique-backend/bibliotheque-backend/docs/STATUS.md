@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-17 (messages « numéro de Registre National »)
+Dernière mise à jour : 2026-12-17 (exemplaires créés avec un nouveau livre)
 
 ## En cours
 
@@ -34,6 +34,14 @@ Dernière mise à jour : 2026-12-17 (messages « numéro de Registre National »
 - [x] T5 — `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` : sessions PostgreSQL (`express-session` + `connect-pg-simple`, table `session`), cookie `HttpOnly`/`SameSite=Strict` (`Secure` et préfixe `__Host-` en production), régénération à la connexion, expiration 30 min d'inactivité / 8 h absolue, message 401 unique, temps de réponse égalisé pour un e-mail inconnu, limitation par IP (`express-rate-limit`, 429) et verrouillage par compte en base (5 échecs → 15 min, migration 003) (jalon 3)
 - [x] T6 — `requireAuth` appliqué globalement après les routes publiques (refus par défaut, y compris pour les routes inexistantes), compte relu à chaque requête (compte désactivé → session détruite), `requireRole`, contrôle de l'en-tête `Origin` sur les requêtes modifiantes (jalon 3)
 - [x] Sécurité : `src/security/password.js` (Argon2id, profil OWASP) et `src/security/fieldCrypto.js` (AES-256-GCM + empreinte HMAC-SHA-256, sous-clés dérivées par HKDF)
+
+## Nouveau livre : nombre d'exemplaires à la création (2026-12-17)
+
+- Contrat (validé par l'humain, copies identiques vérifiées par `cmp`) : `POST /api/books` exige `copyCount` (entier 1 à 50) et `publisher` (≤ 100 caractères). Changement incompatible : un ancien appel sans ces champs reçoit 400.
+- `catalogSchemas.js` : champs validés (objet strict) ; `catalogAdminService.createBook` crée les exemplaires 1 à N dans la même transaction que le livre.
+- Tests (`tests/catalogAdmin.test.js`) : création avec 2 exemplaires (numéros 1 et 2, éditeur nettoyé, disponibles) ; refus de 0, 51, 1,5, « 2 » (texte), nombre absent, éditeur vide, absent ou trop long ; auteur et catégorie inconnus → 400 et rien n'est créé (transaction annulée) ; doublon → 409 ; visiteur 401 et client 403 (test existant).
+- Vérifié : `npm test` 220/220.
+- Non vérifié : création réelle depuis le navigateur sur la base de développement.
 
 ## Messages « numéro de Registre National » (2026-12-17)
 

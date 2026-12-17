@@ -28,6 +28,8 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
   let clientCookie;
   let romanId;
   let authorId;
+  // Corps de création valide (exemplaires compris), complété dans before() avec la catégorie.
+  let NEW_BOOK;
 
   // Requête authentifiée : cookie de session + Origin (requêtes modifiantes).
   const as = (cookie) => ({
@@ -55,6 +57,7 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
     clientCookie = await loginCookie(CLIENTS.alice.email);
     const categories = await request(app).get('/api/categories');
     romanId = categories.body.items.find((item) => item.name === 'Roman').id;
+    NEW_BOOK = { isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: [], copyCount: 1, publisher: 'Éditions Fictives' };
     const authors = await request(app).get('/api/authors?q=martel');
     authorId = authors.body.items[0].id;
   });
@@ -190,6 +193,15 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
         [{ isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: [], summary: 'a\u0000b' }, 'summary'],
         [{ isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: [], summary: 'a\u001Bb' }, 'summary'],
         [{ isbn: NEW_ISBN_13, title: 'X', categoryId: romanId, authorIds: [], summary: 42 }, 'summary'],
+        // Exemplaires créés avec le livre : de 1 à 50, entier, maison d'édition obligatoire.
+        [{ ...NEW_BOOK, copyCount: undefined }, 'copyCount'],
+        [{ ...NEW_BOOK, copyCount: 0 }, 'copyCount'],
+        [{ ...NEW_BOOK, copyCount: 51 }, 'copyCount'],
+        [{ ...NEW_BOOK, copyCount: 1.5 }, 'copyCount'],
+        [{ ...NEW_BOOK, copyCount: '2' }, 'copyCount'],
+        [{ ...NEW_BOOK, publisher: '   ' }, 'publisher'],
+        [{ ...NEW_BOOK, publisher: undefined }, 'publisher'],
+        [{ ...NEW_BOOK, publisher: 'x'.repeat(101) }, 'publisher'],
       ];
       for (const [body, field] of cases) {
         const response = await librarian().post('/api/books', body);
@@ -200,25 +212,36 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
 
     it('refuse une catégorie ou un auteur inexistant (400 sur le bon champ)', async () => {
       const response = await librarian().post('/api/books', {
-        isbn: NEW_ISBN_13, title: 'X', categoryId: 32000, authorIds: ['00000000-0000-4000-8000-000000000000'],
+        ...NEW_BOOK, categoryId: 32000, authorIds: ['00000000-0000-4000-8000-000000000000'],
       });
       assert.equal(response.status, 400);
       assert.deepEqual(Object.keys(response.body.error.fields).sort(), ['authorIds', 'categoryId']);
+      // Transaction annulée : ni le livre ni ses exemplaires n'ont été créés.
+      assert.equal((await librarian().get(`/api/books/${NEW_ISBN_13}?includeRetired=true`)).status, 404);
     });
 
-    it('crée un livre (ISBN avec tirets normalisé) sans exemplaire, donc indisponible', async () => {
+    it('crée un livre (ISBN avec tirets normalisé) avec ses exemplaires numérotés 1 à N', async () => {
       const response = await librarian().post('/api/books', {
-        isbn: '978-0-306-40615-7', title: '  Livre de test fictif ', categoryId: romanId, authorIds: [authorId],
+        ...NEW_BOOK, isbn: '978-0-306-40615-7', title: '  Livre de test fictif ', authorIds: [authorId],
+        copyCount: 2, publisher: ' Éditions Fictives ',
       });
       assert.equal(response.status, 201);
       assert.equal(response.headers.location, `/api/books/${NEW_ISBN_13}`);
       assert.equal(response.body.isbn, NEW_ISBN_13);
       assert.equal(response.body.title, 'Livre de test fictif');
-      assert.deepEqual([response.body.available, response.body.totalCopies, response.body.retired], [false, 0, false]);
+      assert.deepEqual(
+        [response.body.available, response.body.availableCopies, response.body.totalCopies, response.body.retired],
+        [true, 2, 2, false],
+      );
+      const copies = (await librarian().get(`/api/books/${NEW_ISBN_13}/copies`)).body.items;
+      assert.deepEqual(copies.map((copy) => [copy.copyNumber, copy.publisher, copy.available]), [
+        [1, 'Éditions Fictives', true],
+        [2, 'Éditions Fictives', true],
+      ]);
     });
 
     it('refuse un doublon, y compris sous son écriture ISBN-10 (409)', async () => {
-      const body = { title: 'Doublon', categoryId: romanId, authorIds: [] };
+      const body = { ...NEW_BOOK, title: 'Doublon' };
       assert.equal((await librarian().post('/api/books', { ...body, isbn: NEW_ISBN_13 })).status, 409);
       assert.equal((await librarian().post('/api/books', { ...body, isbn: NEW_ISBN_10 })).status, 409);
     });
@@ -288,13 +311,13 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
     let copyId;
 
     it('ajoute des exemplaires et met à jour la disponibilité', async () => {
-      const created = await librarian().post(`/api/books/${NEW_ISBN_13}/copies`, { copyNumber: 1, publisher: 'Éditions Fictives' });
+      const created = await librarian().post(`/api/books/${NEW_ISBN_13}/copies`, { copyNumber: 3, publisher: 'Éditions Fictives' });
       assert.equal(created.status, 201);
       assert.deepEqual(Object.keys(created.body).sort(), ['available', 'copyNumber', 'id', 'publisher']);
       assert.equal(created.body.available, true);
       copyId = created.body.id;
       const detail = (await request(app).get(`/api/books/${NEW_ISBN_13}`)).body;
-      assert.deepEqual([detail.available, detail.availableCopies, detail.totalCopies], [true, 1, 1]);
+      assert.deepEqual([detail.available, detail.availableCopies, detail.totalCopies], [true, 3, 3]);
     });
 
     it('refuse un numéro déjà utilisé pour ce livre (409) et un numéro invalide (400)', async () => {
@@ -333,7 +356,7 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
 
   describe('suppression physique', () => {
     it('supprime un livre jamais emprunté ni suggéré, avec ses exemplaires (204)', async () => {
-      await librarian().post(`/api/books/${NEW_ISBN_13}/copies`, { copyNumber: 2, publisher: 'Éditions Fictives' });
+      await librarian().post(`/api/books/${NEW_ISBN_13}/copies`, { copyNumber: 4, publisher: 'Éditions Fictives' });
       assert.equal((await librarian().delete(`/api/books/${NEW_ISBN_13}`)).status, 204);
       assert.equal((await librarian().get(`/api/books/${NEW_ISBN_13}?includeRetired=true`)).status, 404);
       assert.equal((await librarian().delete(`/api/books/${NEW_ISBN_13}`)).status, 404);

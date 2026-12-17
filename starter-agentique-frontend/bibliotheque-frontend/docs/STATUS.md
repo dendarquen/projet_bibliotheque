@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-17 (libellé « Numéro de Registre National »)
+Dernière mise à jour : 2026-12-17 (exemplaires saisis à la création d'un livre)
 
 ## En cours
 
@@ -27,6 +27,13 @@ Dernière mise à jour : 2026-12-17 (libellé « Numéro de Registre National »
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Nouveau livre : nombre d'exemplaires et maison d'édition (2026-12-17)
+
+- `BookForm.jsx`, en création seulement : « Nombre d'exemplaires disponibles (1 à 50) » (1 par défaut) et « Maison d'édition des exemplaires », envoyés à `POST /api/books` (`copyCount`, `publisher`). En modification, rien ne change : exemplaires gérés un par un sur la fiche.
+- Tests (`tests/catalogAdmin.test.jsx`) : valeurs envoyées, erreurs de l'API sous les deux champs (`aria-invalid`), champs absents en modification.
+- Vérifié : `npm test` 157 réussis, 9 ignorés (un échec isolé du test intermittent connu de `auth.test.jsx`, puis 3 passages complets réussis), `npm run lint`, `npm run build`.
+- Non vérifié : rendu dans un navigateur réel.
 
 ## Libellé « Numéro de Registre National » (2026-12-17)
 

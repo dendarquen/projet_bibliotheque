@@ -124,13 +124,19 @@ async function checkBookReferences(db, { categoryId, authorIds }) {
 
 const DUPLICATE_BOOK = 'Ce livre existe déjà dans le catalogue (même ISBN, en 10 ou 13 chiffres).';
 
-export async function createBook({ isbn, title, categoryId, authorIds, summary }) {
+// Crée le livre et ses copyCount premiers exemplaires (numéros 1 à N).
+// Pourquoi dans la même transaction : en cas d'erreur (doublon, auteur
+// inconnu…), ni le livre ni une partie de ses exemplaires ne restent en base.
+export async function createBook({ isbn, title, categoryId, authorIds, summary, copyCount, publisher }) {
   try {
     return await withTransaction(async (db) => {
       if ((await findExistingIsbns(db, isbnEquivalents(isbn))).length > 0) throw conflict(DUPLICATE_BOOK);
       await checkBookReferences(db, { categoryId, authorIds });
       await insertBook(db, { isbn, title, categoryId, summary });
       await replaceBookAuthors(db, isbn, authorIds);
+      for (let copyNumber = 1; copyNumber <= copyCount; copyNumber += 1) {
+        await insertCopy(db, isbn, { copyNumber, publisher });
+      }
       return toBookDetail(await findBookByIsbn(isbn, db), { librarian: true });
     });
   } catch (error) {
