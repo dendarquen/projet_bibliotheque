@@ -57,6 +57,12 @@ Dernière mise à jour : 2026-12-16 (jalon 8)
 - **Non vérifié** : rendu des écrans des jalons 4 et 5 dans un navigateur ; derrière un vrai proxy inverse (`TRUST_PROXY`) et en HTTPS réel.
 - Le parcours a laissé dans la base de développement un client fictif « Parcours Test » (`parcours.*@example.test`) avec un emprunt rendu ; `npm run db:seed -- --reset` le supprime.
 
+## Client fictif Félix Ancien : dernière demande au 13/12/2026 (2026-12-16)
+
+- Seed : nouveau client fictif `felix` (Félix Ancien, `felix.ancien@example.test`, numéro national fictif `99.13.06-006.44`, compte avec `SEED_ACCOUNT_PASSWORD`), avec deux demandes de recommandations à **dates fixes** : 12/12/2026 15 h et 13/12/2026 10 h 30 (heure de Bruxelles). Les suggestions acceptent désormais `at` (date fixe) en plus de `hoursAgo`.
+- Vérifié : `npm test` → **220 tests réussis** (dernière demande de Félix = 13/12/2026 10 h 30 ; total des clients calculé d'après le jeu de données).
+- **À faire sur la base de développement** : `npm run db:seed` (crée Félix sans toucher aux autres clients ; ses suggestions ne sont ajoutées que s'il n'en a aucune).
+
 ## Fiche d'un auteur : style d'écriture et ouvrages (2026-12-16)
 
 - Migration `005_style_auteur.sql` : colonne `auteur.style_ecriture` facultative (`VARCHAR(500)`, `NULL` = pas de description, texte vide refusé par `auteur_style_non_vide`). Écart au MLD validé, documenté dans `docs/data-model.md`.

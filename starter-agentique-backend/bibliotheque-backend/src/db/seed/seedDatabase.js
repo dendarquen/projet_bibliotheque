@@ -160,10 +160,13 @@ async function seedSuggestions(db) {
     if (rowCount > 0) continue;
 
     for (const suggestion of SUGGESTIONS.filter((entry) => entry.client === clientKey)) {
+      // Date fixe (at) si fournie, sinon relative à maintenant (hoursAgo).
+      // Pourquoi COALESCE en SQL : une seule requête pour les deux cas.
       const { rows: [inserted] } = await db.query(
         `INSERT INTO suggestions (date_heure, nombre_demande_suggestion, id_client)
-         VALUES (now() - make_interval(hours => $1), $2, $3) RETURNING id_suggestion`,
-        [suggestion.hoursAgo, suggestion.attempt, clientId],
+         VALUES (COALESCE($4::timestamptz, now() - make_interval(hours => $1)), $2, $3)
+         RETURNING id_suggestion`,
+        [suggestion.hoursAgo ?? 0, suggestion.attempt, clientId, suggestion.at ?? null],
       );
       for (const bookNumber of suggestion.books) {
         await db.query('INSERT INTO associer (id_suggestion, isbn) VALUES ($1, $2)', [

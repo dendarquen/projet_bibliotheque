@@ -96,7 +96,7 @@ describe('Clients et emprunts', { skip }, () => {
     it("liste les clients sans numéro national ni adresse complète (AB17)", async () => {
       const response = await librarian().get('/api/clients?pageSize=100');
       assert.equal(response.status, 200);
-      assert.equal(response.body.total, 5);
+      assert.equal(response.body.total, Object.keys(CLIENTS).length);
       assert.deepEqual(Object.keys(response.body.items[0]).sort(), ['city', 'email', 'firstName', 'id', 'lastName']);
       assert.ok(!JSON.stringify(response.body).includes(ALICE_DIGITS.slice(0, 6)), 'aucun numéro national');
     });

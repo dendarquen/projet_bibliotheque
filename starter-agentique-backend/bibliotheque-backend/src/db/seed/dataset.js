@@ -139,6 +139,13 @@ export const CLIENTS = {
     rue: 'Rue du Moulin', numero: '48', codePostal: '1300', commune: 'Wavre',
     email: 'emma.demo@example.test',
   },
+  // SCÉNARIO dernière demande de recommandations ancienne (13 décembre 2026,
+  // demande du 2026-12-16) : quota entièrement disponible, historique visible.
+  felix: {
+    nom: 'Ancien', prenom: 'Félix', numeroNational: '99.13.06-006.44',
+    rue: 'Rue des Archives', numero: '7', codePostal: '6000', commune: 'Charleroi',
+    email: 'felix.ancien@example.test',
+  },
 };
 
 export const LIBRARIAN_EMAIL = 'bibliothecaire@example.test';
@@ -162,7 +169,8 @@ export const LOANS = [
   { key: 'david-1', client: 'david', daysAgo: 2, items: [{ book: 4, copy: 2 }, { book: 8, copy: 1 }] },
 ];
 
-// Suggestions. hoursAgo : ancienneté de la demande ; attempt : numéro de la
+// Suggestions. hoursAgo : ancienneté de la demande, OU at : date et heure
+// fixes (ISO 8601 avec fuseau) ; attempt : numéro de la
 // demande dans la fenêtre de 24 h (nombre_demande_suggestion) ; books : livres
 // proposés (SCÉNARIO plusieurs livres par suggestion).
 export const SUGGESTIONS = [
@@ -174,6 +182,12 @@ export const SUGGESTIONS = [
   // (2 restantes) ; sa demande d'il y a 3 jours est hors fenêtre.
   { client: 'bruno', hoursAgo: 72, attempt: 1, books: [11, 19] },
   { client: 'bruno', hoursAgo: 4, attempt: 1, books: [16, 10, 9] },
+  // SCÉNARIO dernière demande au 13 décembre 2026 (Félix). Pourquoi des dates
+  // fixes plutôt que hoursAgo : la demande vise une date précise, qui ne doit
+  // pas glisser selon le jour où le seed est lancé. Les deux demandes sont à
+  // moins de 24 h d'écart, d'où attempt 1 puis 2.
+  { client: 'felix', at: '2026-12-12T15:00:00+01:00', attempt: 1, books: [7, 9] },
+  { client: 'felix', at: '2026-12-13T10:30:00+01:00', attempt: 2, books: [8, 18, 17] },
 ];
 
 // ISBN-13 valide et unique pour le livre n : préfixe « 979-10-99999 » suivi de

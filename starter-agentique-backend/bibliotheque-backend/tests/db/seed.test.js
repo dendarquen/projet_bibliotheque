@@ -141,6 +141,13 @@ describe('Générateur de données fictives', { skip }, () => {
     assert.equal(await quotaUsed('bruno'), 1);
   });
 
+  it('contient un client dont la dernière demande date du 13 décembre 2026 au plus tard', async () => {
+    const felix = seedUuid('client:felix');
+    const last = await scalar('SELECT max(date_heure) FROM suggestions WHERE id_client = $1', [felix]);
+    assert.equal(last.toISOString(), '2026-12-13T09:30:00.000Z'); // 10 h 30 à Bruxelles
+    assert.equal(Number(await scalar('SELECT count(*) FROM suggestions WHERE id_client = $1', [felix])), 2);
+  });
+
   it('lie des suggestions à plusieurs livres', async () => {
     const maxBooks = await scalar('SELECT max(n)::int FROM (SELECT count(*) AS n FROM associer GROUP BY id_suggestion) t');
     assert.ok(maxBooks >= 2);
