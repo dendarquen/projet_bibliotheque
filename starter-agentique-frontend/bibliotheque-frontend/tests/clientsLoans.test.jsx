@@ -82,7 +82,7 @@ async function fillClientForm(user, overrides = {}) {
   for (const [label, value] of Object.entries(values)) {
     await user.type(screen.getByLabelText(label, { exact: true }), value);
   }
-  await user.type(screen.getByLabelText(/Numéro de Registre national/), '99.13.20-020.95');
+  await user.type(screen.getByLabelText(/Numéro de Registre National/), '99.13.20-020.95');
   await user.type(screen.getByLabelText(/Adresse e-mail/), 'felix.nouveau@example.test');
 }
 
@@ -114,7 +114,7 @@ describe('Fiches clients', () => {
   it("affiche les erreurs de l'API sous chaque champ, numéro national compris", async () => {
     clientsApi.createClient.mockRejectedValue(new ApiError({
       status: 400, code: 'VALIDATION_ERROR', message: 'Données invalides.',
-      fields: { nationalNumber: 'Numéro de Registre national invalide (11 chiffres, clé de contrôle incorrecte).', postalCode: 'Code postal belge à 4 chiffres attendu.' },
+      fields: { nationalNumber: 'Numéro de Registre National invalide (11 chiffres, clé de contrôle incorrecte).', postalCode: 'Code postal belge à 4 chiffres attendu.' },
     }));
     const user = userEvent.setup();
     renderAt('/gestion/clients/nouveau');
@@ -122,7 +122,7 @@ describe('Fiches clients', () => {
     await fillClientForm(user);
     await user.click(screen.getByRole('button', { name: 'Inscrire le client' }));
 
-    const nationalField = await screen.findByLabelText(/Numéro de Registre national/);
+    const nationalField = await screen.findByLabelText(/Numéro de Registre National/);
     expect(nationalField.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText('Code postal').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText('Commune').getAttribute('aria-invalid')).toBeNull();
@@ -135,7 +135,7 @@ describe('Fiches clients', () => {
     const user = userEvent.setup();
     renderAt(`/gestion/clients/${CLIENT_ID}`);
 
-    const nationalField = await screen.findByLabelText(/Nouveau numéro de Registre national \(actuel : ••••••••-105/);
+    const nationalField = await screen.findByLabelText(/Nouveau numéro de Registre National \(actuel : ••••••••-105/);
     expect(nationalField.value).toBe('');
     await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }));
 
@@ -159,7 +159,7 @@ describe('Emprunts', () => {
     const user = userEvent.setup();
     renderAt('/gestion/emprunts/nouveau');
 
-    await user.type(screen.getByLabelText('Nom, e-mail ou numéro de Registre national du client'), 'alice{Enter}');
+    await user.type(screen.getByLabelText('Nom, e-mail ou numéro de Registre National du client'), 'alice{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Choisir Fictive Alice' }));
     await user.type(screen.getByLabelText('Titre ou auteur du livre'), 'brume{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Choisir Les Jardins de brume (disponible)' }));
@@ -184,7 +184,7 @@ describe('Emprunts', () => {
     const user = userEvent.setup();
     renderAt('/gestion/emprunts/nouveau');
 
-    await user.type(screen.getByLabelText('Nom, e-mail ou numéro de Registre national du client'), 'alice{Enter}');
+    await user.type(screen.getByLabelText('Nom, e-mail ou numéro de Registre National du client'), 'alice{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Choisir Fictive Alice' }));
     await user.type(screen.getByLabelText('Titre ou auteur du livre'), 'brume{Enter}');
     await user.click(await screen.findByRole('button', { name: /Choisir Les Jardins de brume/ }));

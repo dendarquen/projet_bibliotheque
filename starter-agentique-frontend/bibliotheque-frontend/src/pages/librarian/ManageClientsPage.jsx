@@ -33,7 +33,7 @@ export function ManageClientsPage() {
         <Link to={PATHS.librarianNewClient} className="button-link">Inscrire un client</Link>
       </p>
       <form className="catalog-search" role="search" onSubmit={search} key={q}>
-        <label htmlFor="clients-q">Nom, e-mail ou numéro de Registre national complet</label>
+        <label htmlFor="clients-q">Nom, e-mail ou numéro de Registre National complet</label>
         <input id="clients-q" name="q" type="search" maxLength={100} defaultValue={q} autoComplete="off" />
         <button type="submit">Rechercher</button>
       </form>

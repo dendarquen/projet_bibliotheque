@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-17 (libellé « Numéro de Registre national »)
+Dernière mise à jour : 2026-12-17 (libellé « Numéro de Registre National »)
 
 ## En cours
 
@@ -28,10 +28,10 @@ Dernière mise à jour : 2026-12-17 (libellé « Numéro de Registre national »
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
 
-## Libellé « Numéro de Registre national » (2026-12-17)
+## Libellé « Numéro de Registre National » (2026-12-17)
 
-- `ClientForm.jsx` : le champ s'intitule « Numéro de Registre national (11 chiffres, séparateurs acceptés) » à l'inscription et « Nouveau numéro de Registre national (actuel : … ; laisser vide pour le conserver) » à la modification. Tests `tests/clientsLoans.test.jsx` adaptés.
-- Étendu ensuite (même jour) : recherches « Nom, e-mail ou numéro de Registre national complet » (`ManageClientsPage.jsx`) et « … du client » (`NewLoanPage.jsx`) ; messages d'erreur du backend renommés de même. `npm test` 155 réussis, lint et build OK.
+- `ClientForm.jsx` : le champ s'intitule « Numéro de Registre National (11 chiffres, séparateurs acceptés) » à l'inscription et « Nouveau numéro de Registre National (actuel : … ; laisser vide pour le conserver) » à la modification. Tests `tests/clientsLoans.test.jsx` adaptés.
+- Étendu ensuite (même jour) : recherches « Nom, e-mail ou numéro de Registre National complet » (`ManageClientsPage.jsx`) et « … du client » (`NewLoanPage.jsx`) ; messages d'erreur du backend renommés de même. `npm test` 155 réussis, lint et build OK.
 - Vérifié : `npm test` (155 réussis, 9 ignorés ; un échec isolé du test intermittent connu de `auth.test.jsx`, puis 3 passages complets réussis), `npm run lint`, `npm run build`.
 
 ## Redirection après connexion limitée aux pages du rôle (2026-12-17)

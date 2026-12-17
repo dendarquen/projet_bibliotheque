@@ -144,7 +144,7 @@ export function NewLoanPage() {
           ) : (
             <SearchPicker
               id="loan-client-search"
-              label="Nom, e-mail ou numéro de Registre national du client"
+              label="Nom, e-mail ou numéro de Registre National du client"
               search={async (q) => (await fetchClients({ q, pageSize: 10 })).items.map((item) => ({ ...item, key: item.id }))}
               describe={(item) => `${item.lastName} ${item.firstName}`}
               onPick={setClient}

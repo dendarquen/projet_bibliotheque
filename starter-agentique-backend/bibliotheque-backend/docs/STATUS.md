@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-17 (messages « numéro de Registre national »)
+Dernière mise à jour : 2026-12-17 (messages « numéro de Registre National »)
 
 ## En cours
 
@@ -35,9 +35,9 @@ Dernière mise à jour : 2026-12-17 (messages « numéro de Registre national »
 - [x] T6 — `requireAuth` appliqué globalement après les routes publiques (refus par défaut, y compris pour les routes inexistantes), compte relu à chaque requête (compte désactivé → session détruite), `requireRole`, contrôle de l'en-tête `Origin` sur les requêtes modifiantes (jalon 3)
 - [x] Sécurité : `src/security/password.js` (Argon2id, profil OWASP) et `src/security/fieldCrypto.js` (AES-256-GCM + empreinte HMAC-SHA-256, sous-clés dérivées par HKDF)
 
-## Messages « numéro de Registre national » (2026-12-17)
+## Messages « numéro de Registre National » (2026-12-17)
 
-- `src/schemas/clientSchemas.js` (obligatoire, invalide, clé de contrôle) et `src/services/clientService.js` (doublon, 409) : « numéro national » devient « numéro de Registre national », comme les libellés du frontend. Contrat d'API inchangé (seul le texte des messages change).
+- `src/schemas/clientSchemas.js` (obligatoire, invalide, clé de contrôle) et `src/services/clientService.js` (doublon, 409) : « numéro national » devient « numéro de Registre National », comme les libellés du frontend. Contrat d'API inchangé (seul le texte des messages change).
 - Vérifié : `npm test` 220/220.
 
 ## Jalons 4 et 5 — contenu et vérifications (2026-12-15)

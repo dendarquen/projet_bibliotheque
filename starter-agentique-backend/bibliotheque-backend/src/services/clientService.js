@@ -26,7 +26,7 @@ import { hashPassword } from '../security/password.js';
 export const clientNotFound = () => new AppError(404, 'NOT_FOUND', 'Client introuvable.');
 
 const DUPLICATE_EMAIL = 'Cette adresse e-mail est déjà utilisée par un autre compte.';
-const DUPLICATE_NATIONAL_NUMBER = 'Un client avec ce numéro de Registre national existe déjà.';
+const DUPLICATE_NATIONAL_NUMBER = 'Un client avec ce numéro de Registre National existe déjà.';
 
 // Mot de passe provisoire : 18 octets aléatoires → 24 caractères base64url
 // (≈ 144 bits). Pourquoi aussi long : il est remis une fois au client et ne
