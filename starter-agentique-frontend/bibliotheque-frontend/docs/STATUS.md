@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-17 (exemplaires saisis à la création d'un livre)
+Dernière mise à jour : 2026-12-17 (auteurs d'un livre : liste déroulante et création dans la foulée)
 
 ## En cours
 
@@ -27,6 +27,14 @@ Dernière mise à jour : 2026-12-17 (exemplaires saisis à la création d'un liv
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Auteurs d'un livre : liste déroulante et création dans la foulée (2026-12-17)
+
+- `AuthorPicker.jsx` (formulaires d'ajout et de modification d'un livre) : la recherche est remplacée par une liste déroulante « Auteur existant » (tous les auteurs, chargés par pages de 100, affichés « Nom, Prénom ») + bouton « Ajouter l'auteur » ; plusieurs auteurs possibles, un auteur choisi disparaît de la liste ; bloc « Créer un nouvel auteur » (Nom, Prénom facultatif) : « Créer et ajouter » (ou Entrée) appelle tout de suite `POST /api/authors` (décision de l'humain : enregistrement immédiat, contrat inchangé) et ajoute l'auteur au livre. Si le livre est ensuite abandonné, l'auteur reste en base (suppression possible depuis la page Auteurs).
+- CSS : `.author-picker-block`, `.author-picker-row`, `.author-picker-new`.
+- Tests (`tests/catalogAdmin.test.jsx`) : chargement de toutes les pages, ajout de plusieurs auteurs, création dans la foulée sans envoyer le livre, retrait, erreurs de l'API sous « Nom », échec du chargement signalé.
+- Vérifié : `npm test` 161 réussis, 9 ignorés (un échec isolé du test intermittent connu de `auth.test.jsx`, puis 3 passages complets réussis), `npm run lint`, `npm run build` ; captures Edge 1280 et 420 px des pages d'ajout et de modification d'un livre (API simulée) : 0 problème axe, pas de débordement.
+- Non vérifié : parcours réel contre l'API et la base ; au-delà de quelques centaines d'auteurs, une liste déroulante devient longue à parcourir.
 
 ## Nouveau livre : nombre d'exemplaires et maison d'édition (2026-12-17)
 

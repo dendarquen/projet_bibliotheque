@@ -929,6 +929,49 @@ textarea {
   margin-right: 0.5rem;
 }
 
+/* Deux blocs distincts (auteur existant / nouvel auteur) : un filet sépare
+   les deux façons d'ajouter, pour qu'on ne confonde pas les boutons. */
+.author-picker-block {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.author-picker-block > label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+}
+
+/* Liste déroulante et bouton sur une ligne ; passent l'un sous l'autre sur mobile. */
+.author-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.author-picker-row select {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+/* Le fieldset imbriqué garde le filet du bloc, sans second cadre. */
+.author-picker-new {
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.author-picker-new legend {
+  font-weight: 600;
+  padding: 0 0.25rem 0 0;
+}
+
 /* --- 13. Recommandations IA (jalon 6) --- */
 
 /* Chaque proposition et chaque demande passée sur une carte ; justification

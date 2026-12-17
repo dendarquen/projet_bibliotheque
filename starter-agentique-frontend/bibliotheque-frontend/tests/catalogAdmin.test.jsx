@@ -63,6 +63,8 @@ const conflict = (message) => new ApiError({ status: 409, code: 'CONFLICT', mess
 beforeEach(() => {
   catalog.fetchCategories.mockResolvedValue({ items: [{ id: 1, name: 'Roman' }, { id: 2, name: 'Policier' }] });
   admin.fetchCopies.mockResolvedValue({ items: [] });
+  // Liste déroulante des auteurs du formulaire d'un livre : vide par défaut.
+  catalog.fetchAuthors.mockResolvedValue({ items: [], page: 1, pageSize: 100, total: 0 });
 });
 
 afterEach(() => {
@@ -169,7 +171,7 @@ describe('Création d’un livre', () => {
   });
 
   it('envoie ISBN, titre, catégorie et auteurs choisis, puis ouvre la fiche du livre', async () => {
-    catalog.fetchAuthors.mockResolvedValue({ items: [MARTEL], page: 1, pageSize: 10, total: 1 });
+    catalog.fetchAuthors.mockResolvedValue({ items: [MARTEL], page: 1, pageSize: 100, total: 1 });
     admin.createBook.mockResolvedValue(BOOK);
     catalog.fetchBook.mockResolvedValue(BOOK);
     const user = userEvent.setup();
@@ -178,8 +180,8 @@ describe('Création d’un livre', () => {
     await user.type(await screen.findByLabelText(/ISBN/), ISBN);
     await user.type(screen.getByLabelText('Titre'), 'Les Jardins de brume');
     await user.selectOptions(screen.getByLabelText('Catégorie'), '1');
-    await user.type(screen.getByLabelText('Rechercher un auteur'), 'martel{Enter}');
-    await user.click(await screen.findByRole('button', { name: 'Ajouter Léonie Martel' }));
+    await user.selectOptions(await screen.findByLabelText('Auteur existant'), 'Martel, Léonie');
+    await user.click(screen.getByRole('button', { name: "Ajouter l'auteur" }));
     await user.type(screen.getByLabelText('Résumé (facultatif)'), 'Un résumé fictif.');
     const copyCount = screen.getByLabelText(/Nombre d'exemplaires disponibles/);
     expect(copyCount.value).toBe('1');
@@ -198,6 +200,91 @@ describe('Création d’un livre', () => {
       publisher: 'Éditions Fictives',
     });
     expect(await screen.findByRole('heading', { name: 'Modifier « Les Jardins de brume »' })).toBeTruthy();
+  });
+});
+
+describe('Création d’un livre : auteurs', () => {
+  const DURAND = { id: '22222222-2222-4222-8222-222222222222', firstName: 'Paul', lastName: 'Durand' };
+  const NOUVEL = { id: '33333333-3333-4333-8333-333333333333', firstName: 'Iris', lastName: 'Nouvel' };
+
+  it('charge tous les auteurs page par page dans la liste déroulante', async () => {
+    catalog.fetchAuthors.mockImplementation(async ({ page }) =>
+      page === 1
+        ? { items: [DURAND], page: 1, pageSize: 100, total: 2 }
+        : { items: [MARTEL], page: 2, pageSize: 100, total: 2 },
+    );
+    renderRoutes('/gestion/livres/nouveau');
+    const select = await screen.findByLabelText('Auteur existant');
+    await screen.findByRole('option', { name: 'Martel, Léonie' });
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      'Choisir un auteur',
+      'Durand, Paul',
+      'Martel, Léonie',
+    ]);
+    expect(catalog.fetchAuthors).toHaveBeenCalledTimes(2);
+  });
+
+  it('ajoute plusieurs auteurs existants et un nouvel auteur créé dans la foulée', async () => {
+    catalog.fetchAuthors.mockResolvedValue({ items: [DURAND, MARTEL], page: 1, pageSize: 100, total: 2 });
+    admin.createAuthor.mockResolvedValue({ ...NOUVEL, writingStyle: null });
+    admin.createBook.mockResolvedValue(BOOK);
+    catalog.fetchBook.mockResolvedValue(BOOK);
+    const user = userEvent.setup();
+    renderRoutes('/gestion/livres/nouveau');
+
+    const select = await screen.findByLabelText('Auteur existant');
+    await screen.findByRole('option', { name: 'Martel, Léonie' });
+    await user.selectOptions(select, 'Martel, Léonie');
+    await user.click(screen.getByRole('button', { name: "Ajouter l'auteur" }));
+    // Déjà choisi : retiré de la liste, impossible de l'ajouter deux fois.
+    expect(screen.queryByRole('option', { name: 'Martel, Léonie' })).toBeNull();
+    await user.selectOptions(select, 'Durand, Paul');
+    await user.click(screen.getByRole('button', { name: "Ajouter l'auteur" }));
+
+    // Entrée dans le champ du nouvel auteur crée l'auteur, sans envoyer le livre.
+    await user.type(screen.getByLabelText('Nom'), 'Nouvel');
+    await user.type(screen.getByLabelText('Prénom (facultatif)'), 'Iris{Enter}');
+    expect(admin.createAuthor).toHaveBeenCalledWith({ lastName: 'Nouvel', firstName: 'Iris' });
+    expect(admin.createBook).not.toHaveBeenCalled();
+    expect(await screen.findByText('Auteur « Iris Nouvel » créé et ajouté.')).toBeTruthy();
+    expect(screen.getByLabelText('Nom').value).toBe('');
+
+    const chosen = within(screen.getByRole('list', { name: 'Auteurs du livre' }));
+    expect(chosen.getAllByRole('listitem').map((item) => item.firstChild.textContent.trim())).toEqual([
+      'Léonie Martel',
+      'Paul Durand',
+      'Iris Nouvel',
+    ]);
+
+    // Retirer remet l'auteur dans la liste déroulante.
+    await user.click(screen.getByRole('button', { name: 'Retirer Paul Durand' }));
+    expect(screen.getByRole('option', { name: 'Durand, Paul' })).toBeTruthy();
+
+    await user.type(screen.getByLabelText(/ISBN/), ISBN);
+    await user.type(screen.getByLabelText('Titre'), 'Les Jardins de brume');
+    await user.selectOptions(screen.getByLabelText('Catégorie'), '1');
+    await user.type(screen.getByLabelText("Maison d'édition des exemplaires"), 'Éditions Fictives');
+    await user.click(screen.getByRole('button', { name: 'Créer le livre' }));
+    expect(admin.createBook).toHaveBeenCalledWith(expect.objectContaining({ authorIds: [MARTEL.id, NOUVEL.id] }));
+  });
+
+  it('affiche sous le champ Nom le refus de l’API et n’ajoute aucun auteur', async () => {
+    admin.createAuthor.mockRejectedValue(validationError({ lastName: 'Le nom est obligatoire.' }));
+    const user = userEvent.setup();
+    renderRoutes('/gestion/livres/nouveau');
+
+    await user.click(await screen.findByRole('button', { name: 'Créer et ajouter' }));
+    const lastName = screen.getByLabelText('Nom');
+    expect(await screen.findByText('Le nom est obligatoire.')).toBeTruthy();
+    expect(lastName.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Aucun auteur.')).toBeTruthy();
+  });
+
+  it('signale l’échec du chargement de la liste sans bloquer la création d’un auteur', async () => {
+    catalog.fetchAuthors.mockRejectedValue(new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'Une erreur inattendue est survenue.' }));
+    renderRoutes('/gestion/livres/nouveau');
+    expect(await screen.findByText('Une erreur inattendue est survenue.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Créer et ajouter' })).toBeTruthy();
   });
 });
 
