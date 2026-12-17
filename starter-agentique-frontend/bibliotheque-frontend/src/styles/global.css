@@ -524,6 +524,35 @@ legend {
   color: var(--success);
 }
 
+/* Confirmation après l'ajout d'un livre : bandeau de succès, puis les trois
+   suites possibles côte à côte (empilées sur mobile). Le texte reste en
+   couleur normale pour la lisibilité ; seul le titre porte la couleur. */
+.created-book {
+  margin-bottom: 1.25rem;
+  color: var(--text);
+  font-weight: 400;
+}
+
+.created-book h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+  color: var(--success);
+}
+
+.created-book p {
+  margin: 0 0 0.75rem;
+}
+
+.created-book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* Erreur de chargement + bouton « Réessayer » sur une même ligne. */
 .load-error {
   display: flex;

@@ -1,14 +1,18 @@
 // Création (/gestion/livres/nouveau) ou modification (/gestion/livres/:isbn)
 // d'un livre, avec ses exemplaires et sa suppression.
 //
-// Pourquoi rediriger vers la fiche après création : l'étape suivante naturelle
-// est d'ajouter les exemplaires, possible seulement une fois le livre créé.
+// Après création (décision du 2026-12-17) : on reste sur « Ajouter un livre »,
+// le formulaire est vidé (remonté avec une nouvelle clé) et un encadré propose
+// trois suites : voir la fiche de gestion du livre, encoder un autre livre,
+// revenir à la liste des livres. Pourquoi : le bibliothécaire encode souvent
+// plusieurs livres d'affilée ; il ne doit pas repartir d'un formulaire rempli
+// ni naviguer pour retrouver l'écran d'ajout.
 // Suppression (décision du 2026-12-15) : seulement pour un livre jamais
 // emprunté ni suggéré ; sinon l'API répond 409 sans rien modifier, et l'écran
 // invite à cocher « Retiré du catalogue ».
 
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createBook, deleteBook, updateBook } from '../../api/catalogAdminApi.js';
 import { fetchBook, fetchCategories } from '../../api/catalogApi.js';
 import { ConfirmButton } from '../../components/ConfirmButton.jsx';
@@ -28,6 +32,17 @@ export function BookFormPage() {
     [isbn],
   );
   const [deleteError, setDeleteError] = useState(null);
+  // Dernier livre créé (encadré de confirmation) et numéro du formulaire vierge.
+  const [created, setCreated] = useState(null);
+  const [formVersion, setFormVersion] = useState(0);
+  const createdTitle = useRef(null);
+
+  // Pourquoi déplacer le focus sur l'encadré : le formulaire vidé ne dit pas
+  // que l'enregistrement a réussi ; le lecteur d'écran lit la confirmation et
+  // le clavier arrive directement sur les trois choix.
+  useEffect(() => {
+    if (created) createdTitle.current?.focus();
+  }, [created]);
 
   if (categories.status === 'error') return <ErrorMessage>{categories.error.message}</ErrorMessage>;
   if (book.status === 'error') {
@@ -44,9 +59,16 @@ export function BookFormPage() {
       await updateBook(isbn, values);
       book.reload();
     } else {
-      const created = await createBook(values);
-      navigate(librarianBookPath(created.isbn), { replace: true });
+      const book = await createBook(values);
+      setCreated(book);
+      setFormVersion((version) => version + 1);
     }
+  }
+
+  function encodeAnother() {
+    setCreated(null);
+    // Le formulaire est déjà vide : on place le curseur sur son premier champ.
+    document.getElementById('book-isbn')?.focus();
   }
 
   async function remove() {
@@ -68,8 +90,31 @@ export function BookFormPage() {
           {book.data.availableCopies} exemplaire(s) disponible(s) sur {book.data.totalCopies}
         </p>
       )}
+      {created && (
+        <section className="notice created-book" aria-labelledby="created-book-title">
+          <h2 id="created-book-title" tabIndex={-1} ref={createdTitle}>
+            Livre ajouté
+          </h2>
+          <p>
+            « {created.title} » a été ajouté au catalogue avec {created.totalCopies} exemplaire(s).
+          </p>
+          <ul className="created-book-actions">
+            <li>
+              <Link to={librarianBookPath(created.isbn)}>Voir le livre ajouté</Link>
+            </li>
+            <li>
+              <button type="button" onClick={encodeAnother}>
+                Encoder un nouveau livre
+              </button>
+            </li>
+            <li>
+              <Link to={PATHS.librarianBooks}>Retour à la liste des livres</Link>
+            </li>
+          </ul>
+        </section>
+      )}
       <BookForm
-        key={isbn ?? 'nouveau'}
+        key={isbn ?? `nouveau-${formVersion}`}
         initialBook={book.data}
         categories={categories.data.items}
         onSubmit={submit}

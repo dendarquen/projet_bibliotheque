@@ -199,7 +199,67 @@ describe('Création d’un livre', () => {
       copyCount: 3,
       publisher: 'Éditions Fictives',
     });
+
+    // On reste sur « Ajouter un livre » : confirmation (focus dessus) et formulaire vidé.
+    const confirmation = await screen.findByRole('heading', { name: 'Livre ajouté' });
+    expect(document.activeElement).toBe(confirmation);
+    expect(screen.getByText('« Les Jardins de brume » a été ajouté au catalogue avec 3 exemplaire(s).')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Ajouter un livre' })).toBeTruthy();
+    expect(screen.getByLabelText(/ISBN/).value).toBe('');
+    expect(screen.getByLabelText('Titre').value).toBe('');
+    expect(screen.getByLabelText('Catégorie').value).toBe('');
+    expect(screen.getByLabelText('Résumé (facultatif)').value).toBe('');
+    expect(screen.getByLabelText(/Nombre d'exemplaires disponibles/).value).toBe('1');
+    expect(screen.getByLabelText("Maison d'édition des exemplaires").value).toBe('');
+    expect(screen.getByText('Aucun auteur.')).toBeTruthy();
+  });
+
+  // Crée un livre minimal et renvoie l'utilisateur simulé, encadré affiché.
+  async function createMinimalBook() {
+    admin.createBook.mockResolvedValue(BOOK);
+    const user = userEvent.setup();
+    renderRoutes('/gestion/livres/nouveau');
+    await user.type(await screen.findByLabelText(/ISBN/), ISBN);
+    await user.type(screen.getByLabelText('Titre'), 'Les Jardins de brume');
+    await user.click(screen.getByRole('button', { name: 'Créer le livre' }));
+    await screen.findByRole('heading', { name: 'Livre ajouté' });
+    return user;
+  }
+
+  it('« Voir le livre ajouté » ouvre sa fiche de gestion', async () => {
+    catalog.fetchBook.mockResolvedValue(BOOK);
+    const user = await createMinimalBook();
+    await user.click(screen.getByRole('link', { name: 'Voir le livre ajouté' }));
     expect(await screen.findByRole('heading', { name: 'Modifier « Les Jardins de brume »' })).toBeTruthy();
+    expect(catalog.fetchBook).toHaveBeenCalledWith(ISBN, { includeRetired: true }, expect.anything());
+  });
+
+  it('« Encoder un nouveau livre » ferme la confirmation et place le curseur sur l’ISBN', async () => {
+    const user = await createMinimalBook();
+    await user.click(screen.getByRole('button', { name: 'Encoder un nouveau livre' }));
+    expect(screen.queryByRole('heading', { name: 'Livre ajouté' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText(/ISBN/));
+  });
+
+  it('« Retour à la liste des livres » recharge la liste depuis l’API', async () => {
+    catalog.fetchBooks.mockResolvedValue({ items: [], page: 1, pageSize: 20, total: 0 });
+    const user = await createMinimalBook();
+    await user.click(screen.getByRole('link', { name: 'Retour à la liste des livres' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Livres' })).toBeTruthy();
+    expect(catalog.fetchBooks).toHaveBeenCalled();
+  });
+
+  it('garde la saisie si l’API refuse la création (pas de confirmation)', async () => {
+    admin.createBook.mockRejectedValue(conflict('Ce livre existe déjà dans le catalogue.'));
+    const user = userEvent.setup();
+    renderRoutes('/gestion/livres/nouveau');
+    await user.type(await screen.findByLabelText(/ISBN/), ISBN);
+    await user.type(screen.getByLabelText('Titre'), 'Les Jardins de brume');
+    await user.click(screen.getByRole('button', { name: 'Créer le livre' }));
+    expect(await screen.findByText('Ce livre existe déjà dans le catalogue.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Livre ajouté' })).toBeNull();
+    expect(screen.getByLabelText('Titre').value).toBe('Les Jardins de brume');
+    expect(screen.getByLabelText(/ISBN/).value).toBe(ISBN);
   });
 });
 

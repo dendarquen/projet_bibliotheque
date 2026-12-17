@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-17 (auteurs d'un livre : liste déroulante et création dans la foulée)
+Dernière mise à jour : 2026-12-17 (après l'ajout d'un livre : formulaire vidé et trois choix)
 
 ## En cours
 
@@ -27,6 +27,14 @@ Dernière mise à jour : 2026-12-17 (auteurs d'un livre : liste déroulante et c
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Après l'ajout d'un livre : formulaire vidé et trois choix (2026-12-17)
+
+- `BookFormPage.jsx` : après `POST /api/books` réussi, on reste sur « Ajouter un livre » ; le formulaire est remonté vierge (nouvelle clé : champs, auteurs, exemplaires remis à 1) ; encadré « Livre ajouté » (titre, nombre d'exemplaires) qui reçoit le focus, avec « Voir le livre ajouté » (fiche de gestion `/gestion/livres/:isbn`, choix de l'humain), « Encoder un nouveau livre » (ferme l'encadré, curseur sur l'ISBN) et « Retour à la liste des livres » (liste rechargée depuis l'API). En cas de refus de l'API, la saisie est conservée. Remplace l'ancienne redirection automatique vers la fiche.
+- CSS : `.created-book`, `.created-book-actions`.
+- Tests (`tests/catalogAdmin.test.jsx`) : formulaire vidé et focus sur la confirmation, chacun des trois choix, saisie conservée après un 409.
+- Vérifié : `npm test` 165 réussis, 9 ignorés ; `npm run lint`, `npm run build` ; captures Edge 1280 et 420 px après une création simulée : 0 problème axe, pas de débordement.
+- Non vérifié : parcours réel contre l'API et la base.
 
 ## Auteurs d'un livre : liste déroulante et création dans la foulée (2026-12-17)
 
