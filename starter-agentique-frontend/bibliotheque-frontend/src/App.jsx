@@ -28,8 +28,10 @@ import { LibrarianHomePage } from './pages/librarian/LibrarianHomePage.jsx';
 import { ManageAuthorsPage } from './pages/librarian/ManageAuthorsPage.jsx';
 import { ManageBooksPage } from './pages/librarian/ManageBooksPage.jsx';
 import { ManageCategoriesPage } from './pages/librarian/ManageCategoriesPage.jsx';
+import { ManageWishlistsPage } from './pages/librarian/ManageWishlistsPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { MyRecommendationsPage } from './pages/MyRecommendationsPage.jsx';
+import { MyWishlistPage } from './pages/MyWishlistPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { PATHS } from './paths.js';
 
@@ -45,6 +47,7 @@ export function AppRoutes() {
         <Route element={<RequireRole roles={[ROLES.client]} />}>
           <Route path={PATHS.clientHome} element={<ClientHomePage />} />
           <Route path={PATHS.clientRecommendations} element={<MyRecommendationsPage />} />
+          <Route path={PATHS.clientWishlist} element={<MyWishlistPage />} />
         </Route>
         <Route element={<RequireRole roles={[ROLES.librarian]} />}>
           <Route path={PATHS.librarianHome} element={<LibrarianHomePage />} />
@@ -60,6 +63,7 @@ export function AppRoutes() {
           <Route path={`${PATHS.librarianClients}/:id`} element={<ClientFormPage />} />
           <Route path={PATHS.librarianLoans} element={<ManageLoansPage />} />
           <Route path={PATHS.librarianNewLoan} element={<NewLoanPage />} />
+          <Route path={PATHS.librarianWishlists} element={<ManageWishlistsPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

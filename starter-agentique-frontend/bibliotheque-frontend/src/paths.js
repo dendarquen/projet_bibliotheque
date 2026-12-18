@@ -14,6 +14,7 @@ export const PATHS = Object.freeze({
   login: '/connexion',
   clientHome: '/mon-espace',
   clientRecommendations: '/mon-espace/recommandations',
+  clientWishlist: '/mon-espace/souhaits',
   librarianHome: '/gestion',
   librarianBooks: '/gestion/livres',
   librarianNewBook: '/gestion/livres/nouveau',
@@ -23,6 +24,7 @@ export const PATHS = Object.freeze({
   librarianNewClient: '/gestion/clients/nouveau',
   librarianLoans: '/gestion/emprunts',
   librarianNewLoan: '/gestion/emprunts/nouveau',
+  librarianWishlists: '/gestion/souhaits',
 });
 
 // Chemins avec paramètre. Pourquoi encodeURIComponent : un identifiant

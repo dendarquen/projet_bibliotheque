@@ -64,6 +64,15 @@ vi.mock('../src/api/recommendationsApi.js', async (importOriginal) => ({
     items: [{ id: 1, createdAt: '2026-12-15T10:00:00Z', attempt: 1, books: [BOOK] }], page: 1, pageSize: 5, total: 1,
   })),
 }));
+const WISHLIST = { id: '55555555-5555-4555-8555-555555555555', createdAt: '2026-12-18T10:00:00Z', books: [BOOK] };
+vi.mock('../src/api/wishlistsApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchMyWishlists: vi.fn(async () => ({ items: [WISHLIST], page: 1, pageSize: 5, total: 1 })),
+  fetchAllWishlists: vi.fn(async () => ({
+    items: [{ ...WISHLIST, client: { id: CLIENT.id, lastName: 'Fictive', firstName: 'Alice' } }],
+    page: 1, pageSize: 10, order: 'newest', total: 1,
+  })),
+}));
 vi.mock('../src/api/errorReporter.js', () => ({ reportError: vi.fn() }));
 
 // Session simulée, modifiable test par test.
@@ -108,6 +117,7 @@ const ROUTES = [
   ['/page-inexistante', null, /introuvable/i],
   ['/mon-espace', 'client', 'Mon espace'],
   ['/mon-espace/recommandations', 'client', 'Mes recommandations'],
+  ['/mon-espace/souhaits', 'client', 'Ma liste de souhaits'],
   ['/gestion', 'bibliothecaire', /Gestion|Espace/],
   ['/gestion/livres', 'bibliothecaire', /Livres|livres/],
   ['/gestion/livres/nouveau', 'bibliothecaire', /livre/i],
@@ -118,6 +128,7 @@ const ROUTES = [
   ['/gestion/clients/nouveau', 'bibliothecaire', /client/i],
   [`/gestion/clients/${CLIENT.id}`, 'bibliothecaire', 'Alice Fictive'],
   ['/gestion/emprunts', 'bibliothecaire', /Emprunts/],
+  ['/gestion/souhaits', 'bibliothecaire', 'Listes de souhaits'],
   ['/gestion/emprunts/nouveau', 'bibliothecaire', /emprunt/i],
 ];
 
@@ -147,6 +158,7 @@ const EXPECTED_TRAIL = {
   '/page-inexistante': 'Accueil › Page introuvable',
   '/mon-espace': 'Accueil › Mon espace',
   '/mon-espace/recommandations': 'Accueil › Mon espace › Mes recommandations',
+  '/mon-espace/souhaits': 'Accueil › Mon espace › Ma liste de souhaits',
   '/gestion': 'Accueil › Gestion',
   '/gestion/livres': 'Accueil › Gestion › Livres',
   '/gestion/livres/nouveau': 'Accueil › Gestion › Livres › Ajouter un livre',
@@ -158,6 +170,7 @@ const EXPECTED_TRAIL = {
   [`/gestion/clients/${CLIENT.id}`]: 'Accueil › Gestion › Clients › Fiche du client',
   '/gestion/emprunts': 'Accueil › Gestion › Emprunts',
   '/gestion/emprunts/nouveau': 'Accueil › Gestion › Emprunts › Enregistrer un emprunt',
+  '/gestion/souhaits': 'Accueil › Gestion › Listes de souhaits',
 };
 
 describe("Fil d'Ariane sur chaque page", () => {

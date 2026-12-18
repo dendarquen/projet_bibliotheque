@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-18 (numéro de Registre National hors de l'adresse)
+Dernière mise à jour : 2026-12-18 (listes de souhaits)
 
 ## En cours
 
@@ -27,6 +27,19 @@ Dernière mise à jour : 2026-12-18 (numéro de Registre National hors de l'adre
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Listes de souhaits (2026-12-18)
+
+Décisions de l'humain (2026-12-18) : plusieurs listes par client, conservées ; 10 livres par liste, 5 listes par 24 h ; toutes les listes visibles par le bibliothécaire, triées par date et heure ; purge à 12 mois (backend). Contrat d'API mis à jour dans les deux projets (section « Listes de souhaits »).
+
+- Page client `/mon-espace/souhaits` (`src/pages/MyWishlistPage.jsx`) : recherche dans le catalogue, « Ajouter » seulement pour un livre disponible, liste en cours numérotée (Monter / Descendre / Retirer, 10 au plus), « Valider ma liste » (une seule demande malgré un double clic), confirmation puis listes enregistrées repliables. Refus du serveur expliqués sans perdre la liste : livre devenu indisponible marqué dans la liste, limite de 5 listes avec l'heure de la prochaine validation.
+- Sécurité : la liste en cours n'existe que dans l'état React (rien dans localStorage, sessionStorage, l'URL ni la console) ; quitter la page avec une liste non validée demande confirmation (`useUnsavedChangesGuard`). Seuls des ISBN sont envoyés ; aucun identifiant de client. Titres affichés par JSX (aucun HTML interprété).
+- Page bibliothécaire `/gestion/souhaits` (`src/pages/librarian/ManageWishlistsPage.jsx`) : une carte par liste (date et heure, client avec lien vers sa fiche, livres dans l'ordre du client, disponibilité actuelle) ; ordre « plus récentes / plus anciennes d'abord » gardé dans l'adresse (`?ordre=anciennes`, valeur inconnue ignorée).
+- Branchements : `src/api/wishlistsApi.js`, `PATHS` (`clientWishlist`, `librarianWishlists`), routes dans `App.jsx`, fil d'Ariane, lien depuis « Mon espace » et rubrique dans l'accueil Gestion ; `Pagination` accepte un `label` (deux paginations sur une page) ; styles « Listes de souhaits » dans `global.css`.
+
+Vérifié : `npm test` → 213 réussis, 9 ignorés (nouveau `tests/wishlists.test.jsx`, 13 tests ; deux pages ajoutées à `tests/accessibility.test.jsx`) ; `npm run lint` sans remarque ; `npm run build` réussi. Dans Edge (API simulée, 1280 et 420 px) : 0 problème axe, aucun débordement, stockage navigateur vide après validation.
+
+Non vérifié : parcours avec le backend réel (migration 006 à appliquer par l'humain) ; lecteur d'écran réel ; autres navigateurs qu'Edge.
 
 ## Recherche de clients : numéro de Registre National hors de l'adresse (2026-12-18)
 

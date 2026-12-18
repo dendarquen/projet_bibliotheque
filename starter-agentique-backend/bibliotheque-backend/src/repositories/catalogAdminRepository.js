@@ -131,12 +131,14 @@ export async function replaceBookAuthors(db, isbn, authorIds) {
   }
 }
 
-// Un livre est « référencé » s'il a déjà été emprunté (concerne) ou proposé
-// dans une suggestion (associer) : ces historiques doivent être conservés.
+// Un livre est « référencé » s'il a déjà été emprunté (concerne), proposé
+// dans une suggestion (associer) ou placé dans une liste de souhaits
+// (souhaite, migration 006) : ces historiques doivent être conservés.
 export async function bookIsReferenced(db, isbn) {
   const { rows: [row] } = await db.query(
     `SELECT EXISTS (SELECT 1 FROM concerne c JOIN exemplaire x ON x.id_exemplaire = c.id_exemplaire WHERE x.isbn = $1)
-         OR EXISTS (SELECT 1 FROM associer WHERE isbn = $1) AS referenced`,
+         OR EXISTS (SELECT 1 FROM associer WHERE isbn = $1)
+         OR EXISTS (SELECT 1 FROM souhaite WHERE isbn = $1) AS referenced`,
     [isbn],
   );
   return row.referenced;

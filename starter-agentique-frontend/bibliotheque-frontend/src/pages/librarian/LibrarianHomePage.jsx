@@ -23,6 +23,7 @@ const SECTIONS = [
   { to: PATHS.librarianBooks, label: 'Livres et exemplaires', description: 'Catalogue, exemplaires, retrait.' },
   { to: PATHS.librarianAuthors, label: 'Auteurs', description: "Noms et styles d'écriture." },
   { to: PATHS.librarianCategories, label: 'Catégories', description: 'Classement des livres.' },
+  { to: PATHS.librarianWishlists, label: 'Listes de souhaits', description: 'Livres souhaités par les clients, par date.' },
 ];
 
 export function LibrarianHomePage() {

@@ -7,7 +7,7 @@ Statut : **proposé — à valider**. Ce fichier est identique dans les deux pro
 - Préfixe : `/api`. Format : JSON (`Content-Type: application/json`), UTF-8.
 - Authentification : cookie de session `HttpOnly` posé par le backend. Le frontend envoie ses requêtes avec `credentials: "include"` et ne manipule jamais le cookie.
 - Requêtes modifiantes (POST, PUT, PATCH, DELETE) : l'en-tête `Origin` doit correspondre à l'origine du frontend ; absent ou différent → 403 `FORBIDDEN` (protection CSRF, en plus du cookie `SameSite=Strict`).
-- Identifiants exposés : UUID opaques (clients, emprunts, auteurs). Les suggestions sont identifiées par leur entier `id_suggestion` ; les livres par leur ISBN. Le numéro national n'est jamais un identifiant d'API.
+- Identifiants exposés : UUID opaques (clients, emprunts, auteurs, listes de souhaits). Les suggestions sont identifiées par leur entier `id_suggestion` ; les livres par leur ISBN. Le numéro national n'est jamais un identifiant d'API.
 - Pagination : `?page=1&pageSize=20` (`pageSize` ≤ 100). Réponse : `{ "items": [...], "page": 1, "pageSize": 20, "total": 134 }`.
 - Dates : ISO 8601 (`2026-12-11` ou `2026-12-11T14:03:00Z`).
 
@@ -25,7 +25,7 @@ Statut : **proposé — à valider**. Ce fichier est identique dans les deux pro
 | 404 | `NOT_FOUND` | Inexistant **ou** appartenant à un autre utilisateur |
 | 409 | `CONFLICT` | Aucun exemplaire disponible, suppression impossible… |
 | 422 | `NO_LOAN_HISTORY` | Recommandation impossible : aucun emprunt |
-| 429 | `RATE_LIMITED` / `QUOTA_EXCEEDED` | Trop de requêtes depuis la même adresse IP (connexion : 20 / 15 min ; toute l'API : 120 / min ; remontée d'erreurs : 10 / min) / quota de recommandations atteint |
+| 429 | `RATE_LIMITED` / `QUOTA_EXCEEDED` | Trop de requêtes depuis la même adresse IP (connexion : 20 / 15 min ; toute l'API : 120 / min ; remontée d'erreurs : 10 / min) / quota de recommandations ou de listes de souhaits atteint |
 | 500 | `INTERNAL_ERROR` | Erreur inattendue (message générique) |
 | 503 | `AI_UNAVAILABLE` | Service de recommandation indisponible : OpenAI en panne ou trop lent, réponse inutilisable, service non configuré ou saturé |
 
@@ -59,7 +59,7 @@ Session : expiration après 30 min d'inactivité et au plus tard 8 h après la c
 | GET | `/api/books/:isbn?includeRetired=true` | bibliothécaire | Même détail, livre retiré compris, avec `retired` |
 | POST | `/api/books` | bibliothécaire | Crée `{ isbn, title, categoryId, authorIds[], summary?, copyCount, publisher }` → 201 + détail (avec `retired`). `copyCount` (ajouté le 2026-12-17) : nombre d'exemplaires créés avec le livre, entier de 1 à 50, numérotés 1 à N ; `publisher` : leur maison d'édition (≤ 100 caractères, obligatoire). Livre et exemplaires sont créés ensemble ou pas du tout. ISBN-10 ou ISBN-13 (978/979) avec clé de contrôle, tirets et espaces acceptés puis retirés. Catégorie ou auteur inconnu → 400 sur le champ ; livre déjà présent, y compris sous son autre écriture (ISBN-10 ↔ ISBN-13 en 978) → 409 |
 | PUT | `/api/books/:isbn` | bibliothécaire | Remplace `{ title, categoryId, authorIds[], retired, summary? }` (tous obligatoires sauf `summary` ; ISBN non modifiable) → 200 + détail. `summary` (ajouté le 2026-12-16, facultatif aussi en POST) : texte ≤ 1000 caractères, sans caractère de contrôle hors retour à la ligne et tabulation ; `null` ou chaîne vide = pas de résumé ; absent du PUT = résumé inchangé. `retired: true` retire le livre du catalogue (plus visible ni empruntable, retours toujours possibles) ; `false` le remet en service |
-| DELETE | `/api/books/:isbn` | bibliothécaire | Suppression physique → 204, seulement si le livre n'a jamais été emprunté ni suggéré (ses exemplaires sont supprimés avec lui). Sinon 409 `CONFLICT` et **rien n'est modifié** : le retirer avec PUT `retired: true` (décision du 2026-12-15) |
+| DELETE | `/api/books/:isbn` | bibliothécaire | Suppression physique → 204, seulement si le livre n'a jamais été emprunté, suggéré ni placé dans une liste de souhaits (ses exemplaires sont supprimés avec lui). Sinon 409 `CONFLICT` et **rien n'est modifié** : le retirer avec PUT `retired: true` (décision du 2026-12-15) |
 | GET | `/api/books/:isbn/copies` | bibliothécaire | `{ "items": [{ id, copyNumber, publisher, available }] }` triés par numéro (livre retiré compris) |
 | POST | `/api/books/:isbn/copies` | bibliothécaire | Crée `{ copyNumber, publisher }` → 201 + exemplaire. `copyNumber` entier 1–999999, unique pour le livre (sinon 409) ; livre retiré → 409 |
 | PUT | `/api/copies/:id` | bibliothécaire | Remplace `{ copyNumber, publisher }` → 200 + exemplaire |
@@ -168,6 +168,52 @@ Réponse 429 :
 
 ```json
 { "error": { "code": "QUOTA_EXCEEDED", "message": "Vous avez atteint la limite de 3 demandes sur 24 heures. Merci de patienter.", "nextAvailableAt": "2026-12-12T09:15:00Z" } }
+```
+
+## Listes de souhaits (ajoutées le 2026-12-18)
+
+Un client compose une liste de livres du catalogue **disponibles**, puis la valide : elle est alors enregistrée avec la date et l'heure du serveur. Chaque validation crée une nouvelle liste ; les précédentes sont conservées. La liste en cours de composition n'existe que dans la page : rien n'est envoyé ni stocké avant la validation.
+
+| Méthode | Route | Rôle | Description |
+|---|---|---|---|
+| POST | `/api/me/wishlists` | client | Corps `{ isbns: [...] }` → 201 `{ wishlist }` |
+| GET | `/api/me/wishlists?page=&pageSize=` | client | Ses propres listes, de la plus récente à la plus ancienne |
+| GET | `/api/wishlists?order=newest\|oldest&page=&pageSize=` | bibliothécaire | Les listes de tous les clients, triées par date et heure d'enregistrement (`newest` par défaut : les plus récentes d'abord) |
+
+Règles :
+
+- Le client est identifié par sa session : tout autre champ de corps ou paramètre de requête (dont `clientId`) → 400 `VALIDATION_ERROR`. Visiteur → 401 ; mauvais rôle → 403.
+- `isbns` : 1 à 10 ISBN distincts, dans l'ordre de préférence du client (tirets et espaces acceptés puis retirés). Liste vide, trop longue, doublon ou ISBN mal formé → 400 (`fields.isbns` ou `fields["isbns.N"]`).
+- Chaque livre doit être **disponible au moment de la validation** : présent au catalogue, non retiré, au moins un exemplaire sans prêt en cours. Sinon → 400 avec `fields["isbns.N"] = "Ce livre n'est plus disponible."` pour chaque livre en cause, et **rien n'est enregistré**.
+- Au plus 5 listes par client sur 24 heures **glissantes** ; au-delà → 429 `QUOTA_EXCEEDED` avec `nextAvailableAt` (même forme que pour les recommandations).
+- Conservation : les listes de plus de 12 mois sont supprimées par la purge (ADR-006).
+
+Réponse 201 :
+
+```json
+{
+  "wishlist": {
+    "id": "5b0c…-uuid",
+    "createdAt": "2026-12-18T14:03:00Z",
+    "books": [
+      { "isbn": "9782070000000", "title": "…", "category": "Policier", "authors": ["…"], "available": true }
+    ]
+  }
+}
+```
+
+Listes (`page` ≥ 1, `pageSize` 1 à 100, défaut 20). `books` garde l'ordre du client ; `available` reflète l'état **actuel** du livre (un livre emprunté ou retiré depuis est indiqué indisponible). Pour le bibliothécaire, chaque entrée ajoute `client: { id, lastName, firstName }` (jamais le numéro national) et la réponse rappelle `order` :
+
+```json
+{
+  "items": [
+    { "id": "…", "createdAt": "2026-12-18T14:03:00Z", "client": { "id": "…", "lastName": "…", "firstName": "…" }, "books": [ … ] }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "order": "newest",
+  "total": 3
+}
 ```
 
 ## Remontée d'erreurs du frontend

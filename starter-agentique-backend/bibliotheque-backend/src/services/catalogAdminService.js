@@ -159,12 +159,14 @@ export async function editBook(isbn, book) {
   });
 }
 
-// Suppression physique, réservée aux livres jamais empruntés ni suggérés
-// (décision du 2026-12-15) : sinon 409 et RIEN n'est modifié ; le
+// Suppression physique, réservée aux livres jamais empruntés, suggérés ni
+// souhaités (décisions du 2026-12-15 et du 2026-12-18) : sinon 409 et RIEN
+// n'est modifié ; le
 // bibliothécaire retire alors le livre explicitement (PUT retired: true).
-// Pourquoi : l'historique des emprunts et des suggestions doit être conservé,
+// Pourquoi : l'historique des emprunts, des suggestions et des listes de
+// souhaits doit être conservé,
 // et une réponse d'erreur ne doit jamais cacher une modification.
-const BOOK_REFERENCED = 'Ce livre a déjà été emprunté ou suggéré : il ne peut pas être supprimé. Retirez-le du catalogue.';
+const BOOK_REFERENCED = 'Ce livre a déjà été emprunté, suggéré ou souhaité : il ne peut pas être supprimé. Retirez-le du catalogue.';
 
 export async function removeBook(isbn) {
   try {

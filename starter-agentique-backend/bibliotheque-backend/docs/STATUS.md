@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-18 (journal : raison précise d'un refus d'OpenAI)
+Dernière mise à jour : 2026-12-18 (listes de souhaits des clients)
 
 ## En cours
 
@@ -14,6 +14,7 @@ Dernière mise à jour : 2026-12-18 (journal : raison précise d'un refus d'Open
 
 ## À faire
 
+- [ ] **Appliquer la migration 006** sur la base locale : `npm run db:migrate` (puis, si souhaité, `npm run db:seed` pour les listes fictives de Bruno et Emma) — non lancé par l'agent
 - [ ] Essai réel OpenAI (données fictives) — après la validation RGPD (ADR-006) et le choix de `OPENAI_MODEL`
 - [ ] Suppression des comptes inactifs depuis 3 ans (ADR-006) — nécessite d'abord un mécanisme de notification
 - [ ] Planifier chez l'hébergeur `npm run db:purge` (chaque jour) et `npm run db:backup` (chaque nuit, avec une copie hors serveur) — voir `LIVRAISON.md`
@@ -34,6 +35,22 @@ Dernière mise à jour : 2026-12-18 (journal : raison précise d'un refus d'Open
 - [x] T5 — `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` : sessions PostgreSQL (`express-session` + `connect-pg-simple`, table `session`), cookie `HttpOnly`/`SameSite=Strict` (`Secure` et préfixe `__Host-` en production), régénération à la connexion, expiration 30 min d'inactivité / 8 h absolue, message 401 unique, temps de réponse égalisé pour un e-mail inconnu, limitation par IP (`express-rate-limit`, 429) et verrouillage par compte en base (5 échecs → 15 min, migration 003) (jalon 3)
 - [x] T6 — `requireAuth` appliqué globalement après les routes publiques (refus par défaut, y compris pour les routes inexistantes), compte relu à chaque requête (compte désactivé → session détruite), `requireRole`, contrôle de l'en-tête `Origin` sur les requêtes modifiantes (jalon 3)
 - [x] Sécurité : `src/security/password.js` (Argon2id, profil OWASP) et `src/security/fieldCrypto.js` (AES-256-GCM + empreinte HMAC-SHA-256, sous-clés dérivées par HKDF)
+
+## Listes de souhaits des clients (2026-12-18)
+
+Décisions de l'humain (2026-12-18) : toutes les listes consultables par le bibliothécaire, triées par date et heure ; plusieurs listes par client, conservées ; 10 livres par liste et 5 listes par client sur 24 h glissantes ; purge après 12 mois.
+
+- Migration `006_listes_souhaits.sql` : tables `liste_souhaits` (UUID, `date_heure` posée par la base, client) et `souhaite` (liste, ISBN, rang 1 à 10 unique dans la liste) ; index par date, par client et date, par ISBN. Écart au MLD validé, noté dans `docs/data-model.md`.
+- Routes (contrat d'API mis à jour dans les deux projets, section « Listes de souhaits ») : `POST /api/me/wishlists` et `GET /api/me/wishlists` (client), `GET /api/wishlists?order=newest|oldest` (bibliothécaire). Fichiers : `src/routes/wishlists.js`, `src/schemas/wishlistSchemas.js`, `src/services/wishlistService.js`, `src/repositories/wishlistRepository.js`, branchement dans `src/app.js`.
+- Disponibilité revérifiée par le serveur dans une transaction (livres verrouillés `FOR SHARE`, vue `livre_disponibilite`) ; refus 400 par livre en cause, rien n'est enregistré. Limite 5 / 24 h sous verrou de la fiche client (demandes simultanées comprises).
+- Un livre souhaité ne peut plus être supprimé physiquement (409, il se retire) : `bookIsReferenced` et le message 409 mis à jour.
+- Purge (`src/db/purge.js`, `scripts/purge.js`) : listes de plus de 12 mois supprimées, avec leurs livres (ADR-006 complété).
+- Seed : trois listes fictives (Emma il y a 30 h ; Bruno il y a 26 h et 2 h).
+- Menaces : cas d'abus AB20 ajouté à `docs/threat-model.md`.
+
+Vérifié : `npm test` → 235 tests réussis, 0 échec (base jetable PostgreSQL 19). Nouveau fichier `tests/wishlists.test.js` (droits 401/403, Origin absente → 403, `clientId` en corps ou en URL → 400, validation, livres indisponibles/retirés/inconnus refusés sans enregistrement, ordre et rangs, date du serveur, isolement entre clients, disponibilité actuelle, tri `newest`/`oldest` sans numéro national, ordre invalide → 400, 6e liste et demandes simultanées → 429, livre souhaité non supprimable, journal sans titre ni ISBN) ; `tests/db/schema.test.js` (tables, index, rang borné, cascade) ; `tests/purge.test.js` (liste de 13 mois supprimée, récentes conservées).
+
+Non vérifié : migration appliquée sur la base locale du `.env` (laissée à l'humain).
 
 ## Journal : raison précise d'un refus d'OpenAI (2026-12-18)
 

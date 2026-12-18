@@ -190,6 +190,18 @@ export const SUGGESTIONS = [
   { client: 'felix', at: '2026-12-13T10:30:00+01:00', attempt: 2, books: [8, 18, 17] },
 ];
 
+// Listes de souhaits (demande du 2026-12-18). key : clé stable de la liste
+// (UUID déterministe, donc relance sans doublon) ; hoursAgo : ancienneté de
+// la validation ; books : livres dans l'ordre du client, tous disponibles au
+// moment du seed. Pourquoi Bruno et Emma : la page du bibliothécaire montre
+// des listes de plusieurs clients, à des dates différentes ; Alice, Chloé et
+// David n'en ont aucune (tests de création à partir d'un état vide).
+export const WISHLISTS = [
+  { key: 'emma-1', client: 'emma', hoursAgo: 30, books: [3, 14, 18, 6] },
+  { key: 'bruno-1', client: 'bruno', hoursAgo: 26, books: [1, 13, 7] },
+  { key: 'bruno-2', client: 'bruno', hoursAgo: 2, books: [16, 20] },
+];
+
 // ISBN-13 valide et unique pour le livre n : préfixe « 979-10-99999 » suivi de
 // n sur deux chiffres, puis la clé de contrôle EAN-13. Pourquoi des ISBN
 // valides : la validation de la clé de contrôle (jalon 4) ne doit pas rejeter

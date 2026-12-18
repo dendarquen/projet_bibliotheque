@@ -14,7 +14,7 @@ import pg from 'pg';
 import { createFieldCrypto } from '../../security/fieldCrypto.js';
 import { hashPassword } from '../../security/password.js';
 import {
-  AUTHORS, BOOKS, CATEGORIES, CLIENTS, LIBRARIAN_EMAIL, LOANS, SUGGESTIONS, SUMMARIES, WRITING_STYLES, isbnFor,
+  AUTHORS, BOOKS, CATEGORIES, CLIENTS, LIBRARIAN_EMAIL, LOANS, SUGGESTIONS, SUMMARIES, WISHLISTS, WRITING_STYLES, isbnFor,
 } from './dataset.js';
 
 // UUID déterministe dérivé d'un nom (ex. « auteur:martel »).
@@ -31,7 +31,7 @@ export function seedUuid(name) {
 // (id_categorie, id_suggestion, numéros d'emprunt) à zéro pour un résultat
 // identique d'une remise à zéro à l'autre.
 const RESET_SQL = `
-  TRUNCATE associer, suggestions, concerne, emprunt, compte, exemplaire, ecrit,
+  TRUNCATE souhaite, liste_souhaits, associer, suggestions, concerne, emprunt, compte, exemplaire, ecrit,
            livre, auteur, categorie, client, session
   RESTART IDENTITY CASCADE`;
 
@@ -178,10 +178,31 @@ async function seedSuggestions(db) {
   }
 }
 
+// Listes de souhaits et leurs livres (Souhaite), rang = ordre du dataset.
+// Pourquoi ON CONFLICT DO NOTHING sur les deux tables : la clé de la liste est
+// un UUID déterministe ; une relance retrouve la même liste et n'ajoute rien.
+async function seedWishlists(db) {
+  for (const wishlist of WISHLISTS) {
+    const wishlistId = seedUuid(`liste:${wishlist.key}`);
+    await db.query(
+      `INSERT INTO liste_souhaits (id_liste, date_heure, id_client)
+       VALUES ($1, now() - make_interval(hours => $2), $3)
+       ON CONFLICT (id_liste) DO NOTHING`,
+      [wishlistId, wishlist.hoursAgo, seedUuid(`client:${wishlist.client}`)],
+    );
+    for (const [index, bookNumber] of wishlist.books.entries()) {
+      await db.query(
+        'INSERT INTO souhaite (id_liste, isbn, rang) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+        [wishlistId, isbnFor(bookNumber), index + 1],
+      );
+    }
+  }
+}
+
 // Résumé affiché à la fin : nombre de lignes par table.
 // Pourquoi : permet de constater d'un coup d'œil qu'une relance n'a rien dupliqué.
 export async function countRows(db) {
-  const tables = ['categorie', 'auteur', 'livre', 'ecrit', 'exemplaire', 'client', 'compte', 'emprunt', 'concerne', 'suggestions', 'associer'];
+  const tables = ['categorie', 'auteur', 'livre', 'ecrit', 'exemplaire', 'client', 'compte', 'emprunt', 'concerne', 'suggestions', 'associer', 'liste_souhaits', 'souhaite'];
   const counts = {};
   for (const table of tables) {
     // Nom de table issu de la liste fixe ci-dessus, jamais d'une saisie.
@@ -204,6 +225,7 @@ export async function seedDatabase({ connectionString, encryptionKey, accountPas
     await seedLoans(db);
     await retireBooks(db);
     await seedSuggestions(db);
+    await seedWishlists(db);
     await db.query('COMMIT');
     return await countRows(db);
   } catch (error) {

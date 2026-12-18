@@ -24,5 +24,6 @@ L'application traite des données personnelles de clients (identité, adresse, e
 
 - **Questions ouvertes pour l'humain** : nécessité légale du numéro national ; durées de conservation ; base légale du traitement de recommandation (intérêt légitime ou consentement) ; information des clients sur l'usage de l'IA.
 - Purge implémentée au jalon 7 (décision du 2026-12-16) : `npm run db:purge` (`--dry-run` pour simuler) supprime les suggestions de plus de 12 mois et les emprunts entièrement rendus depuis plus de 2 ans (suppression, et non anonymisation : le lien client-livre disparaît). À planifier chaque jour chez l'hébergeur.
+- Listes de souhaits (décision du 2026-12-18) : supprimées après 12 mois par la même purge, comme les suggestions (elles révèlent aussi des centres d'intérêt).
 - Non traité : suppression des comptes inactifs depuis 3 ans (la notification préalable n'existe pas) ; conservation des journaux (relève de l'hébergeur).
 - Le journal ne reçoit plus que des rapports d'erreur du frontend nettoyés (e-mails, numéros, identifiants effacés) : `src/security/scrubText.js`.

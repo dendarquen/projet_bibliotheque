@@ -2,8 +2,9 @@
 //
 // Base jetable remplie par le seed, à laquelle on ajoute des données
 // ANCIENNES fictives : une suggestion de 13 mois, un emprunt rendu il y a plus
-// de 2 ans, un emprunt ancien encore en cours. On vérifie que la purge ne
-// supprime que ce qui est échu, et que la simulation ne supprime rien.
+// de 2 ans, un emprunt ancien encore en cours, une liste de souhaits de
+// 13 mois. On vérifie que la purge ne supprime que ce qui est échu, et que la
+// simulation ne supprime rien.
 
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
@@ -38,6 +39,13 @@ describe('Purge RGPD (npm run db:purge)', { skip }, () => {
     )).rows[0].id_suggestion;
     await db.query('INSERT INTO associer (id_suggestion, isbn) VALUES ($1, $2), ($1, $3)', [old.suggestion, isbnFor(3), isbnFor(5)]);
 
+    // Liste de souhaits de 13 mois, avec deux livres (décision du 2026-12-18).
+    old.wishlist = (await db.query(
+      `INSERT INTO liste_souhaits (date_heure, id_client) VALUES (now() - interval '13 months', $1) RETURNING id_liste`,
+      [clientId],
+    )).rows[0].id_liste;
+    await db.query('INSERT INTO souhaite (id_liste, isbn, rang) VALUES ($1, $2, 1), ($1, $3, 2)', [old.wishlist, isbnFor(3), isbnFor(5)]);
+
     // Emprunt rendu il y a plus de 2 ans (deux lignes).
     old.closedLoan = (await db.query(
       `INSERT INTO emprunt (date_emprunt, id_client) VALUES (current_date - 800, $1) RETURNING id_emprunt`, [clientId],
@@ -65,7 +73,7 @@ describe('Purge RGPD (npm run db:purge)', { skip }, () => {
   it('en simulation, compte sans rien supprimer', async () => {
     const before = await count('SELECT count(*)::int AS n FROM emprunt');
     const result = await purgeExpiredData({ connectionString: tempDatabase.ownerUrl, dryRun: true });
-    assert.deepEqual(result, { suggestions: 1, loans: 1 });
+    assert.deepEqual(result, { suggestions: 1, wishlists: 1, loans: 1 });
     assert.equal(await count('SELECT count(*)::int AS n FROM emprunt'), before);
     assert.equal(await count('SELECT count(*)::int AS n FROM suggestions WHERE id_suggestion = $1', [old.suggestion]), 1);
   });
@@ -73,17 +81,21 @@ describe('Purge RGPD (npm run db:purge)', { skip }, () => {
   it('supprime seulement ce qui est échu, avec les lignes liées', async () => {
     const loansBefore = await count('SELECT count(*)::int AS n FROM emprunt');
     const suggestionsBefore = await count('SELECT count(*)::int AS n FROM suggestions');
+    const wishlistsBefore = await count('SELECT count(*)::int AS n FROM liste_souhaits');
 
-    assert.deepEqual(await purgeExpiredData({ connectionString: tempDatabase.ownerUrl }), { suggestions: 1, loans: 1 });
+    assert.deepEqual(await purgeExpiredData({ connectionString: tempDatabase.ownerUrl }), { suggestions: 1, wishlists: 1, loans: 1 });
 
     assert.equal(await count('SELECT count(*)::int AS n FROM suggestions'), suggestionsBefore - 1);
     assert.equal(await count('SELECT count(*)::int AS n FROM associer WHERE id_suggestion = $1', [old.suggestion]), 0);
+    // Seule la liste de 13 mois part ; les listes récentes du seed restent.
+    assert.equal(await count('SELECT count(*)::int AS n FROM liste_souhaits'), wishlistsBefore - 1);
+    assert.equal(await count('SELECT count(*)::int AS n FROM souhaite WHERE id_liste = $1', [old.wishlist]), 0);
     assert.equal(await count('SELECT count(*)::int AS n FROM emprunt'), loansBefore - 1);
     assert.equal(await count('SELECT count(*)::int AS n FROM concerne WHERE id_emprunt = $1', [old.closedLoan]), 0);
     assert.equal(await count('SELECT count(*)::int AS n FROM emprunt WHERE id_emprunt = $1', [old.openLoan]), 1, 'emprunt en cours conservé');
   });
 
   it('relancée, ne trouve plus rien (idempotente)', async () => {
-    assert.deepEqual(await purgeExpiredData({ connectionString: tempDatabase.ownerUrl }), { suggestions: 0, loans: 0 });
+    assert.deepEqual(await purgeExpiredData({ connectionString: tempDatabase.ownerUrl }), { suggestions: 0, wishlists: 0, loans: 0 });
   });
 });

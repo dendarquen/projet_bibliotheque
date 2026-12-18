@@ -1505,3 +1505,199 @@ label.required::after {
   color: var(--muted);
   font-size: 0.92rem;
 }
+
+/* --- Listes de souhaits (2026-12-18) ---
+   Page client : recherche à gauche, liste en cours à droite (l'une sous
+   l'autre sur téléphone). Pourquoi deux colonnes sur grand écran : le client
+   voit sa liste grandir à chaque « Ajouter », sans faire défiler la page.
+   Les listes enregistrées reprennent les blocs repliables des recommandations
+   (.reco-entry) : même geste pour ouvrir/fermer dans tout l'espace client. */
+.wish-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.25rem;
+  align-items: start;
+  margin-bottom: 2rem;
+}
+
+.wish-panel > h2 {
+  margin-top: 0;
+}
+
+/* Liste en cours : panneau blanc bordé d'ambre ; elle reste visible pendant
+   le défilement des résultats (sticky), sauf sur téléphone. */
+.wish-draft-panel {
+  position: sticky;
+  top: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--amber-light);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.wish-counter {
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+/* Zone d'annonce : discrète, et sans hauteur quand elle est vide. */
+.wish-announce {
+  margin: 0 0 0.5rem;
+  color: var(--success);
+  font-size: 0.92rem;
+}
+
+.wish-announce:empty {
+  margin: 0;
+}
+
+/* Lignes de livres (résultats, liste en cours, listes enregistrées) : titre et
+   auteurs à gauche, badge et boutons à droite, retour à la ligne si besoin. */
+.wish-results,
+.wish-draft,
+.wish-saved-books {
+  margin: 0;
+  padding: 0;
+}
+
+.wish-results {
+  list-style: none;
+}
+
+.wish-results > li,
+.wish-draft > li,
+.wish-saved-books > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  align-items: center;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.wish-results > li:last-child,
+.wish-draft > li:last-child,
+.wish-saved-books > li:last-child {
+  border-bottom: 0;
+}
+
+/* Listes numérotées : le numéro (rang de préférence) reste visible, en ambre. */
+.wish-draft,
+.wish-saved-books {
+  padding-left: 1.6rem;
+}
+
+.wish-draft > li,
+.wish-saved-books > li {
+  display: list-item;
+}
+
+.wish-draft > li::marker,
+.wish-saved-books > li::marker {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+/* Le contenu d'une ligne numérotée est mis en flex à l'intérieur de <li>
+   (un <li> en flex perdrait son numéro). */
+.wish-draft > li > .wish-book,
+.wish-saved-books > li > .wish-book {
+  display: inline-flex;
+  margin-right: 0.75rem;
+  vertical-align: middle;
+}
+
+.wish-book {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wish-book-title {
+  font-weight: 600;
+}
+
+.wish-book-meta {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.wish-in-list {
+  color: var(--success);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.wish-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.wish-draft-actions button {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.875rem;
+}
+
+/* Livre refusé par le serveur : trait rouge à gauche, en plus du message. */
+.wish-draft > li.wish-draft-refused {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--danger);
+}
+
+.wish-draft-panel > .button-primary {
+  margin: 0.75rem 0 0.5rem;
+}
+
+.wish-saved-books {
+  margin: 0 1rem;
+}
+
+/* Page du bibliothécaire : une carte par liste, l'une sous l'autre. */
+.wish-cards {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wish-card {
+  padding: 0.85rem 1.1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--amber-light);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.wish-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  align-items: baseline;
+  margin-bottom: 0.4rem;
+}
+
+.wish-card-date {
+  font-weight: 700;
+}
+
+.wish-card .wish-saved-books {
+  margin: 0;
+}
+
+@media (max-width: 52rem) {
+  .wish-composer {
+    grid-template-columns: 1fr;
+  }
+
+  .wish-draft-panel {
+    position: static;
+  }
+}

@@ -22,6 +22,7 @@ const PAGES = [
   { pattern: /^\/connexion$/, label: 'Connexion', parent: PATHS.home },
   { pattern: /^\/mon-espace$/, label: 'Mon espace', parent: PATHS.home },
   { pattern: /^\/mon-espace\/recommandations$/, label: 'Mes recommandations', parent: PATHS.clientHome },
+  { pattern: /^\/mon-espace\/souhaits$/, label: 'Ma liste de souhaits', parent: PATHS.clientHome },
   { pattern: /^\/gestion$/, label: 'Gestion', parent: PATHS.home },
   { pattern: /^\/gestion\/livres$/, label: 'Livres', parent: PATHS.librarianHome },
   { pattern: /^\/gestion\/livres\/nouveau$/, label: 'Ajouter un livre', parent: PATHS.librarianBooks },
@@ -33,6 +34,7 @@ const PAGES = [
   { pattern: /^\/gestion\/clients\/[^/]+$/, label: 'Fiche du client', parent: PATHS.librarianClients },
   { pattern: /^\/gestion\/emprunts$/, label: 'Emprunts', parent: PATHS.librarianHome },
   { pattern: /^\/gestion\/emprunts\/nouveau$/, label: 'Enregistrer un emprunt', parent: PATHS.librarianLoans },
+  { pattern: /^\/gestion\/souhaits$/, label: 'Listes de souhaits', parent: PATHS.librarianHome },
 ];
 
 // « /gestion/ » et « /gestion » désignent la même page.

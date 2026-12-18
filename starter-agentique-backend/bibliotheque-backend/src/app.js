@@ -28,6 +28,7 @@ import { catalogRouter } from './routes/catalog.js';
 import { catalogAdminRouter } from './routes/catalogAdmin.js';
 import { clientsLoansRouter } from './routes/clientsLoans.js';
 import { recommendationsRouter } from './routes/recommendations.js';
+import { wishlistsRouter } from './routes/wishlists.js';
 import { createRecommender } from './integrations/openaiClient.js';
 import { createFieldCrypto } from './security/fieldCrypto.js';
 import { healthRouter } from './routes/health.js';
@@ -96,6 +97,8 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
     recommender: options.recommender ?? createRecommender(config.openai),
     aiRateLimiter: aiRateLimiter(options.aiRateLimit),
   }));
+  // Listes de souhaits : rôle client pour les siennes, bibliothécaire pour toutes.
+  app.use('/api', wishlistsRouter);
 
   // Interface (build du frontend), si FRONTEND_DIST_DIR est configuré (jalon 8).
   // Montée APRÈS /api : une adresse /api inconnue reste une erreur JSON

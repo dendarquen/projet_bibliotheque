@@ -46,7 +46,7 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
     tempDatabase = await createTempDatabase();
     assert.deepEqual(tempDatabase.applied, [
       '001_schema_initial.sql', '002_recherche_sans_accents.sql', '003_verrouillage_comptes.sql', '004_resume_livre.sql',
-      '005_style_auteur.sql',
+      '005_style_auteur.sql', '006_listes_souhaits.sql',
     ]);
     ownerUrl = tempDatabase.ownerUrl;
 
@@ -90,7 +90,8 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
         rows.map((row) => row.table_name),
         [
           'associer', 'auteur', 'categorie', 'client', 'compte', 'concerne', 'ecrit', 'emprunt',
-          'exemplaire', 'exemplaire_disponibilite', 'livre', 'livre_disponibilite', 'session', 'suggestions',
+          'exemplaire', 'exemplaire_disponibilite', 'liste_souhaits', 'livre', 'livre_disponibilite', 'session',
+          'souhaite', 'suggestions',
         ],
       );
     });
@@ -327,6 +328,29 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
       const { rowCount } = await appDb.query('SELECT 1 FROM associer WHERE id_suggestion = $1', [suggestion.id_suggestion]);
       assert.equal(rowCount, 0);
     });
+
+    // Listes de souhaits (migration 006) : la base borne la liste à 10 rangs,
+    // refuse deux livres au même rang et un livre inexistant ; supprimer la
+    // liste (purge) emporte ses livres.
+    it('borne une liste de souhaits et emporte ses livres à sa suppression', async () => {
+      const { rows: [list] } = await appDb.query(
+        'INSERT INTO liste_souhaits (id_client) VALUES ($1) RETURNING id_liste, date_heure',
+        [clientId],
+      );
+      assert.ok(list.date_heure instanceof Date, 'date et heure posées par la base');
+      await appDb.query('INSERT INTO souhaite (id_liste, isbn, rang) VALUES ($1, $2, 1)', [list.id_liste, isbn]);
+      await rejectsWithCode(
+        appDb.query('INSERT INTO souhaite (id_liste, isbn, rang) VALUES ($1, $2, 11)', [list.id_liste, '9780000000000']),
+        CHECK_VIOLATION,
+      );
+      await rejectsWithCode(
+        appDb.query('INSERT INTO souhaite (id_liste, isbn, rang) VALUES ($1, $2, 2)', [list.id_liste, '9780000000000']),
+        FOREIGN_KEY_VIOLATION,
+      );
+      await appDb.query('DELETE FROM liste_souhaits WHERE id_liste = $1', [list.id_liste]);
+      const { rowCount } = await appDb.query('SELECT 1 FROM souhaite WHERE id_liste = $1', [list.id_liste]);
+      assert.equal(rowCount, 0);
+    });
   });
 
   it('possède les index utiles aux requêtes et aux règles métier', async () => {
@@ -338,6 +362,9 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
       'emprunt_id_client_idx',
       'livre_id_categorie_idx',
       'session_expire_idx',
+      'liste_souhaits_date_idx',
+      'liste_souhaits_client_date_idx',
+      'souhaite_isbn_idx',
     ]) {
       assert.ok(indexes.includes(expected), `index manquant : ${expected}`);
     }

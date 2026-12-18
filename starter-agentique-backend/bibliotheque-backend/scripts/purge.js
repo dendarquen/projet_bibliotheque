@@ -15,9 +15,10 @@ const dryRun = process.argv.includes('--dry-run');
 
 try {
   const { migrationUrl } = loadMigrationConfig();
-  const { suggestions, loans } = await purgeExpiredData({ connectionString: migrationUrl, dryRun });
+  const { suggestions, wishlists, loans } = await purgeExpiredData({ connectionString: migrationUrl, dryRun });
   console.log(dryRun ? 'Simulation (rien n\'a été supprimé) :' : 'Purge effectuée :');
   console.log(`- suggestions de plus de 12 mois : ${suggestions}`);
+  console.log(`- listes de souhaits de plus de 12 mois : ${wishlists}`);
   console.log(`- emprunts rendus depuis plus de 2 ans : ${loans}`);
 } catch (error) {
   console.error(error.message);

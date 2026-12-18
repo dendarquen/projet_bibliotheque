@@ -84,6 +84,12 @@ Suggestions = (Id_Suggestion INT GENERATED ALWAYS AS IDENTITY,
 Associer    = (#Id_Suggestion, #ISBN,
                PRIMARY KEY (Id_Suggestion, ISBN));
 
+Liste_Souhaits = (Id_Liste UUID, Date_Heure TIMESTAMPTZ, #Id_Client);
+               -- migration 006 (demande du 2026-12-18), ajout au MLD validé
+
+Souhaite    = (#Id_Liste, #ISBN, Rang SMALLINT CHECK 1..10,
+               PRIMARY KEY (Id_Liste, ISBN), UNIQUE (Id_Liste, Rang));
+
 -- Table technique de sessions, gérée par connect-pg-simple (ADR-004)
 Session     = (Sid VARCHAR, Sess JSON, Expire TIMESTAMPTZ);
 ```
@@ -101,6 +107,8 @@ Session     = (Sid VARCHAR, Sess JSON, Expire TIMESTAMPTZ);
 - `Nombre_Demande_Suggestion` : numéro de la demande dans la fenêtre glissante (1 à 3).
 - `Numero_National_Empreinte` : HMAC-SHA-256 du numéro national (clé dérivée de `DATA_ENCRYPTION_KEY`) pour rechercher et garantir l'unicité sans déchiffrer.
 - Suppression d'un client : à définir avec la politique de conservation (ADR-006) — anonymisation plutôt que suppression en cascade des emprunts.
+- `Liste_Souhaits` (migration 006, demande du 2026-12-18) : une ligne par liste **validée** par un client ; `Date_Heure` posée par la base (`DEFAULT now()`) ordonne les listes de tous les clients (index sur `Date_Heure`, et sur `(Id_Client, Date_Heure)` pour l'historique et la limite de 5 listes sur 24 h). Clé UUID exposée par l'API. `RESTRICT` vers `Client` ; purge après 12 mois (ADR-006). Écart au MLD validé.
+- `Souhaite` : livres d'une liste, dans l'ordre du client (`Rang` 1 à 10, unique dans la liste) ; `CASCADE` depuis la liste, `RESTRICT` vers `Livre` (un livre souhaité est retiré, pas supprimé). La disponibilité d'un livre au moment de la validation est vérifiée par l'API (vue `livre_disponibilite`), pas par une contrainte : elle change à chaque prêt.
 - Recherche du catalogue : insensible à la casse et aux accents grâce à l'extension standard `unaccent` (migration 002, décision du 2026-12-15).
 
 ## Calcul du quota de recommandations (F6)
