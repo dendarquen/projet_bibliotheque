@@ -6,7 +6,13 @@
 // Aucune colonne « numéro national » : l'API ne le renvoie jamais en liste.
 // Recherche pendant la frappe (SearchField, URL remplacée et non empilée) ;
 // liste vide : le message propose d'effacer la recherche ou d'inscrire.
+// Pourquoi un numéro de Registre National cherché reste HORS de l'adresse
+// (décision du 2026-12-18) : l'adresse est gardée dans l'historique du
+// navigateur, les favoris et les journaux ; docs/rules/security.md y interdit
+// toute donnée sensible. Ce texte vit donc seulement dans la mémoire de la
+// page ; un nom ou un e-mail reste dans l'adresse (retour à la liste filtrée).
 
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchClients } from '../../api/clientsApi.js';
 import { LoadError } from '../../components/LoadError.jsx';
@@ -15,9 +21,19 @@ import { SearchField } from '../../components/SearchField.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
 import { librarianClientPath, PATHS } from '../../paths.js';
 
+// Vrai pour une recherche qui ressemble à un numéro (des chiffres, aucune
+// lettre ni « @ »). Pourquoi si large : mieux vaut garder hors de l'adresse un
+// texte inoffensif que laisser passer un numéro mal saisi ou partiel.
+function isNumberLike(text) {
+  return /\d/.test(text) && !/[\p{L}@]/u.test(text);
+}
+
 export function ManageClientsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const q = searchParams.get('q') ?? '';
+  // Recherche « numéro » : en mémoire seulement (perdue en quittant la page).
+  const [privateQuery, setPrivateQuery] = useState(null);
+  const urlQuery = searchParams.get('q') ?? '';
+  const q = privateQuery ?? urlQuery;
   const pageParam = Number(searchParams.get('page'));
   const page = Number.isInteger(pageParam) && pageParam >= 1 ? pageParam : 1;
   const clients = useApiData((signal) => fetchClients({ q, page }, { signal }), [q, page]);
@@ -25,8 +41,24 @@ export function ManageClientsPage() {
   // Pendant la frappe, l'adresse est remplacée ; une recherche voulue
   // (Entrée, Effacer, bouton) devient une étape de l'historique.
   function search(text, { commit = true } = {}) {
+    if (isNumberLike(text)) {
+      setPrivateQuery(text);
+      // Adresse sans « q » (ni ancienne page) ; pas d'étape d'historique.
+      setSearchParams({}, { replace: true });
+      return;
+    }
+    setPrivateQuery(null);
     setSearchParams(text ? { q: text } : {}, { replace: !commit });
   }
+
+  // Adresse reçue avec un numéro (ancien favori, lien copié) : le texte passe
+  // en mémoire et l'adresse est nettoyée sans créer d'étape d'historique.
+  useEffect(() => {
+    if (isNumberLike(urlQuery)) {
+      setPrivateQuery(urlQuery);
+      setSearchParams({}, { replace: true });
+    }
+  }, [urlQuery, setSearchParams]);
 
   return (
     <section>
@@ -82,7 +114,7 @@ export function ManageClientsPage() {
             page={clients.data.page}
             pageSize={clients.data.pageSize}
             total={clients.data.total}
-            onPageChange={(next) => setSearchParams({ ...(q && { q }), page: String(next) })}
+            onPageChange={(next) => setSearchParams({ ...(urlQuery && !privateQuery && { q: urlQuery }), page: String(next) })}
           />
         </>
       )}

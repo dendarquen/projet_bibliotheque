@@ -177,9 +177,14 @@ describe("Fil d'Ariane sur chaque page", () => {
     const items = within(nav).getAllByRole('listitem');
     expect(items.map((item) => item.textContent).join(' › ')).toBe(EXPECTED_TRAIL[path]);
     expect(items.at(-1).getAttribute('aria-current')).toBe('page');
-    // Sous le menu, avant le contenu ; plus aucun ancien lien « Retour ».
+    // Sous le menu, avant le contenu.
     expect(nav.compareDocumentPosition(screen.getByRole('main')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.queryAllByRole('link', { name: /^Retour/ })).toHaveLength(0);
+    // Un seul lien « Retour : … » (décision du 2026-12-18), avant le contenu ;
+    // page ouverte directement : il mène à la page parente du fil d'Ariane.
+    const back = screen.getAllByRole('link', { name: /^Retour : / });
+    expect(back).toHaveLength(1);
+    expect(back[0].compareDocumentPosition(screen.getByRole('main')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(back[0].textContent).toBe(`Retour : ${items.at(-2).textContent}`);
   });
 });
 

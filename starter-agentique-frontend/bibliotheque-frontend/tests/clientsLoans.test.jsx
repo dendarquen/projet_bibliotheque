@@ -8,7 +8,7 @@
 
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/httpClient.js';
 import { ClientHomePage } from '../src/pages/ClientHomePage.jsx';
@@ -76,6 +76,22 @@ function renderAt(url) {
   );
 }
 
+// Liste des clients avec l'adresse courante affichée (pour vérifier ce qui y entre).
+function UrlProbe() {
+  const location = useLocation();
+  return <p data-testid="url">{location.pathname + location.search}</p>;
+}
+
+function renderClientsWithUrl(url) {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/gestion/clients" element={<><ManageClientsPage /><UrlProbe /></>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 async function fillClientForm(user, overrides = {}) {
   const values = {
     Nom: 'Nouveau', Prénom: 'Félix', Rue: 'Rue des Essais', Numéro: '7A', 'Code postal': '1050', Commune: 'Ixelles',
@@ -112,6 +128,33 @@ describe('Fiches clients', () => {
     await user.click(screen.getByRole('button', { name: 'Afficher tous les clients' }));
     expect(await screen.findByRole('link', { name: 'Fictive Alice' })).toBeTruthy();
     expect(screen.getByLabelText(/Nom, e-mail ou numéro de Registre National complet/).value).toBe('');
+  });
+
+  it('garde un numéro de Registre National cherché hors de l’adresse ; un nom y reste', async () => {
+    clientsApi.fetchClients.mockResolvedValue(emptyPage);
+    const user = userEvent.setup();
+    const NUMBER = '99.13.20-020.95';
+    renderClientsWithUrl('/gestion/clients');
+    const field = await screen.findByLabelText(/Nom, e-mail ou numéro de Registre National complet/);
+
+    await user.type(field, `${NUMBER}{Enter}`);
+    // La recherche part bien à l'API…
+    await vi.waitFor(() => expect(clientsApi.fetchClients).toHaveBeenLastCalledWith({ q: NUMBER, page: 1 }, expect.anything()));
+    expect(await screen.findByText(`Aucun client ne correspond à « ${NUMBER} ».`)).toBeTruthy();
+    // … mais ni le numéro ni un fragment n'apparaît dans l'adresse.
+    expect(screen.getByTestId('url').textContent).toBe('/gestion/clients');
+
+    await user.clear(field);
+    await user.type(field, 'zorro{Enter}');
+    await vi.waitFor(() => expect(screen.getByTestId('url').textContent).toBe('/gestion/clients?q=zorro'));
+  });
+
+  it('nettoie une adresse reçue avec un numéro (ancien favori) et garde la recherche', async () => {
+    clientsApi.fetchClients.mockResolvedValue(emptyPage);
+    renderClientsWithUrl('/gestion/clients?q=99132002095&page=2');
+    await vi.waitFor(() => expect(screen.getByTestId('url').textContent).toBe('/gestion/clients'));
+    expect(screen.getByLabelText(/Nom, e-mail ou numéro de Registre National complet/).value).toBe('99132002095');
+    expect(clientsApi.fetchClients).toHaveBeenLastCalledWith({ q: '99132002095', page: 1 }, expect.anything());
   });
 
   it('inscrit un client et montre une seule fois le mot de passe provisoire', async () => {

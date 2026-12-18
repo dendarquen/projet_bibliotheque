@@ -39,6 +39,10 @@ const PAGES = [
 const normalize = (pathname) => (pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname);
 const pageOf = (pathname) => PAGES.find((page) => page.pattern.test(normalize(pathname)));
 
+// Vrai si le chemin est une page connue du site. Sert à vérifier toute valeur
+// relue côté navigateur avant de s'en servir (on ne lui fait pas confiance).
+export const isKnownPage = (pathname) => typeof pathname === 'string' && Boolean(pageOf(pathname));
+
 // Adresse inconnue : « Page introuvable », rattachée à l'accueil.
 export const pageLabel = (pathname) => pageOf(pathname)?.label ?? 'Page introuvable';
 export const parentPath = (pathname) => {

@@ -25,3 +25,38 @@ export function formatDateTime(iso, fallback = '—') {
   if (Number.isNaN(date.getTime())) return fallback;
   return new Intl.DateTimeFormat('fr-BE', { dateStyle: 'long', timeStyle: 'short' }).format(date);
 }
+
+// Instant ISO → jour local AAAA-MM-JJ, ou null si la date est illisible.
+// Pourquoi le jour local : deux demandes faites le même soir en Belgique
+// doivent tomber dans le même groupe, même si l'une est déjà « demain » en UTC.
+export function localDayKey(iso) {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('sv-SE');
+}
+
+// Instant ISO → « Aujourd'hui », « Hier » ou « lundi 15 décembre » (l'année
+// n'est ajoutée que si elle diffère de l'année en cours).
+// Pourquoi des mots plutôt qu'une date : « Hier » se lit d'un coup d'œil,
+// sans calcul mental (charge cognitive réduite).
+export function formatDayLabel(iso, now = new Date()) {
+  const key = localDayKey(iso);
+  if (!key) return '—';
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (key === todayIso(now)) return "Aujourd'hui";
+  if (key === todayIso(yesterday)) return 'Hier';
+  const date = new Date(iso);
+  const options = { weekday: 'long', day: 'numeric', month: 'long' };
+  if (date.getFullYear() !== now.getFullYear()) options.year = 'numeric';
+  const label = new Intl.DateTimeFormat('fr-BE', options).format(date);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+// Instant ISO → heure locale à la française, « 9 h 05 ».
+// Pourquoi construite à la main : Intl donne « 09:05 », moins naturel en
+// français courant.
+export function formatTime(iso, fallback = '—') {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return fallback;
+  return `${date.getHours()} h ${String(date.getMinutes()).padStart(2, '0')}`;
+}

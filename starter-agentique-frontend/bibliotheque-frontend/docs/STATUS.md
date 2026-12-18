@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-17 (ergonomie : lots A, B et C)
+Dernière mise à jour : 2026-12-18 (numéro de Registre National hors de l'adresse)
 
 ## En cours
 
@@ -27,6 +27,36 @@ Dernière mise à jour : 2026-12-17 (ergonomie : lots A, B et C)
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Recherche de clients : numéro de Registre National hors de l'adresse (2026-12-18)
+
+- Problème : dans « Gestion → Clients », le texte cherché était recopié dans l'URL (`?q=`), y compris un numéro de Registre National, donc gardé dans l'historique du navigateur, les favoris et les journaux ; contraire à `docs/rules/security.md` (aucune donnée sensible dans l'URL).
+- `ManageClientsPage.jsx` : une recherche « numéro » (des chiffres, ni lettre ni « @ ») reste en mémoire de la page, l'adresse est remplacée par `/gestion/clients` sans étape d'historique ; la pagination n'y ajoute que `page`. Un nom ou un e-mail reste dans l'adresse comme avant. Une adresse reçue avec un numéro (ancien favori) est nettoyée à l'ouverture, la recherche étant conservée.
+- Conséquence voulue : après « Retour » depuis une fiche client, une recherche par numéro n'est pas rétablie (elle n'a été écrite nulle part) ; la liste complète s'affiche.
+- Inchangé (contrat d'API) : la requête `GET /api/clients?q=…` porte toujours le numéro dans sa chaîne de requête, vers le backend seulement ; le journal du backend n'enregistre que `req.path`, sans la chaîne de requête. La faire passer dans un corps de requête demanderait une modification du contrat, à proposer à l'humain si souhaité.
+- Vérifié : `tests/clientsLoans.test.jsx` (numéro absent de l'adresse mais transmis à l'API, nom présent dans l'adresse, adresse avec numéro nettoyée) ; `npm test` 196 réussis / 9 ignorés ; lint et build OK.
+- Non vérifié : dans un navigateur réel avec le backend.
+
+## Lien « Retour » vers la page appelante (2026-12-18)
+
+- Demande de l'humain : toujours pouvoir revenir à la page appelante. Le fil d'Ariane (place dans le site, décision du 2026-12-16) est conservé ; le retour le complète.
+- `components/BackLink.jsx`, placé par `Layout.jsx` dans `.page-nav` avant le fil d'Ariane, sur toutes les pages : « ← Retour : <page appelante> ». Au clic, recule dans l'historique de l'onglet (page retrouvée avec sa recherche et son numéro de page). Une nouvelle recherche sur la même page ne compte pas comme page appelante. Sans page appelante (adresse tapée, favori, nouvel onglet) : lien vers la page parente du fil d'Ariane ; rien sur l'accueil.
+- Après F5 (accord de l'humain du 2026-12-18) : note `bibliothequeRetour = { from, steps }` dans `history.state` de l'entrée courante. Ni localStorage ni sessionStorage ; disparaît avec l'onglet ; seulement un chemin (jamais le texte d'une recherche) ; vérifiée à la relecture (page connue via `isKnownPage`, 1 ≤ steps ≤ 50), sinon repli vers la page parente. Libellés issus de la liste fixe des pages (aucun nom de client ou de livre).
+- L'avertissement « modifications non enregistrées » s'applique à ce lien.
+- `tests/accessibility.test.jsx` : l'ancienne attente « aucun lien Retour » devient « exactement un lien Retour, avant le contenu, vers la page parente ».
+- Vérifié : `tests/BackLink.test.jsx` (11 tests : appelante, recherche restaurée, même page, repli, F5, 5 notes invalides, aucune recherche dans la note ni rien dans le stockage, avertissement de saisie) ; `npm test` 194 réussis / 9 ignorés ; lint et build OK ; Edge 1280 et 420 px sur toutes les pages (API simulée) : 0 problème axe, aucun débordement ; parcours réel dans Edge : recommandations → fiche du livre → F5 → « Retour : Mes recommandations » → retour effectif, `localStorage` et `sessionStorage` vides.
+- Test instable connu (`auth.test.jsx`, « renvoie un visiteur vers la connexion… ») : il échoue aussi SANS le lien de retour (1 fois sur 8, contrôlé en retirant temporairement le composant) ; instabilité antérieure, non corrigée ici.
+- Non vérifié : lecteur d'écran réel ; autres navigateurs qu'Edge.
+- Point de sécurité relevé ici (recherche de clients recopiée dans l'URL) : corrigé, voir la section suivante.
+
+## Historique des recommandations : présentation conviviale (2026-12-18)
+
+- `MyRecommendationsPage.jsx` : livres proposés en petites cartes (titre-lien, auteurs, catégorie en étiquette, disponibilité, justification de l'IA) ; historique groupé par jour (« Aujourd'hui », « Hier », « Lundi 14 décembre »), chaque demande dans un `<details>` repliable dont l'en-tête est « 11 h 14 · 3 livres proposés ». Seule la plus récente (page 1) est ouverte, sauf juste après une demande (ses livres sont déjà affichés au-dessus). Demande vide : fond discret, « Le service n'a rien pu proposer cette fois-ci. », sans alerte. Le numéro de tentative n'est plus affiché.
+- `utils/dates.js` : `localDayKey`, `formatDayLabel`, `formatTime` (jour local, pas UTC).
+- `global.css` : section 13 réécrite (`.reco-grid`, `.reco-card`, `.category-tag`, `.reco-day`, `.reco-entry`) ; `.recommendation-list` et `.recommendation-history` supprimées.
+- API et contrat inchangés.
+- Vérifié : `tests/recommendations.test.jsx` (groupes par jour, en-têtes, ouverture, demande vide, page 2, repli après une demande, libellés de dates) ; `npm test` 183 réussis / 9 ignorés (le test instable connu d'`auth.test.jsx` a échoué une fois puis réussi deux fois) ; lint et build OK ; captures Edge 1280 et 420 px avec API simulée : 0 problème axe, aucun débordement.
+- Non vérifié : avec la vraie API (bloquée tant que le crédit OpenAI est épuisé, voir le STATUS du backend) ; lecteur d'écran réel.
 
 ## Ergonomie : parcours, listes et formulaires (2026-12-17)
 

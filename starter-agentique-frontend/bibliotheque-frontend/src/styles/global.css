@@ -223,11 +223,36 @@ textarea:focus-visible {
 }
 
 /* Fil d'Ariane : même largeur que le contenu, plus discret que le titre. */
-.breadcrumb {
+/* Bandeau sous le menu : lien de retour à gauche, fil d'Ariane à côté (ou
+   dessous sur petit écran, grâce au retour à la ligne). */
+.page-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  align-items: baseline;
   max-width: var(--content-width);
   margin: 0 auto;
   padding: 0.9rem 1.5rem 0;
   font-size: 0.9rem;
+}
+
+.page-nav:empty {
+  display: none;
+}
+
+/* Lien de retour : en gras et précédé d'une flèche, pour être repéré d'un
+   coup d'œil. La flèche est décorative (texte alternatif vide). */
+.back-link {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.back-link::before {
+  content: '← ';
+  content: '← ' / '';
+}
+
+.breadcrumb {
   color: var(--muted);
 }
 
@@ -1072,40 +1097,177 @@ textarea {
 
 /* --- 13. Recommandations IA (jalon 6) --- */
 
-/* Chaque proposition et chaque demande passée sur une carte ; justification
-   en retrait, lisible mais distincte du titre. */
-.recommendation-list,
-.recommendation-history {
-  padding-left: 0;
+/* Livres proposés : petites cartes en grille (autant de colonnes que la
+   largeur le permet, une seule sur mobile). Pourquoi des cartes : titre,
+   auteurs, catégorie et disponibilité se lisent séparément, au lieu d'une
+   longue ligne où tout se mélange. */
+.reco-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
   list-style: none;
 }
 
-.recommendation-list > li,
-.recommendation-history > li {
-  margin-bottom: 0.75rem;
-  padding: 0.9rem 1.1rem;
+.reco-grid > li {
+  display: flex;
+}
+
+.reco-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0.85rem 1rem;
   border: 1px solid var(--border);
+  border-top: 3px solid var(--amber-light);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
 
-.recommendation-history ul {
-  margin: 0.25rem 0 0;
-  padding-left: 1.1rem;
+.reco-card-title {
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.reco-card-title a {
+  text-decoration: none;
+}
+
+.reco-card-title a:hover {
+  text-decoration: underline;
+}
+
+.reco-card-authors {
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* Étiquettes juste sous les auteurs ; sans justification, elles se calent en
+   bas de la carte pour que les cartes d'une même ligne s'alignent. */
+.reco-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0;
+}
+
+.reco-card-tags:last-child {
+  margin-top: auto;
+}
+
+.category-tag {
+  display: inline-block;
+  padding: 0.15rem 0.65rem;
+  border: 1px solid #c9d5e6;
+  border-radius: 999px;
+  background: #eef2f8;
+  color: var(--navy);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .recommendation-reason {
-  margin: 0.35rem 0 0;
+  margin: 0.6rem 0 0;
   padding-left: 0.75rem;
   border-left: 3px solid var(--amber-light);
   color: var(--muted);
   font-style: italic;
 }
 
-.recommendation-history h3 {
-  margin: 0 0 0.25rem;
+/* Historique : un intertitre par jour, puis une demande repliable par ligne. */
+.reco-day {
+  margin-bottom: 1.25rem;
+}
+
+.reco-day-title {
+  margin: 0 0 0.5rem;
+  color: var(--navy);
   font-size: 1rem;
+}
+
+.reco-entry {
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* L'en-tête cliquable : heure à gauche, nombre de livres à droite. La flèche
+   (▸ / ▾) est dessinée en CSS et change selon l'état ouvert/fermé. */
+.reco-entry > summary {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+  list-style: none;
+}
+
+.reco-entry > summary::-webkit-details-marker {
+  display: none;
+}
+
+.reco-entry > summary::before {
+  content: '▸';
+  content: '▸' / '';
+  /* inline-block : sans lui, la rotation ne s'applique pas au pseudo-élément. */
+  display: inline-block;
+  color: var(--amber);
+  font-size: 0.9rem;
+  transition: transform 0.15s;
+}
+
+.reco-entry[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.reco-entry > summary:hover {
+  background: var(--surface-alt);
+}
+
+.reco-entry-time {
+  min-width: 4.5rem;
+  font-weight: 700;
+}
+
+.reco-entry-count {
+  color: var(--muted);
+}
+
+.reco-entry[open] {
+  padding-bottom: 0.9rem;
+}
+
+.reco-entry[open] > summary {
+  margin-bottom: 0.1rem;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.reco-entry > .reco-grid,
+.reco-entry > .reco-entry-note {
+  margin-right: 1rem;
+  margin-left: 1rem;
+}
+
+/* Demande sans résultat : en retrait visuel, sans couleur d'alerte, car le
+   client n'a rien à corriger. */
+.reco-entry-empty {
+  background: var(--surface-alt);
+  box-shadow: none;
+}
+
+.reco-entry-note {
+  margin-top: 0.75rem;
+  margin-bottom: 0;
+  color: var(--muted);
 }
 
 /* --- 14. Pages de gestion des auteurs et des catégories (.manage-page) ---
@@ -1232,7 +1394,7 @@ textarea {
 @media (max-width: 40rem) {
   .site-header,
   .site-main,
-  .breadcrumb {
+  .page-nav {
     padding-left: 1rem;
     padding-right: 1rem;
   }

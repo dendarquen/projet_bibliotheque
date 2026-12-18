@@ -11,12 +11,14 @@
 // page. Pourquoi : dans une application monopage, le navigateur ne recharge
 // rien ; sans cela, un lecteur d'écran n'annonce pas la nouvelle page et le
 // focus clavier reste sur le lien cliqué.
-// Fil d'Ariane sous le menu (Breadcrumb). Pourquoi hors de <main> : le lien
-// d'évitement « Aller au contenu » le saute, comme le reste de la navigation.
+// Lien « Retour : <page appelante> » (BackLink) et fil d'Ariane sous le menu.
+// Pourquoi hors de <main> : le lien d'évitement « Aller au contenu » les saute,
+// comme le reste de la navigation.
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { BackLink } from './BackLink.jsx';
 import { Breadcrumb } from './Breadcrumb.jsx';
 import { ROLES } from '../auth/roles.js';
 import { PATHS } from '../paths.js';
@@ -113,7 +115,11 @@ export function Layout() {
           <AccountArea />
         </nav>
       </header>
-      <Breadcrumb />
+      {/* Retour vers la page appelante, puis place de la page dans le site. */}
+      <div className="page-nav">
+        <BackLink />
+        <Breadcrumb />
+      </div>
       {/* tabIndex={-1} : focalisable par le code (changement de page, lien
           d'évitement) sans devenir un arrêt de la touche Tab. */}
       <main className="site-main" id="contenu" tabIndex={-1} ref={mainRef}>

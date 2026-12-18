@@ -1,7 +1,8 @@
 // Espace client : recommandations de lecture par IA (F6, jalon 6).
 //
 // Comment : affiche le quota (3 demandes sur 24 h glissantes), lance une
-// demande sans double envoi, présente les livres proposés puis l'historique.
+// demande sans double envoi, présente les livres proposés en cartes, puis
+// l'historique groupé par jour, chaque demande étant repliable.
 // Pourquoi le serveur reste seul juge : le bouton désactivé n'est qu'un
 // confort ; c'est l'API qui compte les demandes (AB3, AB5).
 // Pourquoi tout passe par JSX : titres et justifications viennent de l'API et
@@ -16,7 +17,7 @@ import { LoadError } from '../components/LoadError.jsx';
 import { Pagination } from '../components/Pagination.jsx';
 import { useApiData } from '../hooks/useApiData.js';
 import { bookPath } from '../paths.js';
-import { formatDateTime } from '../utils/dates.js';
+import { formatDateTime, formatDayLabel, formatTime, localDayKey } from '../utils/dates.js';
 
 // Messages par code d'erreur du contrat. Pourquoi décider d'après le code et
 // non le texte : le texte du serveur peut évoluer, le code est contractuel.
@@ -47,13 +48,92 @@ function QuotaSummary({ quota }) {
   );
 }
 
-function BookLine({ book }) {
+// Petite carte d'un livre proposé : titre (lien vers la fiche), auteurs,
+// catégorie en étiquette, disponibilité, et justification de l'IA si fournie.
+// Pourquoi un niveau de titre réglable : la carte est sous un h2 (résultat)
+// ou sous un h3 (jour de l'historique) ; la hiérarchie des titres doit rester
+// continue pour les lecteurs d'écran.
+function RecommendedBook({ book, headingLevel }) {
+  const Heading = `h${headingLevel}`;
   return (
-    <>
-      <Link to={bookPath(book.isbn)}>{book.title}</Link>
-      {book.authors.length > 0 && ` — ${book.authors.join(', ')}`} ({book.category}){' '}
-      <AvailabilityBadge available={book.available} />
-    </>
+    <article className="reco-card">
+      <Heading className="reco-card-title">
+        <Link to={bookPath(book.isbn)}>{book.title}</Link>
+      </Heading>
+      <p className="reco-card-authors">{book.authors.length > 0 ? book.authors.join(', ') : 'Auteur inconnu'}</p>
+      <p className="reco-card-tags">
+        <span className="category-tag">{book.category}</span>
+        <AvailabilityBadge available={book.available} />
+      </p>
+      {book.reason && <p className="recommendation-reason">{book.reason}</p>}
+    </article>
+  );
+}
+
+function RecommendedBooks({ books, headingLevel }) {
+  return (
+    <ul className="reco-grid">
+      {books.map((book) => (
+        <li key={book.isbn}>
+          <RecommendedBook book={book} headingLevel={headingLevel} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Regroupe les demandes (déjà triées de la plus récente à la plus ancienne)
+// par jour local. Pourquoi : « Aujourd'hui / Hier / lundi 15 décembre » se
+// parcourt plus vite qu'une suite de dates complètes.
+function groupByDay(items) {
+  const groups = [];
+  for (const entry of items) {
+    const key = localDayKey(entry.createdAt);
+    const last = groups.at(-1);
+    if (last && last.key === key) last.entries.push(entry);
+    else groups.push({ key, label: formatDayLabel(entry.createdAt), entries: [entry] });
+  }
+  return groups;
+}
+
+// Une demande passée, repliable. Pourquoi <details> : élément natif, ouvrable
+// au clavier et annoncé par les lecteurs d'écran, sans code à écrire ; seule
+// la plus récente est ouverte pour garder la page courte.
+function HistoryEntry({ entry, open }) {
+  const count = entry.books.length;
+  return (
+    <details className={`reco-entry${count === 0 ? ' reco-entry-empty' : ''}`} open={open}>
+      <summary>
+        <span className="reco-entry-time">{formatTime(entry.createdAt)}</span>
+        <span className="reco-entry-count">
+          {count === 0 ? 'Aucune proposition' : `${count} livre${count > 1 ? 's' : ''} proposé${count > 1 ? 's' : ''}`}
+        </span>
+      </summary>
+      {count === 0 ? (
+        <p className="reco-entry-note">Le service n'a rien pu proposer cette fois-ci.</p>
+      ) : (
+        <RecommendedBooks books={entry.books} headingLevel={4} />
+      )}
+    </details>
+  );
+}
+
+function RecommendationHistory({ data, openNewest }) {
+  const groups = groupByDay(data.items);
+  // Seule la toute première demande de la première page est ouverte, sauf si
+  // ses livres viennent d'être affichés juste au-dessus (pas de doublon).
+  const newestId = openNewest && data.page === 1 ? data.items[0]?.id : null;
+  return (
+    <div className="reco-history">
+      {groups.map((group) => (
+        <section key={group.key ?? 'inconnu'} className="reco-day" aria-labelledby={`reco-day-${group.key}`}>
+          <h3 id={`reco-day-${group.key}`} className="reco-day-title">{group.label}</h3>
+          {group.entries.map((entry) => (
+            <HistoryEntry key={entry.id} entry={entry} open={entry.id === newestId} />
+          ))}
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -113,14 +193,7 @@ export function MyRecommendationsPage() {
           <p role="status">
             {result.books.length} livre(s) proposé(s). Il vous reste {result.remaining} demande(s) sur 24 heures.
           </p>
-          <ul className="recommendation-list">
-            {result.books.map((book) => (
-              <li key={book.isbn}>
-                <BookLine book={book} />
-                {book.reason && <p className="recommendation-reason">{book.reason}</p>}
-              </li>
-            ))}
-          </ul>
+          <RecommendedBooks books={result.books} headingLevel={3} />
         </section>
       )}
 
@@ -130,26 +203,11 @@ export function MyRecommendationsPage() {
       {history.data && history.data.total === 0 && <p>Aucune demande pour l'instant.</p>}
       {history.data && history.data.total > 0 && (
         <>
-          <ol className="recommendation-history">
-            {history.data.items.map((entry) => (
-              <li key={entry.id}>
-                <h3>
-                  Demande du {formatDateTime(entry.createdAt)} (n° {entry.attempt} sur 3 en 24 heures)
-                </h3>
-                {entry.books.length === 0 ? (
-                  <p>Aucune proposition : le service était indisponible lors de cette demande.</p>
-                ) : (
-                  <ul>
-                    {entry.books.map((book) => (
-                      <li key={book.isbn}>
-                        <BookLine book={book} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ol>
+          <p className="form-note">
+            Cliquez sur une demande pour l'ouvrir ou la refermer. La disponibilité affichée est celle
+            d'aujourd'hui.
+          </p>
+          <RecommendationHistory data={history.data} openNewest={!result} />
           <Pagination page={history.data.page} pageSize={history.data.pageSize} total={history.data.total}
             onPageChange={setHistoryPage} />
         </>
