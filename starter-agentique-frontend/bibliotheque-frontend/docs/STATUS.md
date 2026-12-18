@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-18 (listes de souhaits)
+Dernière mise à jour : 2026-12-18 (remise au client des livres réservés)
 
 ## En cours
 
@@ -27,6 +27,32 @@ Dernière mise à jour : 2026-12-18 (listes de souhaits)
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Remise au client des livres réservés (2026-12-18)
+
+Décisions de l'humain (2026-12-18) : livre par livre ; emprunt daté du jour automatiquement.
+
+- `wishlistsApi.borrowReservation(id)` → `POST /api/reservations/:id/borrow` (corps vide ; contrat mis à jour).
+- Onglet « Réservations en cours » (`ManageWishlistsPage.jsx`) : le lien « Prêter » est remplacé par « Marquer comme emprunté » (confirmation en deux temps « Confirmer l'emprunt »). En cas de succès, un message annonce « Emprunt EMP-… enregistré : « titre », exemplaire n° X, pour Nom ». Un refus du serveur s'affiche. La liste est relue dans tous les cas. L'annulation annonce aussi son succès.
+- `ConfirmButton` : options `variant` (« primary ») et `accessibleName` (nom complet du bouton pour les lecteurs d'écran, ligne par ligne).
+- Sur téléphone (≤ 40rem), le tableau des réservations devient une suite de fiches empilées (CSS seul, intitulés via `data-label`).
+
+Vérifié : `npm test` → 222 réussis, 9 ignorés (un test de `auth.test.jsx` a échoué une fois par lenteur, puis est passé seul et dans la suite complète relancée) ; `npm run lint` OK ; `npm run build` OK ; captures Edge 1280 et 420 px (réservations, confirmation, emprunt enregistré, emprunts) avec axe → 0 problème.
+
+Non vérifié : chaîne réelle avec le backend (migrations 006 et 007 à appliquer), lecteur d'écran réel, autres navigateurs qu'Edge.
+
+## Traitement des listes de souhaits et réservations (2026-12-18)
+
+Décisions de l'humain (2026-12-18) : acter une liste crée des réservations de 7 jours, liste entière, ordre premier arrivé, premier servi ; un exemplaire réservé n'est plus disponible pour les listes suivantes. Contrat d'API mis à jour dans les deux projets.
+
+- `/gestion/souhaits` (`ManageWishlistsPage.jsx`) : onglets « À traiter » (file de la plus ancienne à la plus récente ; bouton « Acter cette liste » sur la seule tête de file ; résultat annoncé ; refus 409 du serveur affiché puis file relue), « Traitées » (résultat par livre, ordre au choix) et « Réservations en cours » (échéance la plus proche d'abord ; « Prêter » mène au nouvel emprunt pour ce client ; « Annuler la réservation » en deux temps). Onglet, ordre et page dans l'adresse (`?onglet=…`), valeurs inconnues ignorées.
+- Espace client (`MyWishlistPage.jsx`) : chaque liste indique « En attente de traitement » ou « Traitée le … » ; chaque livre « Réservé pour vous — exemplaire n°…, jusqu'au … », « Non disponible lors du traitement », ou la fin de la réservation (empruntée, annulée, expirée). Composant commun `src/components/WishOutcome.jsx`.
+- Nouvel emprunt (`NewLoanPage.jsx`) : les copies réservées ne sont pas proposées au choix, mais un livre dont toutes les copies libres sont réservées reste prêtable avec « Premier exemplaire disponible » (l'API prend la copie réservée du client, refuse celle d'un autre). Exemplaires d'un livre (`CopiesManager.jsx`) : mention « (réservé) ».
+- `src/api/wishlistsApi.js` : `processWishlist`, `fetchReservations`, `cancelReservation`, paramètre `status`. Styles « Traitement des listes de souhaits » dans `global.css`.
+
+Vérifié : `npm test` → 220 réussis, 9 ignorés (tests du bibliothécaire réécrits dans `tests/wishlists.test.jsx`, résultat côté client, prêt d'un livre réservé dans `tests/clientsLoans.test.jsx`, onglet réservations dans `tests/accessibility.test.jsx`) ; `npm run lint` sans remarque ; `npm run build` réussi. Dans Edge (API simulée, 1280 et 420 px) : 0 problème axe, aucun débordement.
+
+Non vérifié : parcours avec le backend réel (migrations 006 et 007 à appliquer par l'humain) ; lecteur d'écran réel ; autres navigateurs qu'Edge.
 
 ## Listes de souhaits (2026-12-18)
 

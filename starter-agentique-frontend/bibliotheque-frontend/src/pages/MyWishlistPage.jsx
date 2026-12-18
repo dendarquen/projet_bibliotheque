@@ -31,6 +31,7 @@ import { LoadError } from '../components/LoadError.jsx';
 import { Pagination } from '../components/Pagination.jsx';
 import { SearchField } from '../components/SearchField.jsx';
 import { SuccessPanel } from '../components/SuccessPanel.jsx';
+import { WishOutcome } from '../components/WishOutcome.jsx';
 import { useApiData } from '../hooks/useApiData.js';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard.js';
 import { bookPath, PATHS } from '../paths.js';
@@ -127,14 +128,20 @@ function DraftList({ draft, refused, onMove, onRemove }) {
 }
 
 // Une liste enregistrée, repliable (élément natif <details> : clavier et
-// lecteurs d'écran sans code). Les livres gardent l'ordre du client ; la
-// disponibilité est celle d'aujourd'hui.
+// lecteurs d'écran sans code). Les livres gardent l'ordre du client.
+// En attente : la disponibilité d'aujourd'hui ; une fois la liste actée par la
+// bibliothèque (premier arrivé, premier servi), le résultat de chaque livre :
+// exemplaire réservé (et jusqu'à quand) ou non disponible.
 function SavedWishlist({ wishlist, open }) {
+  const processed = Boolean(wishlist.processedAt);
   return (
     <details className="reco-entry" open={open}>
       <summary>
         <span className="reco-entry-time">{formatDateTime(wishlist.createdAt)}</span>
         <span className="reco-entry-count">{booksCount(wishlist.books.length)}</span>
+        <span className={`wish-state ${processed ? 'wish-state-done' : 'wish-state-waiting'}`}>
+          {processed ? `Traitée le ${formatDateTime(wishlist.processedAt)}` : 'En attente de traitement'}
+        </span>
       </summary>
       <ol className="wish-saved-books">
         {wishlist.books.map((book) => (
@@ -142,8 +149,9 @@ function SavedWishlist({ wishlist, open }) {
             <div className="wish-book">
               <Link to={bookPath(book.isbn)} className="wish-book-title">{book.title}</Link>
               <span className="wish-book-meta">{authorsOf(book)} · {book.category}</span>
+              <WishOutcome book={book} forClient />
             </div>
-            <AvailabilityBadge available={book.available} />
+            {!processed && <AvailabilityBadge available={book.available} />}
           </li>
         ))}
       </ol>
@@ -309,7 +317,8 @@ export function MyWishlistPage() {
       {history.data && history.data.total > 0 && (
         <>
           <p className="form-note">
-            Cliquez sur une liste pour l'ouvrir ou la refermer. La disponibilité affichée est celle d'aujourd'hui.
+            Cliquez sur une liste pour l'ouvrir ou la refermer. La bibliothèque traite les listes dans leur ordre
+            d'arrivée : un livre disponible à ce moment-là vous est réservé 7 jours, à retirer au guichet.
           </p>
           <div className="wish-history">
             {history.data.items.map((wishlist, index) => (

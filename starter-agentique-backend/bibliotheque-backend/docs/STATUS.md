@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-18 (listes de souhaits des clients)
+Dernière mise à jour : 2026-12-18 (remise au client des livres réservés)
 
 ## En cours
 
@@ -14,7 +14,7 @@ Dernière mise à jour : 2026-12-18 (listes de souhaits des clients)
 
 ## À faire
 
-- [ ] **Appliquer la migration 006** sur la base locale : `npm run db:migrate` (puis, si souhaité, `npm run db:seed` pour les listes fictives de Bruno et Emma) — non lancé par l'agent
+- [ ] **Appliquer les migrations 006 et 007** sur la base locale : `npm run db:migrate` (puis, si souhaité, `npm run db:seed` pour les listes fictives de Bruno et Emma) — non lancé par l'agent
 - [ ] Essai réel OpenAI (données fictives) — après la validation RGPD (ADR-006) et le choix de `OPENAI_MODEL`
 - [ ] Suppression des comptes inactifs depuis 3 ans (ADR-006) — nécessite d'abord un mécanisme de notification
 - [ ] Planifier chez l'hébergeur `npm run db:purge` (chaque jour) et `npm run db:backup` (chaque nuit, avec une copie hors serveur) — voir `LIVRAISON.md`
@@ -35,6 +35,32 @@ Dernière mise à jour : 2026-12-18 (listes de souhaits des clients)
 - [x] T5 — `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` : sessions PostgreSQL (`express-session` + `connect-pg-simple`, table `session`), cookie `HttpOnly`/`SameSite=Strict` (`Secure` et préfixe `__Host-` en production), régénération à la connexion, expiration 30 min d'inactivité / 8 h absolue, message 401 unique, temps de réponse égalisé pour un e-mail inconnu, limitation par IP (`express-rate-limit`, 429) et verrouillage par compte en base (5 échecs → 15 min, migration 003) (jalon 3)
 - [x] T6 — `requireAuth` appliqué globalement après les routes publiques (refus par défaut, y compris pour les routes inexistantes), compte relu à chaque requête (compte désactivé → session détruite), `requireRole`, contrôle de l'en-tête `Origin` sur les requêtes modifiantes (jalon 3)
 - [x] Sécurité : `src/security/password.js` (Argon2id, profil OWASP) et `src/security/fieldCrypto.js` (AES-256-GCM + empreinte HMAC-SHA-256, sous-clés dérivées par HKDF)
+
+## Remise au client des livres réservés (2026-12-18)
+
+Décisions de l'humain (2026-12-18) : le bibliothécaire acte officiellement l'emprunt des livres réservés, **livre par livre**, à la **date du jour** (aucune saisie).
+
+- Route `POST /api/reservations/:id/borrow` (bibliothécaire, corps vide) → 201 + ligne d'emprunt ; contrat mis à jour dans les deux projets.
+- `borrowReservation` (`src/services/loanService.js`) : réservation verrouillée (`lockReservation`, `loanRepository.js`), contrôle « en cours », emprunt créé pour le client titulaire avec l'exemplaire réservé et la date de la base, réservation close (`emprunte`), le tout dans une transaction. Livre retiré entre-temps → 409 (déclencheur `concerne_verifier`). Journal : `reservation_borrowed`, sans livre ni client.
+- Menaces : AB21 complété.
+
+Vérifié : `npm test` → 257 tests réussis, 0 échec ; `tests/wishlistProcessing.test.js` (22 tests, dont 6 nouveaux) relancé 3 fois, stable.
+
+Non vérifié : base locale du `.env` (migrations 006 et 007 toujours à appliquer par l'humain).
+
+## Traitement des listes de souhaits et réservations (2026-12-18)
+
+Décisions de l'humain (2026-12-18) : acter une liste crée des **réservations** (le prêt se fait ensuite au guichet) ; une réservation dure **7 jours** puis l'exemplaire est libéré ; une liste est actée **en entier**, automatiquement. Ordre premier arrivé, premier servi ; un exemplaire réservé n'est plus disponible pour les listes suivantes.
+
+- Migration `007_traitement_souhaits.sql` : `liste_souhaits.date_traitement` et `id_compte_traitement`, `souhaite.resultat`, table `reservation` (index unique partiel « une réservation non close par exemplaire »), vue `exemplaire_disponibilite` tenant compte des réservations en cours (colonnes `reserve`, `id_client_reservation`), déclencheurs `reservation_verifier` et `concerne_verifier_reservation`.
+- Routes (contrat mis à jour dans les deux projets) : `GET /api/wishlists?status=…`, `POST /api/wishlists/:id/process`, `GET /api/reservations`, `POST /api/reservations/:id/cancel` ; les listes renvoient `processedAt`, `outcome` et `reservation` par livre, et pour le bibliothécaire `isNext`. Exemplaires : champ `reserved`.
+- Traitement (`src/services/wishlistService.js`) : verrou applicatif (un traitement à la fois), contrôle de la tête de file (409 sinon), clôture des réservations expirées, puis pour chaque livre verrouillage de ses exemplaires et réservation du premier libre ; journal `wishlist_processed` (nombre de réservations seulement).
+- Prêts (`loanRepository.js`, `loanService.js`) : l'exemplaire réservé du client est choisi en priorité et sa réservation close ; un exemplaire réservé pour un autre client est refusé (409). Suppression d'un exemplaire déjà réservé refusée (409).
+- `PG_CHECK_VIOLATION` exporté par `src/db/dbErrors.js`. Menaces : cas d'abus AB21.
+
+Vérifié : `npm test` → 251 tests réussis, 0 échec (base jetable PostgreSQL 19) ; `tests/wishlistProcessing.test.js` (16 tests) relancé 3 fois, stable. Tests existants adaptés : format d'un exemplaire (`reserved`), format d'une liste (`outcome`, `reservation`), tables et index du schéma.
+
+Non vérifié : migrations appliquées sur la base locale du `.env` (laissées à l'humain) ; charge réelle (plusieurs bibliothécaires et guichets simultanés au-delà des tests).
 
 ## Listes de souhaits des clients (2026-12-18)
 

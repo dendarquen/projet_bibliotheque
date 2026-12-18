@@ -6,8 +6,10 @@
 // dans l'ordre choisi (une seule fois malgré un double clic), les refus du
 // serveur (livre devenu indisponible, limite de 5 listes) sont expliqués sans
 // perdre la liste, rien n'est stocké dans le navigateur, et quitter la page
-// avec une liste non validée demande confirmation. Côté bibliothécaire :
-// toutes les listes, ordre choisi dans l'adresse, lien vers la fiche client.
+// avec une liste non validée demande confirmation ; une liste actée montre le
+// résultat de chaque livre. Côté bibliothécaire : file « À traiter » où seule
+// la tête de file peut être actée, refus du serveur affiché, listes traitées
+// avec leur ordre dans l'adresse, réservations annulables.
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -27,6 +29,10 @@ vi.mock('../src/api/wishlistsApi.js', async (importOriginal) => ({
   createWishlist: vi.fn(),
   fetchMyWishlists: vi.fn(),
   fetchAllWishlists: vi.fn(),
+  processWishlist: vi.fn(),
+  fetchReservations: vi.fn(),
+  cancelReservation: vi.fn(),
+  borrowReservation: vi.fn(),
 }));
 
 const catalog = await import('../src/api/catalogApi.js');
@@ -200,36 +206,142 @@ function renderLibrarianPage(url = '/gestion/souhaits') {
   );
 }
 
+const ALICE = { id: '22222222-2222-4222-8222-222222222222', lastName: 'Fictive', firstName: 'Alice' };
+const BRUNO = { id: '22222222-2222-4222-8222-222222222223', lastName: 'Imaginaire', firstName: 'Bruno' };
+const pending = (id, client, isNext, books = [book(1), book(2, { available: false })]) => ({
+  id, createdAt: '2026-12-18T10:00:00Z', processedAt: null, client, isNext,
+  books: books.map((item) => ({ ...item, outcome: null, reservation: null })),
+});
+const listPage = (items, extra = {}) => ({ items, page: 1, pageSize: 10, total: items.length, ...extra });
+
+describe("Ma liste de souhaits : résultat d'une liste actée (client)", () => {
+  it('indique pour chaque livre « réservé pour vous » ou « non disponible »', async () => {
+    const history = {
+      items: [{
+        id: 'w1', createdAt: '2026-12-17T08:00:00Z', processedAt: '2026-12-18T09:00:00Z',
+        books: [
+          { ...book(1), outcome: 'reserved', reservation: { id: 'r1', copyNumber: 2, expiresAt: '2026-12-25T09:00:00Z', status: 'active' } },
+          { ...book(2), outcome: 'not_honored', reservation: null },
+        ],
+      }],
+      page: 1, pageSize: 5, total: 1,
+    };
+    renderClientPage({ history });
+    expect(await screen.findByText(`Traitée le ${formatDateTime('2026-12-18T09:00:00Z')}`)).toBeTruthy();
+    expect(screen.getByText(/Réservé pour vous — exemplaire n° 2, jusqu'au/)).toBeTruthy();
+    expect(screen.getByText('Non disponible lors du traitement')).toBeTruthy();
+  });
+});
+
 describe('Listes de souhaits (bibliothécaire)', () => {
-  const entry = {
-    id: 'w1', createdAt: '2026-12-18T10:00:00Z',
-    client: { id: '22222222-2222-4222-8222-222222222222', lastName: 'Fictive', firstName: 'Alice' },
-    books: [book(1), book(2, { available: false })],
-  };
-
-  it('affiche chaque liste avec sa date, le client (lien vers sa fiche) et ses livres', async () => {
-    api.fetchAllWishlists.mockResolvedValue({ items: [entry], page: 1, pageSize: 10, order: 'newest', total: 1 });
+  it("« À traiter » : file de la plus ancienne à la plus récente, seule la tête peut être actée", async () => {
+    api.fetchAllWishlists.mockResolvedValue(listPage([pending('w1', ALICE, true), pending('w2', BRUNO, false)]));
     renderLibrarianPage();
-    expect(await screen.findByText(formatDateTime(entry.createdAt))).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Alice Fictive' }).getAttribute('href'))
-      .toBe(`/gestion/clients/${entry.client.id}`);
-    expect(screen.getByText('Disponible')).toBeTruthy();
-    expect(screen.getByText('Indisponible')).toBeTruthy();
-    expect(api.fetchAllWishlists).toHaveBeenCalledWith({ order: 'newest', page: 1 }, expect.anything());
+    expect(await screen.findAllByRole('button', { name: 'Acter cette liste' })).toHaveLength(1);
+    expect(api.fetchAllWishlists).toHaveBeenCalledWith({ status: 'pending', order: 'oldest', page: 1 }, expect.anything());
+    const [first] = screen.getAllByRole('article');
+    expect(within(first).getByRole('button', { name: 'Acter cette liste' })).toBeTruthy();
+    expect(within(first).getByRole('link', { name: 'Alice Fictive' }).getAttribute('href')).toBe(`/gestion/clients/${ALICE.id}`);
   });
 
-  it("change l'ordre (plus anciennes d'abord) et le garde dans l'adresse", async () => {
-    api.fetchAllWishlists.mockResolvedValue({ items: [entry], page: 1, pageSize: 10, order: 'newest', total: 1 });
+  it('acte la tête de file, annonce le résultat et relit la file', async () => {
+    api.fetchAllWishlists.mockResolvedValue(listPage([pending('w1', ALICE, true)]));
+    api.processWishlist.mockResolvedValue({
+      wishlist: {
+        ...pending('w1', ALICE, false), processedAt: '2026-12-18T11:00:00Z',
+        books: [
+          { ...book(1), outcome: 'reserved', reservation: { id: 'r1', copyNumber: 1, expiresAt: '2026-12-25T11:00:00Z', status: 'active' } },
+          { ...book(2), outcome: 'not_honored', reservation: null },
+        ],
+      },
+    });
     renderLibrarianPage();
-    await userEvent.selectOptions(await screen.findByLabelText('Ordre'), 'anciennes');
-    expect(api.fetchAllWishlists).toHaveBeenLastCalledWith({ order: 'oldest', page: 1 }, expect.anything());
-    expect(screen.getByTestId('location').textContent).toBe('/gestion/souhaits?ordre=anciennes');
+    await userEvent.click(await screen.findByRole('button', { name: 'Acter cette liste' }));
+    expect(api.processWishlist).toHaveBeenCalledWith('w1');
+    expect(await screen.findByText('Liste de Alice Fictive actée : 1 livre réservé, 1 non honoré.')).toBeTruthy();
+    expect(api.fetchAllWishlists).toHaveBeenCalledTimes(2);
   });
 
-  it("ignore un ordre inconnu glissé dans l'adresse", async () => {
-    api.fetchAllWishlists.mockResolvedValue({ items: [], page: 1, pageSize: 10, order: 'newest', total: 0 });
-    renderLibrarianPage('/gestion/souhaits?ordre=date_heure;DROP&page=abc');
-    expect(await screen.findByText('Aucune liste de souhaits enregistrée.')).toBeTruthy();
-    expect(api.fetchAllWishlists).toHaveBeenCalledWith({ order: 'newest', page: 1 }, expect.anything());
+  it("affiche le refus du serveur (liste prise hors de son tour) et relit la file", async () => {
+    api.fetchAllWishlists.mockResolvedValue(listPage([pending('w1', ALICE, true)]));
+    api.processWishlist.mockRejectedValue(new ApiError({
+      status: 409, code: 'CONFLICT', message: "Une liste plus ancienne attend d'être actée.",
+    }));
+    renderLibrarianPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Acter cette liste' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/plus ancienne attend/);
+    expect(api.fetchAllWishlists).toHaveBeenCalledTimes(2);
+  });
+
+  it("« Traitées » : résultat par livre, ordre gardé dans l'adresse", async () => {
+    api.fetchAllWishlists.mockResolvedValue(listPage([{
+      ...pending('w1', ALICE, false), processedAt: '2026-12-18T11:00:00Z',
+      books: [
+        { ...book(1), outcome: 'reserved', reservation: { id: 'r1', copyNumber: 1, expiresAt: '2026-12-25T11:00:00Z', status: 'borrowed' } },
+        { ...book(2), outcome: 'not_honored', reservation: null },
+      ],
+    }]));
+    renderLibrarianPage('/gestion/souhaits?onglet=traitees');
+    expect(await screen.findByText(/Réservé \(exemplaire n° 1\) — emprunté/)).toBeTruthy();
+    expect(screen.getByText("Non honoré (plus d'exemplaire libre)")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Acter cette liste' })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('Ordre'), 'anciennes');
+    expect(api.fetchAllWishlists).toHaveBeenLastCalledWith({ status: 'processed', order: 'oldest', page: 1 }, expect.anything());
+    expect(screen.getByTestId('location').textContent).toBe('/gestion/souhaits?onglet=traitees&ordre=anciennes');
+  });
+
+  const reservationsPage = () => ({
+    items: [{
+      id: 'r1', reservedAt: '2026-12-18T11:00:00Z', expiresAt: '2026-12-25T11:00:00Z', isbn: book(1).isbn,
+      title: 'Livre fictif 1', copyNumber: 1, client: ALICE,
+    }],
+    page: 1, pageSize: 20, total: 1,
+  });
+
+  it('« Réservations en cours » : annule après confirmation', async () => {
+    api.fetchReservations.mockResolvedValue(reservationsPage());
+    api.cancelReservation.mockResolvedValue(null);
+    renderLibrarianPage('/gestion/souhaits?onglet=reservations');
+    expect(await screen.findByText('n° 1')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler la réservation : « Livre fictif 1 » pour Alice Fictive' }));
+    expect(api.cancelReservation).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: "Confirmer l'annulation" }));
+    expect(api.cancelReservation).toHaveBeenCalledWith('r1');
+    expect(await screen.findByText('Réservation de « Livre fictif 1 » pour Alice Fictive annulée.')).toBeTruthy();
+    expect(api.fetchReservations).toHaveBeenCalledTimes(2);
+  });
+
+  it('« Réservations en cours » : marque comme emprunté après confirmation, sans aucune donnée envoyée', async () => {
+    api.fetchReservations.mockResolvedValue(reservationsPage());
+    api.borrowReservation.mockResolvedValue({
+      loanId: 'l1', number: 'EMP-00000042', client: ALICE, isbn: book(1).isbn, title: 'Livre fictif 1',
+      copyId: 'c1', copyNumber: 1, loanDate: '2026-12-18', returnDate: null,
+    });
+    renderLibrarianPage('/gestion/souhaits?onglet=reservations');
+    await userEvent.click(await screen.findByRole('button', { name: 'Marquer comme emprunté : « Livre fictif 1 » pour Alice Fictive' }));
+    expect(api.borrowReservation).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: "Confirmer l'emprunt" }));
+    expect(api.borrowReservation).toHaveBeenCalledWith('r1');
+    expect(await screen.findByText('Emprunt EMP-00000042 enregistré : « Livre fictif 1 », exemplaire n° 1, pour Alice Fictive.'))
+      .toBeTruthy();
+    expect(api.fetchReservations).toHaveBeenCalledTimes(2);
+  });
+
+  it('« Réservations en cours » : affiche le refus du serveur et relit la liste', async () => {
+    api.fetchReservations.mockResolvedValue(reservationsPage());
+    api.borrowReservation.mockRejectedValue(
+      new ApiError({ status: 409, code: 'CONFLICT', message: "Cette réservation n'est plus en cours (déjà empruntée, annulée ou expirée)." }));
+    renderLibrarianPage('/gestion/souhaits?onglet=reservations');
+    await userEvent.click(await screen.findByRole('button', { name: /^Marquer comme emprunté/ }));
+    await userEvent.click(screen.getByRole('button', { name: "Confirmer l'emprunt" }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/plus en cours/);
+    expect(api.fetchReservations).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignore un onglet, un ordre ou une page inconnus glissés dans l'adresse", async () => {
+    api.fetchAllWishlists.mockResolvedValue(listPage([]));
+    renderLibrarianPage('/gestion/souhaits?onglet=admin&ordre=date_heure;DROP&page=abc');
+    expect(await screen.findByText('Aucune liste en attente.')).toBeTruthy();
+    expect(api.fetchAllWishlists).toHaveBeenCalledWith({ status: 'pending', order: 'oldest', page: 1 }, expect.anything());
   });
 });

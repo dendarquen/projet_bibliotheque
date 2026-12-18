@@ -118,7 +118,7 @@ export async function findBookByIsbn(isbn, db = getPool()) {
 // Exemplaires d'un livre avec leur disponibilité (vue exemplaire_disponibilite).
 export async function findCopiesByIsbn(isbn) {
   const { rows } = await getPool().query(
-    `SELECT id_exemplaire, numero_exemplaire, maison_edition, disponible
+    `SELECT id_exemplaire, numero_exemplaire, maison_edition, disponible, reserve
        FROM exemplaire_disponibilite
       WHERE isbn = $1
       ORDER BY numero_exemplaire`,

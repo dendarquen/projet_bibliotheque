@@ -135,7 +135,10 @@ describe('Listes de souhaits', { skip }, () => {
       assert.deepEqual(created.books.map((book) => book.isbn), [isbnFor(7), isbnFor(1), isbnFor(3)]);
       assert.ok(Math.abs(Date.parse(created.createdAt) - Date.now()) < 60_000, 'date et heure de maintenant');
       const [first] = created.books;
-      assert.deepEqual(Object.keys(first).sort(), ['authors', 'available', 'category', 'isbn', 'title']);
+      assert.deepEqual(Object.keys(first).sort(), ['authors', 'available', 'category', 'isbn', 'outcome', 'reservation', 'title']);
+      // Liste en attente : pas encore actée, aucun résultat.
+      assert.equal(created.processedAt, null);
+      assert.equal(first.outcome, null);
       assert.equal(first.available, true);
       const { rows } = await getPool().query('SELECT isbn, rang FROM souhaite WHERE id_liste = $1 ORDER BY rang', [created.id]);
       assert.deepEqual(rows.map((row) => [row.isbn, row.rang]), [[isbnFor(7), 1], [isbnFor(1), 2], [isbnFor(3), 3]]);

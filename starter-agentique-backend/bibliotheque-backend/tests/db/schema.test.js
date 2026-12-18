@@ -46,7 +46,7 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
     tempDatabase = await createTempDatabase();
     assert.deepEqual(tempDatabase.applied, [
       '001_schema_initial.sql', '002_recherche_sans_accents.sql', '003_verrouillage_comptes.sql', '004_resume_livre.sql',
-      '005_style_auteur.sql', '006_listes_souhaits.sql',
+      '005_style_auteur.sql', '006_listes_souhaits.sql', '007_traitement_souhaits.sql',
     ]);
     ownerUrl = tempDatabase.ownerUrl;
 
@@ -90,8 +90,8 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
         rows.map((row) => row.table_name),
         [
           'associer', 'auteur', 'categorie', 'client', 'compte', 'concerne', 'ecrit', 'emprunt',
-          'exemplaire', 'exemplaire_disponibilite', 'liste_souhaits', 'livre', 'livre_disponibilite', 'session',
-          'souhaite', 'suggestions',
+          'exemplaire', 'exemplaire_disponibilite', 'liste_souhaits', 'livre', 'livre_disponibilite', 'reservation',
+          'session', 'souhaite', 'suggestions',
         ],
       );
     });
@@ -365,6 +365,9 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
       'liste_souhaits_date_idx',
       'liste_souhaits_client_date_idx',
       'souhaite_isbn_idx',
+      'liste_souhaits_en_attente_idx',
+      'reservation_une_en_cours_par_exemplaire',
+      'reservation_client_idx',
     ]) {
       assert.ok(indexes.includes(expected), `index manquant : ${expected}`);
     }

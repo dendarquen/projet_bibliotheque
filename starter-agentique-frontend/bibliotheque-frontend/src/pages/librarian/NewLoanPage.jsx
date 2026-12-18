@@ -74,6 +74,8 @@ function SearchPicker({ id, label, search, describe, onPick }) {
   );
 }
 
+const plural = (count, word) => `${count} ${word}${count > 1 ? 's' : ''}`;
+
 export function NewLoanPage() {
   const [searchParams] = useSearchParams();
   const presetClientId = searchParams.get('client');
@@ -112,12 +114,21 @@ export function NewLoanPage() {
     return () => controller.abort();
   }, [presetClientId]);
 
+  // Copies proposées au choix : les libres. Les réservées sont seulement
+  // comptées (elles ne sont pas « libres », mais l'une peut être celle du client).
+  const availableCopies = copies ? copies.filter((copy) => copy.available) : [];
+  const reservedCount = copies ? copies.filter((copy) => copy.reserved).length : 0;
+  const noCopyAtAll = availableCopies.length === 0 && reservedCount === 0;
+
   async function pickBook(picked) {
     setBook(picked);
     setCopyId('');
     setCopies(null);
     try {
-      setCopies((await fetchCopies(picked.isbn)).items.filter((copy) => copy.available));
+      // Toutes les copies sont gardées : les réservées (liste de souhaits
+      // actée) ne sont pas proposées au choix, mais elles peuvent revenir au
+      // client titulaire (voir plus bas).
+      setCopies((await fetchCopies(picked.isbn)).items);
     } catch (caught) {
       setError(caught);
     }
@@ -229,7 +240,18 @@ export function NewLoanPage() {
         {book && copies && (
           <fieldset>
             <legend>3. Exemplaire</legend>
-            {copies.length === 0 ? (
+            {/* Pourquoi laisser le choix au serveur quand des copies sont
+                réservées : l'écran ne sait pas pour quel client ; l'API prend
+                d'office l'exemplaire réservé du client choisi, et refuse (409)
+                de prêter celui d'un autre client. */}
+            {reservedCount > 0 && (
+              <p className="form-note">
+                {plural(reservedCount, 'exemplaire')} réservé{reservedCount > 1 ? 's' : ''} pour des listes de
+                souhaits. Si ce client a une réservation sur ce livre, laissez « Premier exemplaire disponible » : son
+                exemplaire réservé est pris en priorité.
+              </p>
+            )}
+            {availableCopies.length === 0 && reservedCount === 0 ? (
               <p>Aucun exemplaire de ce livre n'est disponible.</p>
             ) : (
               <div className="form-field">
@@ -237,7 +259,7 @@ export function NewLoanPage() {
                 <select id="loan-copy" value={copyId} onChange={(event) => setCopyId(event.target.value)}
                   {...fieldA11y('loan-copy', fields.copyId)}>
                   <option value="">Premier exemplaire disponible</option>
-                  {copies.map((copy) => (
+                  {availableCopies.map((copy) => (
                     <option key={copy.id} value={copy.id}>
                       n° {copy.copyNumber} — {copy.publisher}
                     </option>
@@ -257,7 +279,7 @@ export function NewLoanPage() {
         </div>
 
         <div className="form-actions">
-          <button type="submit" disabled={pending || !client || !book || copies?.length === 0}>
+          <button type="submit" disabled={pending || !client || !book || (copies && noCopyAtAll)}>
             {pending ? 'Enregistrement…' : "Enregistrer l'emprunt"}
           </button>
           <Link to={PATHS.librarianLoans}>Annuler</Link>

@@ -36,9 +36,20 @@ export const parseWishlistCreate = (body) => parseOrThrow(wishlistCreateSchema, 
 const myWishlistsSchema = z.strictObject(pagination);
 export const parseMyWishlistsQuery = (query) => parseOrThrow(myWishlistsSchema, query, 'Paramètres invalides.');
 
-// order : newest (plus récentes d'abord, par défaut) ou oldest.
+// order : newest (plus récentes d'abord, par défaut) ou oldest ;
+// status : all (par défaut), pending (en attente) ou processed (actées).
 const allWishlistsSchema = z.strictObject({
   ...pagination,
   order: z.enum(['newest', 'oldest'], { error: 'newest ou oldest attendu.' }).default('newest'),
+  status: z.enum(['all', 'pending', 'processed'], { error: 'all, pending ou processed attendu.' }).default('all'),
 });
 export const parseAllWishlistsQuery = (query) => parseOrThrow(allWishlistsSchema, query, 'Paramètres invalides.');
+
+const reservationsSchema = z.strictObject(pagination);
+export const parseReservationsQuery = (query) => parseOrThrow(reservationsSchema, query, 'Paramètres invalides.');
+
+// Identifiant d'URL (liste ou réservation). Pourquoi undefined plutôt qu'une
+// erreur 400 : le contrat répond 404 à un identifiant mal formé, comme pour
+// les clients et les emprunts (on ne distingue pas « mal formé » d'« inconnu »).
+const uuid = z.uuid();
+export const parseIdParam = (raw) => (uuid.safeParse(raw).success ? raw : undefined);

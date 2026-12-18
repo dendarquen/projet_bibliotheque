@@ -215,7 +215,7 @@ export async function editCopy(copyId, copy) {
 // Le schéma ne prévoit pas de « retrait » d'exemplaire : une copie déjà
 // empruntée est conservée pour l'historique (409) ; seule une copie jamais
 // prêtée (saisie par erreur) peut être supprimée.
-const COPY_LOANED = 'Cet exemplaire a déjà été emprunté : il ne peut pas être supprimé.';
+const COPY_LOANED = 'Cet exemplaire a déjà été emprunté ou réservé : il ne peut pas être supprimé.';
 
 export async function removeCopy(copyId) {
   try {

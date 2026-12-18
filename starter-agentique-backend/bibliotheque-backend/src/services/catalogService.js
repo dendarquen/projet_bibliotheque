@@ -29,6 +29,9 @@ export const toCopy = (row) => ({
   copyNumber: row.numero_exemplaire,
   publisher: row.maison_edition,
   available: row.disponible,
+  // Réservé pour un client (liste de souhaits actée, migration 007) : explique
+  // au bibliothécaire pourquoi une copie présente en rayon est indisponible.
+  reserved: row.reserve,
 });
 
 // `retired` n'est exposé qu'au bibliothécaire : pour le public, un livre

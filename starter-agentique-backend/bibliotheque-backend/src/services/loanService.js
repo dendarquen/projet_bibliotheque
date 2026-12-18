@@ -12,6 +12,7 @@ import { withTransaction } from '../db/pool.js';
 import { AppError } from '../errors.js';
 import {
   clientExists,
+  closeReservationOnLoan,
   countLoanLines,
   currentDate,
   findBookState,
@@ -21,13 +22,16 @@ import {
   lockCopyOfBook,
   lockFirstAvailableCopy,
   lockLoanLine,
+  lockReservation,
   setReturnDate,
 } from '../repositories/loanRepository.js';
 
 const PG_CHECK_VIOLATION = '23514';
 const invalid = (fields) => new AppError(400, 'VALIDATION_ERROR', 'Données invalides.', fields);
 const conflict = (message) => new AppError(409, 'CONFLICT', message);
-const NO_COPY = "Aucun exemplaire de ce livre n'est disponible.";
+// Pourquoi « pour ce client » : un exemplaire réservé à un autre client
+// (liste de souhaits actée) ne compte pas comme disponible.
+const NO_COPY = "Aucun exemplaire de ce livre n'est disponible pour ce client.";
 
 // Ligne d'emprunt au format du contrat (vue bibliothécaire).
 function toLine(row) {
@@ -89,14 +93,16 @@ export async function createLoan({ isbn, clientId, loanDate, copyId }) {
 
       let chosenCopyId = copyId;
       if (copyId) {
-        const copy = await lockCopyOfBook(db, { copyId, isbn });
+        const copy = await lockCopyOfBook(db, { copyId, isbn, clientId });
         if (!copy) throw invalid({ copyId: "Cet exemplaire n'appartient pas à ce livre." });
         if (copy.onLoan) throw conflict('Cet exemplaire est déjà emprunté.');
+        if (copy.reservedForOther) throw conflict('Cet exemplaire est réservé pour un autre client.');
       } else {
-        chosenCopyId = await lockFirstAvailableCopy(db, isbn);
+        chosenCopyId = await lockFirstAvailableCopy(db, { isbn, clientId });
         if (!chosenCopyId) throw conflict(NO_COPY);
       }
       const loanId = await insertLoan(db, { clientId, loanDate, copyId: chosenCopyId });
+      await closeReservationOnLoan(db, { copyId: chosenCopyId, clientId });
       return findLoanLine(db, { loanId, copyId: chosenCopyId });
     });
     return toLine(line);
@@ -105,6 +111,38 @@ export async function createLoan({ isbn, clientId, loanDate, copyId }) {
     // entre-temps (trigger concerne_verifier) : refus propre, pas de 500.
     if (isPgError(error, PG_UNIQUE_VIOLATION)) throw conflict('Cet exemplaire est déjà emprunté.');
     if (isPgError(error, PG_CHECK_VIOLATION)) throw conflict('Cet emprunt est impossible pour ce livre.');
+    throw error;
+  }
+}
+
+// Remise au client d'un livre réservé (liste de souhaits actée) : la
+// réservation devient un emprunt officiel (décisions du 2026-12-18 : livre par
+// livre, à la date du jour du serveur). Client et exemplaire sont ceux de la
+// réservation : rien n'est saisi, rien ne peut être détourné vers un autre
+// client. Emprunt créé et réservation close dans la même transaction.
+export async function borrowReservation(reservationId) {
+  // Identifiant mal formé : même réponse qu'un identifiant inconnu.
+  if (!reservationId) throw new AppError(404, 'NOT_FOUND', 'Réservation introuvable.');
+  try {
+    const line = await withTransaction(async (db) => {
+      const reservation = await lockReservation(db, reservationId);
+      if (!reservation) throw new AppError(404, 'NOT_FOUND', 'Réservation introuvable.');
+      if (!reservation.active) {
+        throw conflict("Cette réservation n'est plus en cours (déjà empruntée, annulée ou expirée).");
+      }
+      const { id_exemplaire: copyId, id_client: clientId } = reservation;
+      const loanId = await insertLoan(db, { clientId, loanDate: await currentDate(db), copyId });
+      await closeReservationOnLoan(db, { copyId, clientId });
+      return findLoanLine(db, { loanId, copyId });
+    });
+    return toLine(line);
+  } catch (error) {
+    // Livre retiré depuis la réservation (déclencheur concerne_verifier) ou
+    // exemplaire sorti entre-temps (index unique) : rien n'a été enregistré.
+    if (isPgError(error, PG_CHECK_VIOLATION)) {
+      throw conflict('Ce livre a été retiré du catalogue : il ne peut plus être emprunté. Annulez la réservation.');
+    }
+    if (isPgError(error, PG_UNIQUE_VIOLATION)) throw conflict('Cet exemplaire est déjà emprunté.');
     throw error;
   }
 }

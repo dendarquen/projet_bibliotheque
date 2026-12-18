@@ -31,7 +31,7 @@ export function seedUuid(name) {
 // (id_categorie, id_suggestion, numéros d'emprunt) à zéro pour un résultat
 // identique d'une remise à zéro à l'autre.
 const RESET_SQL = `
-  TRUNCATE souhaite, liste_souhaits, associer, suggestions, concerne, emprunt, compte, exemplaire, ecrit,
+  TRUNCATE reservation, souhaite, liste_souhaits, associer, suggestions, concerne, emprunt, compte, exemplaire, ecrit,
            livre, auteur, categorie, client, session
   RESTART IDENTITY CASCADE`;
 
@@ -200,6 +200,8 @@ async function seedWishlists(db) {
 }
 
 // Résumé affiché à la fin : nombre de lignes par table.
+// Pas de table reservation : le seed ne réserve rien (toutes ses listes de
+// souhaits sont en attente, à acter pendant la démonstration).
 // Pourquoi : permet de constater d'un coup d'œil qu'une relance n'a rien dupliqué.
 export async function countRows(db) {
   const tables = ['categorie', 'auteur', 'livre', 'ecrit', 'exemplaire', 'client', 'compte', 'emprunt', 'concerne', 'suggestions', 'associer', 'liste_souhaits', 'souhaite'];

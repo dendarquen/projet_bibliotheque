@@ -27,34 +27,72 @@ export async function findBookState(db, isbn) {
 }
 
 const OPEN_LOAN = `EXISTS (SELECT 1 FROM concerne c WHERE c.id_exemplaire = x.id_exemplaire AND c.date_retour IS NULL)`;
+// Réservation EN COURS de l'exemplaire pour un AUTRE client que $2 (migration
+// 007) : la copie lui est promise, elle ne peut pas être prêtée à quelqu'un
+// d'autre. Une réservation expirée (7 jours) ne bloque plus rien.
+const RESERVED_FOR_OTHER = `EXISTS (SELECT 1 FROM reservation r
+   WHERE r.id_exemplaire = x.id_exemplaire AND r.date_fin IS NULL
+     AND r.date_expiration > now() AND r.id_client <> $2)`;
 
 // Exemplaire choisi par le bibliothécaire : verrouillé, puis on regarde s'il
 // est sorti. Pourquoi verrouiller d'abord : une seconde demande simultanée sur
 // la même copie attend ici ; quand elle reprend, la vérification (nouvelle
 // requête, donc nouvelle photographie) voit le prêt qui vient d'être validé.
-export async function lockCopyOfBook(db, { copyId, isbn }) {
+export async function lockCopyOfBook(db, { copyId, isbn, clientId }) {
   const { rows: [row] } = await db.query(
     'SELECT id_exemplaire FROM exemplaire x WHERE id_exemplaire = $1 AND isbn = $2 FOR UPDATE',
     [copyId, isbn],
   );
   if (!row) return undefined;
-  const { rows: [state] } = await db.query(`SELECT ${OPEN_LOAN} AS on_loan FROM exemplaire x WHERE id_exemplaire = $1`, [copyId]);
-  return { onLoan: state.on_loan };
+  const { rows: [state] } = await db.query(
+    `SELECT ${OPEN_LOAN} AS on_loan, ${RESERVED_FOR_OTHER} AS reserved_for_other
+       FROM exemplaire x WHERE id_exemplaire = $1`,
+    [copyId, clientId],
+  );
+  return { onLoan: state.on_loan, reservedForOther: state.reserved_for_other };
 }
 
-// Premier exemplaire disponible (plus petit numéro), verrouillé.
+// Premier exemplaire disponible POUR CE CLIENT, verrouillé : d'abord celui
+// qui lui est réservé (liste de souhaits actée), sinon le plus petit numéro
+// libre ; jamais une copie réservée pour un autre client.
 // Pourquoi SKIP LOCKED : deux prêts simultanés du même livre prennent chacun
 // une copie différente au lieu de se bloquer ou de viser la même.
-export async function lockFirstAvailableCopy(db, isbn) {
+export async function lockFirstAvailableCopy(db, { isbn, clientId }) {
   const { rows: [row] } = await db.query(
     `SELECT x.id_exemplaire FROM exemplaire x
-      WHERE x.isbn = $1 AND NOT ${OPEN_LOAN}
-      ORDER BY x.numero_exemplaire
+      WHERE x.isbn = $1 AND NOT ${OPEN_LOAN} AND NOT ${RESERVED_FOR_OTHER}
+      ORDER BY EXISTS (SELECT 1 FROM reservation r
+                        WHERE r.id_exemplaire = x.id_exemplaire AND r.date_fin IS NULL
+                          AND r.date_expiration > now() AND r.id_client = $2) DESC,
+               x.numero_exemplaire
       LIMIT 1
       FOR UPDATE SKIP LOCKED`,
-    [isbn],
+    [isbn, clientId],
   );
   return row?.id_exemplaire;
+}
+
+// Réservation verrouillée, avec son état (demande du 2026-12-18 : remise au
+// client d'un livre réservé). Pourquoi FOR UPDATE : deux clics simultanés sur
+// « Marquer comme emprunté » passent l'un après l'autre ; le second relit la
+// réservation déjà close et est refusé (jamais deux emprunts).
+export async function lockReservation(db, reservationId) {
+  const { rows: [row] } = await db.query(
+    `SELECT id_exemplaire, id_client, (date_fin IS NULL AND date_expiration > now()) AS active
+       FROM reservation WHERE id_reservation = $1 FOR UPDATE`,
+    [reservationId],
+  );
+  return row;
+}
+
+// Le client emprunte l'exemplaire qui lui était réservé : la réservation est
+// close (motif « emprunte »). Sans réservation à son nom, rien ne change.
+export async function closeReservationOnLoan(db, { copyId, clientId }) {
+  await db.query(
+    `UPDATE reservation SET date_fin = now(), motif_fin = 'emprunte'
+      WHERE id_exemplaire = $1 AND id_client = $2 AND date_fin IS NULL AND date_expiration > now()`,
+    [copyId, clientId],
+  );
 }
 
 export async function insertLoan(db, { clientId, loanDate, copyId }) {

@@ -84,11 +84,19 @@ Suggestions = (Id_Suggestion INT GENERATED ALWAYS AS IDENTITY,
 Associer    = (#Id_Suggestion, #ISBN,
                PRIMARY KEY (Id_Suggestion, ISBN));
 
-Liste_Souhaits = (Id_Liste UUID, Date_Heure TIMESTAMPTZ, #Id_Client);
-               -- migration 006 (demande du 2026-12-18), ajout au MLD validé
+Liste_Souhaits = (Id_Liste UUID, Date_Heure TIMESTAMPTZ, #Id_Client,
+               Date_Traitement TIMESTAMPTZ NULL, #Id_Compte_Traitement NULL);
+               -- migration 006 (demande du 2026-12-18) ; traitement : migration 007
 
 Souhaite    = (#Id_Liste, #ISBN, Rang SMALLINT CHECK 1..10,
+               Resultat VARCHAR(12) NULL CHECK IN ('reserve','non_honore'),
                PRIMARY KEY (Id_Liste, ISBN), UNIQUE (Id_Liste, Rang));
+
+Reservation = (Id_Reservation UUID, #Id_Exemplaire, #Id_Client, #(Id_Liste, ISBN),
+               Date_Reservation TIMESTAMPTZ, Date_Expiration TIMESTAMPTZ (+7 jours),
+               Date_Fin TIMESTAMPTZ NULL, Motif_Fin VARCHAR(10) NULL
+               CHECK IN ('emprunte','annule','expire'));
+               -- migration 007 (demande du 2026-12-18), ajout au MLD validé
 
 -- Table technique de sessions, gérée par connect-pg-simple (ADR-004)
 Session     = (Sid VARCHAR, Sess JSON, Expire TIMESTAMPTZ);
@@ -109,6 +117,9 @@ Session     = (Sid VARCHAR, Sess JSON, Expire TIMESTAMPTZ);
 - Suppression d'un client : à définir avec la politique de conservation (ADR-006) — anonymisation plutôt que suppression en cascade des emprunts.
 - `Liste_Souhaits` (migration 006, demande du 2026-12-18) : une ligne par liste **validée** par un client ; `Date_Heure` posée par la base (`DEFAULT now()`) ordonne les listes de tous les clients (index sur `Date_Heure`, et sur `(Id_Client, Date_Heure)` pour l'historique et la limite de 5 listes sur 24 h). Clé UUID exposée par l'API. `RESTRICT` vers `Client` ; purge après 12 mois (ADR-006). Écart au MLD validé.
 - `Souhaite` : livres d'une liste, dans l'ordre du client (`Rang` 1 à 10, unique dans la liste) ; `CASCADE` depuis la liste, `RESTRICT` vers `Livre` (un livre souhaité est retiré, pas supprimé). La disponibilité d'un livre au moment de la validation est vérifiée par l'API (vue `livre_disponibilite`), pas par une contrainte : elle change à chaque prêt.
+- Traitement des listes (migration 007, demande du 2026-12-18) : `Date_Traitement` et `Id_Compte_Traitement` vides = liste en attente, tous deux remplis = liste actée (contrainte `liste_traitement_coherent`) ; index partiel sur les listes en attente (file premier arrivé, premier servi). `Souhaite.Resultat` : `NULL` tant que la liste n'est pas actée.
+- `Reservation` : un exemplaire mis de côté 7 jours pour un client, issu d'une ligne `Souhaite` (`CASCADE` depuis elle, `RESTRICT` vers `Exemplaire` et `Client`). Une réservation est **en cours** si `Date_Fin` est vide et `Date_Expiration` non dépassée (aucune tâche planifiée nécessaire). Au plus une réservation non close par exemplaire (index unique partiel `reservation_une_en_cours_par_exemplaire`) ; les réservations expirées sont closes (motif `expire`) avant chaque traitement. Déclencheurs : pas de réservation d'un exemplaire prêté ou d'un livre retiré (`reservation_verifier`) ; pas de prêt d'un exemplaire réservé pour un autre client (`concerne_verifier_reservation`).
+- Vue `exemplaire_disponibilite` (migration 007) : un exemplaire réservé n'est plus `disponible` ; colonnes ajoutées `reserve` et `id_client_reservation`. `livre_disponibilite` en hérite.
 - Recherche du catalogue : insensible à la casse et aux accents grâce à l'extension standard `unaccent` (migration 002, décision du 2026-12-15).
 
 ## Calcul du quota de recommandations (F6)

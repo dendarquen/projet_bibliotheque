@@ -295,6 +295,28 @@ describe('Emprunts', () => {
     expect(screen.getByLabelText('Titre ou auteur du livre').value).toBe('');
   });
 
+  it("seul exemplaire réservé (liste de souhaits) : le prêt reste possible, le serveur prend la copie réservée du client", async () => {
+    clientsApi.fetchClients.mockResolvedValue({ items: [{ id: CLIENT_ID, lastName: 'Fictive', firstName: 'Alice', email: ALICE.email, city: 'Bruxelles' }], page: 1, pageSize: 10, total: 1 });
+    catalogApi.fetchBooks.mockResolvedValue({ items: [{ isbn: OPEN_LINE.isbn, title: 'Les Jardins de brume', category: 'Roman', authors: [], available: false }], page: 1, pageSize: 10, total: 1 });
+    adminApi.fetchCopies.mockResolvedValue({ items: [
+      { id: OPEN_LINE.copyId, copyNumber: 2, publisher: 'Éditions Fictives', available: false, reserved: true },
+    ] });
+    loansApi.createLoan.mockResolvedValue(OPEN_LINE);
+    const user = userEvent.setup();
+    renderAt('/gestion/emprunts/nouveau');
+
+    await user.type(screen.getByLabelText('Nom, e-mail ou numéro de Registre National du client'), 'alice{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Choisir Fictive Alice' }));
+    await user.type(screen.getByLabelText('Titre ou auteur du livre'), 'brume{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Choisir Les Jardins de brume (indisponible)' }));
+
+    expect(await screen.findByText(/1 exemplaire réservé pour des listes de souhaits/)).toBeTruthy();
+    // La copie réservée n'est pas proposée au choix : seul « premier disponible ».
+    expect(within(screen.getByLabelText('Exemplaire')).getAllByRole('option')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: "Enregistrer l'emprunt" }));
+    expect(loansApi.createLoan).toHaveBeenCalledWith({ isbn: OPEN_LINE.isbn, clientId: CLIENT_ID, loanDate: todayIso() });
+  });
+
   it('reprend le client transmis dans l’adresse (depuis sa fiche) sans le rechercher', async () => {
     clientsApi.fetchClient.mockResolvedValue(ALICE);
     renderAt(`/gestion/emprunts/nouveau?client=${CLIENT_ID}`);

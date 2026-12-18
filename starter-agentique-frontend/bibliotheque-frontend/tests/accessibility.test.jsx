@@ -64,13 +64,23 @@ vi.mock('../src/api/recommendationsApi.js', async (importOriginal) => ({
     items: [{ id: 1, createdAt: '2026-12-15T10:00:00Z', attempt: 1, books: [BOOK] }], page: 1, pageSize: 5, total: 1,
   })),
 }));
-const WISHLIST = { id: '55555555-5555-4555-8555-555555555555', createdAt: '2026-12-18T10:00:00Z', books: [BOOK] };
+const WISHLIST = {
+  id: '55555555-5555-4555-8555-555555555555', createdAt: '2026-12-18T10:00:00Z', processedAt: null,
+  books: [{ ...BOOK, outcome: null, reservation: null }],
+};
 vi.mock('../src/api/wishlistsApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   fetchMyWishlists: vi.fn(async () => ({ items: [WISHLIST], page: 1, pageSize: 5, total: 1 })),
   fetchAllWishlists: vi.fn(async () => ({
-    items: [{ ...WISHLIST, client: { id: CLIENT.id, lastName: 'Fictive', firstName: 'Alice' } }],
-    page: 1, pageSize: 10, order: 'newest', total: 1,
+    items: [{ ...WISHLIST, client: { id: CLIENT.id, lastName: 'Fictive', firstName: 'Alice' }, isNext: true }],
+    page: 1, pageSize: 10, status: 'pending', order: 'oldest', total: 1,
+  })),
+  fetchReservations: vi.fn(async () => ({
+    items: [{
+      id: '66666666-6666-4666-8666-666666666666', reservedAt: '2026-12-18T10:00:00Z', expiresAt: '2026-12-25T10:00:00Z',
+      isbn: BOOK.isbn, title: BOOK.title, copyNumber: 1, client: { id: CLIENT.id, lastName: 'Fictive', firstName: 'Alice' },
+    }],
+    page: 1, pageSize: 20, total: 1,
   })),
 }));
 vi.mock('../src/api/errorReporter.js', () => ({ reportError: vi.fn() }));
@@ -129,6 +139,7 @@ const ROUTES = [
   [`/gestion/clients/${CLIENT.id}`, 'bibliothecaire', 'Alice Fictive'],
   ['/gestion/emprunts', 'bibliothecaire', /Emprunts/],
   ['/gestion/souhaits', 'bibliothecaire', 'Listes de souhaits'],
+  ['/gestion/souhaits?onglet=reservations', 'bibliothecaire', 'Listes de souhaits'],
   ['/gestion/emprunts/nouveau', 'bibliothecaire', /emprunt/i],
 ];
 
@@ -171,6 +182,7 @@ const EXPECTED_TRAIL = {
   '/gestion/emprunts': 'Accueil › Gestion › Emprunts',
   '/gestion/emprunts/nouveau': 'Accueil › Gestion › Emprunts › Enregistrer un emprunt',
   '/gestion/souhaits': 'Accueil › Gestion › Listes de souhaits',
+  '/gestion/souhaits?onglet=reservations': 'Accueil › Gestion › Listes de souhaits',
 };
 
 describe("Fil d'Ariane sur chaque page", () => {

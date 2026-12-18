@@ -12,6 +12,9 @@ export const PG_FOREIGN_KEY_VIOLATION = '23503';
 // code distinct : depuis PostgreSQL 18, RESTRICT renvoie 23001 (et non plus
 // 23503 comme NO ACTION) ; les deux doivent devenir un 409 (vérifié sur 19).
 export const PG_RESTRICT_VIOLATION = '23001';
+// Refus d'un déclencheur de contrôle (check_violation), ex. exemplaire réservé
+// pour un autre client (migration 007).
+export const PG_CHECK_VIOLATION = '23514';
 
 export function isPgError(error, code) {
   return error?.code === code;

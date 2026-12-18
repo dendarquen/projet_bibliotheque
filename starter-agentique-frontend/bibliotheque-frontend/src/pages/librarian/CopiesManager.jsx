@@ -136,6 +136,9 @@ export function CopiesManager({ isbn, retired, onChange }) {
                   <td>{copy.publisher}</td>
                   <td>
                     <AvailabilityBadge available={copy.available} />
+                    {/* Pourquoi le préciser : une copie réservée est en rayon mais
+                        promise à un client (liste de souhaits actée). */}
+                    {copy.reserved && <span className="wish-book-meta"> (réservé)</span>}
                   </td>
                   <td className="inline-actions">
                     <button type="button" onClick={() => setEditingId(copy.id)}>

@@ -1701,3 +1701,127 @@ label.required::after {
     position: static;
   }
 }
+
+/* --- Traitement des listes de souhaits (2026-12-18) ---
+   Onglets de la page du bibliothécaire : boutons côte à côte, l'onglet actif
+   (aria-pressed) en bleu nuit plein ; l'état est aussi annoncé par aria-pressed,
+   pas seulement par la couleur. */
+.wish-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+}
+
+.wish-tabs button[aria-pressed='true'] {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Tête de file : liste à acter maintenant, bordure ambre plus marquée. */
+.wish-card-next {
+  border-left-color: var(--amber);
+  border-left-width: 6px;
+}
+
+.wish-card-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  align-items: center;
+  margin: 0.75rem 0 0;
+}
+
+/* Résultat d'un livre : texte coloré ET explicite (« Réservé », « Non
+   honoré ») ; la couleur n'est qu'un repère supplémentaire. */
+.wish-outcome {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.wish-outcome-yes {
+  color: var(--success);
+}
+
+.wish-outcome-no {
+  color: var(--danger);
+}
+
+.wish-outcome-ended {
+  color: var(--muted);
+}
+
+/* État d'une liste dans l'espace client, à droite de l'en-tête repliable. */
+.wish-state {
+  margin-left: auto;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.wish-state-waiting {
+  color: var(--muted);
+}
+
+.wish-state-done {
+  color: var(--success);
+}
+
+@media (max-width: 40rem) {
+  .reco-entry > summary {
+    flex-wrap: wrap;
+  }
+
+  .wish-state {
+    margin-left: 0;
+  }
+}
+
+/* Remise au client (2026-12-18) : les deux actions d'une réservation, l'une
+   sous l'autre dans la cellule (la colonne reste étroite, même sur téléphone). */
+.wish-reservation-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-items: flex-start;
+}
+
+/* Sur téléphone, le tableau des réservations (5 colonnes + 2 boutons) coupait
+   les mots lettre par lettre : chaque réservation devient une fiche empilée.
+   L'intitulé de colonne est répété devant chaque valeur (attribut data-label,
+   texte fixe écrit dans le code), pour que la fiche reste lisible seule. */
+@media (max-width: 40rem) {
+  .wish-reservations thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wish-reservations,
+  .wish-reservations caption,
+  .wish-reservations tbody,
+  .wish-reservations tr,
+  .wish-reservations td {
+    display: block;
+  }
+  .wish-reservations tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .wish-reservations td {
+    border: 0;
+    padding: 0.2rem 0.75rem;
+  }
+  .wish-reservations td[data-label]::before {
+    content: attr(data-label) " : ";
+    font-weight: 600;
+  }
+  .wish-reservations td.wish-reservation-actions {
+    padding-top: 0.5rem;
+  }
+  .wish-reservations caption {
+    padding: 0.6rem 0.75rem 0;
+  }
+}

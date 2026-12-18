@@ -172,8 +172,14 @@ export async function updateCopy(db, copyId, { copyNumber, publisher }) {
   );
 }
 
+// Un exemplaire déjà emprunté ou réservé (migration 007) garde son
+// historique : il ne peut pas être supprimé.
 export async function copyHasLoans(db, copyId) {
-  const { rows: [row] } = await db.query('SELECT EXISTS (SELECT 1 FROM concerne WHERE id_exemplaire = $1) AS loaned', [copyId]);
+  const { rows: [row] } = await db.query(
+    `SELECT EXISTS (SELECT 1 FROM concerne WHERE id_exemplaire = $1)
+         OR EXISTS (SELECT 1 FROM reservation WHERE id_exemplaire = $1) AS loaned`,
+    [copyId],
+  );
   return row.loaned;
 }
 
@@ -184,7 +190,7 @@ export async function deleteCopy(db, copyId) {
 // Une copie relue avec sa disponibilité (après création ou modification).
 export async function findCopy(db, copyId) {
   const { rows: [row] } = await db.query(
-    `SELECT id_exemplaire, numero_exemplaire, maison_edition, disponible
+    `SELECT id_exemplaire, numero_exemplaire, maison_edition, disponible, reserve
        FROM exemplaire_disponibilite WHERE id_exemplaire = $1`,
     [copyId],
   );

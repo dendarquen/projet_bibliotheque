@@ -313,7 +313,7 @@ describe('Gestion du catalogue (bibliothécaire)', { skip }, () => {
     it('ajoute des exemplaires et met à jour la disponibilité', async () => {
       const created = await librarian().post(`/api/books/${NEW_ISBN_13}/copies`, { copyNumber: 3, publisher: 'Éditions Fictives' });
       assert.equal(created.status, 201);
-      assert.deepEqual(Object.keys(created.body).sort(), ['available', 'copyNumber', 'id', 'publisher']);
+      assert.deepEqual(Object.keys(created.body).sort(), ['available', 'copyNumber', 'id', 'publisher', 'reserved']);
       assert.equal(created.body.available, true);
       copyId = created.body.id;
       const detail = (await request(app).get(`/api/books/${NEW_ISBN_13}`)).body;
