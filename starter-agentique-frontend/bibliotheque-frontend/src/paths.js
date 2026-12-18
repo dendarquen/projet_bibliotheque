@@ -33,3 +33,8 @@ export const authorPath = (id) => `${PATHS.catalog}/auteurs/${encodeURIComponent
 export const bookPath = (isbn) => `${PATHS.catalog}/${encodeURIComponent(isbn)}`;
 export const librarianBookPath = (isbn) => `${PATHS.librarianBooks}/${encodeURIComponent(isbn)}`;
 export const librarianClientPath = (id) => `${PATHS.librarianClients}/${encodeURIComponent(id)}`;
+// Nouvel emprunt avec le client déjà choisi (depuis sa fiche ou après son
+// inscription). Pourquoi un paramètre d'URL : le lien reste valable si on
+// recharge la page, et le formulaire relit le client auprès de l'API.
+export const newLoanForClientPath = (clientId) =>
+  `${PATHS.librarianNewLoan}?client=${encodeURIComponent(clientId)}`;

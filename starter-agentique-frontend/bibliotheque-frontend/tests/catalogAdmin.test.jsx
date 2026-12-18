@@ -151,6 +151,18 @@ describe('Liste de gestion', () => {
     expect(within(rows[1]).getByText('En service')).toBeTruthy();
     expect(catalog.fetchBooks).toHaveBeenCalledWith(expect.objectContaining({ includeRetired: true }), expect.anything());
   });
+
+  it('sans résultat, propose « Afficher tous les livres » et « Ajouter un livre »', async () => {
+    catalog.fetchBooks.mockResolvedValue({ items: [], page: 1, pageSize: 10, total: 0 });
+    const user = userEvent.setup();
+    renderRoutes('/gestion/livres?q=introuvable');
+
+    expect(await screen.findByText('Aucun livre ne correspond à « introuvable ».')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Ajouter un livre' }).length).toBe(2);
+    await user.click(screen.getByRole('button', { name: 'Afficher tous les livres' }));
+    expect(catalog.fetchBooks).toHaveBeenLastCalledWith(expect.objectContaining({ q: '' }), expect.anything());
+  });
 });
 
 describe('Création d’un livre', () => {
@@ -168,6 +180,54 @@ describe('Création d’un livre', () => {
     expect(document.getElementById(isbnField.getAttribute('aria-describedby')).textContent).toBe('ISBN invalide.');
     expect(screen.getByLabelText('Catégorie').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText('Titre').getAttribute('aria-invalid')).toBeNull();
+    // Le curseur est placé sur le premier champ à corriger.
+    expect(document.activeElement).toBe(isbnField);
+  });
+
+  it('marque les champs obligatoires d’un astérisque expliqué en tête du formulaire', async () => {
+    renderRoutes('/gestion/livres/nouveau');
+    const title = await screen.findByLabelText('Titre');
+    expect(document.querySelector('label[for="book-title"]').className).toBe('required');
+    expect(title.required).toBe(true);
+    expect(document.querySelector('label[for="book-summary"]').className).toBe('');
+    expect(screen.getByText("Les champs marqués d'un astérisque (*) sont obligatoires.")).toBeTruthy();
+  });
+
+  it('avertit avant de quitter avec une saisie non enregistrée, et reste si on refuse', async () => {
+    catalog.fetchBooks.mockResolvedValue({ items: [], page: 1, pageSize: 10, total: 0 });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const user = userEvent.setup();
+    renderRoutes('/gestion/livres/nouveau');
+
+    await user.type(await screen.findByLabelText('Titre'), 'Brouillon');
+    // Fermer ou recharger l'onglet : avertissement du navigateur demandé.
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+
+    await user.click(screen.getByRole('link', { name: 'Annuler' }));
+    expect(confirm).toHaveBeenCalledWith('Des modifications ne sont pas enregistrées. Quitter cette page quand même ?');
+    expect(screen.getByLabelText('Titre').value).toBe('Brouillon');
+
+    confirm.mockReturnValue(true);
+    await user.click(screen.getByRole('link', { name: 'Annuler' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Livres' })).toBeTruthy();
+    confirm.mockRestore();
+  });
+
+  it('quitte sans avertissement quand rien n’a été saisi', async () => {
+    catalog.fetchBooks.mockResolvedValue({ items: [], page: 1, pageSize: 10, total: 0 });
+    const confirm = vi.spyOn(window, 'confirm');
+    const user = userEvent.setup();
+    renderRoutes('/gestion/livres/nouveau');
+
+    await user.click(await screen.findByRole('link', { name: 'Annuler' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Livres' })).toBeTruthy();
+    expect(confirm).not.toHaveBeenCalled();
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+    confirm.mockRestore();
   });
 
   it('envoie ISBN, titre, catégorie et auteurs choisis, puis ouvre la fiche du livre', async () => {

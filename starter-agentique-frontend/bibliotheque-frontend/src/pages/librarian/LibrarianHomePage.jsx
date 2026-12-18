@@ -1,31 +1,69 @@
 // Accueil de l'espace bibliothécaire (protégé par RequireRole).
-// Pourquoi une page d'entrée : elle regroupe les outils de gestion ; les
-// clients et emprunts (jalon 5) s'ajoutent au catalogue (jalon 4).
+//
+// Comment : en haut, les actions du comptoir (prêter, enregistrer un retour,
+// inscrire, ajouter un livre) ; dessous, les rubriques, chacune avec une
+// phrase qui dit ce qu'on y fait.
+// Pourquoi : les tâches les plus fréquentes sont à un clic dès l'arrivée ; la
+// description évite de deviner dans quelle rubrique se trouve une action.
 
 import { Link } from 'react-router-dom';
 import { PATHS } from '../../paths.js';
+
+const QUICK_ACTIONS = [
+  { to: PATHS.librarianNewLoan, label: 'Prêter un livre' },
+  // Les retours se font dans la liste des emprunts en cours (une ligne = un exemplaire).
+  { to: PATHS.librarianLoans, label: 'Enregistrer un retour' },
+  { to: PATHS.librarianNewClient, label: 'Inscrire un client' },
+  { to: PATHS.librarianNewBook, label: 'Ajouter un livre' },
+];
+
+const SECTIONS = [
+  { to: PATHS.librarianLoans, label: 'Emprunts et retours', description: 'Emprunts en cours ou terminés, retours.' },
+  { to: PATHS.librarianClients, label: 'Clients', description: 'Rechercher, inscrire, consulter une fiche.' },
+  { to: PATHS.librarianBooks, label: 'Livres et exemplaires', description: 'Catalogue, exemplaires, retrait.' },
+  { to: PATHS.librarianAuthors, label: 'Auteurs', description: "Noms et styles d'écriture." },
+  { to: PATHS.librarianCategories, label: 'Catégories', description: 'Classement des livres.' },
+];
 
 export function LibrarianHomePage() {
   return (
     <section>
       <h1>Gestion</h1>
-      <ul className="link-list">
-        <li>
-          <Link to={PATHS.librarianLoans}>Emprunts et retours</Link>
-        </li>
-        <li>
-          <Link to={PATHS.librarianClients}>Clients</Link>
-        </li>
-        <li>
-          <Link to={PATHS.librarianBooks}>Livres et exemplaires</Link>
-        </li>
-        <li>
-          <Link to={PATHS.librarianAuthors}>Auteurs</Link>
-        </li>
-        <li>
-          <Link to={PATHS.librarianCategories}>Catégories</Link>
-        </li>
-      </ul>
+
+      <section aria-labelledby="quick-actions-title" className="quick-actions">
+        <h2 id="quick-actions-title">Actions rapides</h2>
+        <ul>
+          {QUICK_ACTIONS.map((action) => (
+            <li key={action.label}>
+              <Link to={action.to} className="button-link">
+                {action.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="sections-title">
+        <h2 id="sections-title">Rubriques</h2>
+        <ul className="link-list">
+          {SECTIONS.map((section, index) => (
+            <li key={section.to}>
+              {/* Nom du lien = la rubrique seule ; la phrase est lue en complément
+                  (aria-describedby) : les listes de liens restent courtes à l'écoute. */}
+              <Link
+                to={section.to}
+                aria-labelledby={`section-${index}-title`}
+                aria-describedby={`section-${index}-description`}
+              >
+                <span className="link-text">
+                  <span id={`section-${index}-title`} className="link-title">{section.label}</span>
+                  <span id={`section-${index}-description`} className="link-description">{section.description}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </section>
   );
 }

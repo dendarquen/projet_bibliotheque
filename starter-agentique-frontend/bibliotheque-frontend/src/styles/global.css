@@ -306,14 +306,16 @@ button:hover:not(:disabled) {
 
 /* Bouton qui valide un formulaire = action principale : ambre, texte blanc
    (contraste 5:1). */
-button[type='submit'] {
+button[type='submit'],
+button.button-primary {
   border-color: var(--amber);
   background: var(--amber);
   color: #ffffff;
   font-weight: 600;
 }
 
-button[type='submit']:hover:not(:disabled) {
+button[type='submit']:hover:not(:disabled),
+button.button-primary:hover:not(:disabled) {
   border-color: var(--amber-dark);
   background: var(--amber-dark);
 }
@@ -484,6 +486,44 @@ legend {
   gap: 0.5rem;
 }
 
+/* Boutons de fin de formulaire (« Enregistrer », « Annuler ») sur une ligne :
+   l'action principale à gauche, là où l'œil termine la saisie. */
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* Résumé d'une fiche (client…) : carte blanche, libellés discrets au-dessus
+   des valeurs, en grille ; les actions du comptoir juste dessous. */
+.summary-card {
+  margin-bottom: 1.75rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.summary-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.9rem 1.5rem;
+  margin: 0 0 1.25rem;
+}
+
+.summary-list dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.summary-list dd {
+  margin: 0.1rem 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 /* Barre de recherche : bandeau blanc, champs et bouton alignés au centre. */
 .catalog-search {
   display: flex;
@@ -524,26 +564,27 @@ legend {
   color: var(--success);
 }
 
-/* Confirmation après l'ajout d'un livre : bandeau de succès, puis les trois
-   suites possibles côte à côte (empilées sur mobile). Le texte reste en
-   couleur normale pour la lisibilité ; seul le titre porte la couleur. */
-.created-book {
+/* Encadré « Et ensuite ? » après une création (SuccessPanel) : bandeau de
+   succès, puis les suites possibles côte à côte (empilées sur mobile). Le
+   texte reste en couleur normale pour la lisibilité ; seul le titre porte la
+   couleur. */
+.success-panel {
   margin-bottom: 1.25rem;
   color: var(--text);
   font-weight: 400;
 }
 
-.created-book h2 {
+.success-panel h2 {
   margin: 0 0 0.35rem;
   font-size: 1.15rem;
   color: var(--success);
 }
 
-.created-book p {
+.success-panel p {
   margin: 0 0 0.75rem;
 }
 
-.created-book-actions {
+.success-panel-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
@@ -862,6 +903,34 @@ textarea {
   border-color: var(--navy);
   box-shadow: var(--shadow-hover);
   color: var(--navy);
+}
+
+/* Tuile avec titre + phrase d'explication (accueil Gestion) : la phrase,
+   plus discrète, dit ce qu'on trouve dans la rubrique. */
+.link-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.link-description {
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 400;
+}
+
+/* Actions du comptoir : boutons côte à côte, en tête de l'accueil Gestion. */
+.quick-actions {
+  margin-bottom: 1.75rem;
+}
+
+.quick-actions ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* --- 11. Connexion --- */
@@ -1235,4 +1304,42 @@ textarea {
   *::after {
     transition: none !important;
   }
+}
+
+/* --- Listes vides (lot B, 2026-12-17) ---
+   Message « Aucun résultat » dans un cadre pointillé, suivi des actions
+   utiles (effacer la recherche, créer) : l'écran dit quoi faire ensuite. */
+.empty-state {
+  margin: 1rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.empty-state p {
+  margin: 0 0 0.5rem;
+}
+
+.empty-state p:last-child {
+  margin-bottom: 0;
+}
+
+/* --- Formulaires (lot C, 2026-12-17) --- */
+
+/* Astérisque des champs obligatoires : en CSS pour ne pas entrer dans le nom
+   du champ ; « / '' » le retire de la lecture vocale (l'attribut required dit
+   déjà « obligatoire »). Première déclaration : repli pour les navigateurs
+   qui ignorent ce texte alternatif. */
+label.required::after {
+  content: ' *';
+  content: ' *' / '';
+  color: var(--danger);
+}
+
+/* Note qui explique l'astérisque, discrète, en tête de formulaire. */
+.form-note {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.92rem;
 }

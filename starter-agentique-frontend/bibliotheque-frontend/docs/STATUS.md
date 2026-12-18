@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-17 (après l'ajout d'un livre : formulaire vidé et trois choix)
+Dernière mise à jour : 2026-12-17 (ergonomie : lots A, B et C)
 
 ## En cours
 
@@ -27,6 +27,27 @@ Dernière mise à jour : 2026-12-17 (après l'ajout d'un livre : formulaire vid�
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Ergonomie : parcours, listes et formulaires (2026-12-17)
+
+Audit des pages (captures + lecture des parcours), puis trois lots validés par l'humain. Frontend seul ; API et contrat inchangés.
+
+- **Lot A — parcours du bibliothécaire**
+  - `components/SuccessPanel.jsx` : encadré commun « Et ensuite ? » après une création (focus sur le titre, première action mise en avant) ; utilisé pour les livres, les clients et les emprunts.
+  - `LibrarianHomePage.jsx` : « Actions rapides » (Prêter un livre, Enregistrer un retour, Inscrire un client, Ajouter un livre) + rubriques décrites (description liée par `aria-describedby`, nom du lien inchangé).
+  - `ClientFormPage.jsx` : fiche = résumé (e-mail, adresse, Registre National masqué, date d'inscription), « Prêter un livre à ce client », « Modifier les coordonnées » (formulaire à la demande, `aria-expanded`, Annuler rend le focus), puis les emprunts. Après inscription : mot de passe provisoire + suites (prêter, fiche, inscrire un autre, liste).
+  - `NewLoanPage.jsx` : `?client=<id>` (`newLoanForClientPath` dans `paths.js`) préremplit le client (relu par `GET /api/clients/:id`, 404 signalé) ; après l'emprunt : autre livre pour ce client, sa fiche, autre client, tous les emprunts.
+- **Lot B — listes et recherches**
+  - `components/SearchField.jsx` : recherche pendant la frappe (400 ms), Entrée immédiate, bouton « Effacer » (curseur replacé) ; pendant la frappe l'URL est remplacée, une recherche voulue (Entrée, Effacer) ajoute une étape d'historique. Utilisé : catalogue, livres, clients, auteurs (bouton nommé « Afficher tous les auteurs »), recherches client/livre de l'emprunt.
+  - `Pagination.jsx` : masquée s'il n'y a qu'une page.
+  - Listes vides avec actions : livres (« Afficher tous les livres », « Ajouter un livre »), clients (« Afficher tous les clients », « Inscrire un client »), catalogue (« Afficher tout le catalogue »).
+- **Lot C — formulaires**
+  - `FormField.jsx` : astérisque CSS sur les libellés des champs `required` (hors du nom accessible), `RequiredNote`, `focusFirstInvalid`.
+  - `hooks/useUnsavedChangesGuard.js` : avertissement à la fermeture/au rechargement de l'onglet et au clic sur un lien interne si la saisie n'est pas enregistrée (BrowserRouter : `useBlocker` indisponible). Branché sur les formulaires livre, client et emprunt.
+  - « Annuler » : création/modification d'un livre, inscription d'un client (liens vers la liste), emprunt (vers les emprunts), modification d'un client (bouton).
+- Tests : `catalogAdmin.test.jsx`, `clientsLoans.test.jsx`, `CatalogPage.test.jsx` (nouveaux parcours, focus, avertissement accepté/refusé, absence d'avertissement sans saisie, listes vides, pagination masquée).
+- Vérifié : `npm test` 179 réussis, 9 ignorés ; `npm run lint` ; `npm run build` ; captures Edge 1280 et 420 px (Gestion, fiche client, emprunt avec client prérempli, listes, formulaires) avec API simulée : 0 problème axe, pas de débordement.
+- Non vérifié : parcours réels contre l'API et la base ; tests e2e Playwright (`npm run test:e2e`, demandent le backend) ; lecteur d'écran réel. Limite connue : le bouton Précédent du navigateur n'est pas intercepté par l'avertissement de saisie non enregistrée.
 
 ## Après l'ajout d'un livre : formulaire vidé et trois choix (2026-12-17)
 

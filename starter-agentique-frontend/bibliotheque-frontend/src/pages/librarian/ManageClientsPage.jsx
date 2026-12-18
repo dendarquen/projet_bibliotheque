@@ -4,11 +4,14 @@
 // par empreinte, sans déchiffrer ; un fragment de numéro ne trouve rien (il
 // n'y a pas de recherche « contient » sur une donnée chiffrée).
 // Aucune colonne « numéro national » : l'API ne le renvoie jamais en liste.
+// Recherche pendant la frappe (SearchField, URL remplacée et non empilée) ;
+// liste vide : le message propose d'effacer la recherche ou d'inscrire.
 
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchClients } from '../../api/clientsApi.js';
 import { LoadError } from '../../components/LoadError.jsx';
 import { Pagination } from '../../components/Pagination.jsx';
+import { SearchField } from '../../components/SearchField.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
 import { librarianClientPath, PATHS } from '../../paths.js';
 
@@ -19,10 +22,10 @@ export function ManageClientsPage() {
   const page = Number.isInteger(pageParam) && pageParam >= 1 ? pageParam : 1;
   const clients = useApiData((signal) => fetchClients({ q, page }, { signal }), [q, page]);
 
-  function search(event) {
-    event.preventDefault();
-    const text = String(new FormData(event.currentTarget).get('q') ?? '').trim();
-    setSearchParams(text ? { q: text } : {});
+  // Pendant la frappe, l'adresse est remplacée ; une recherche voulue
+  // (Entrée, Effacer, bouton) devient une étape de l'historique.
+  function search(text, { commit = true } = {}) {
+    setSearchParams(text ? { q: text } : {}, { replace: !commit });
   }
 
   return (
@@ -32,14 +35,25 @@ export function ManageClientsPage() {
         {/* « button-link » : présentation de bouton pour l'action principale de la page (style seulement). */}
         <Link to={PATHS.librarianNewClient} className="button-link">Inscrire un client</Link>
       </p>
-      <form className="catalog-search" role="search" onSubmit={search} key={q}>
-        <label htmlFor="clients-q">Nom, e-mail ou numéro de Registre National complet</label>
-        <input id="clients-q" name="q" type="search" maxLength={100} defaultValue={q} autoComplete="off" />
-        <button type="submit">Rechercher</button>
-      </form>
+      <div className="catalog-search" role="search">
+        <SearchField id="clients-q" label="Nom, e-mail ou numéro de Registre National complet" value={q} onSearch={search} />
+      </div>
       {clients.status === 'error' && <LoadError error={clients.error} onRetry={clients.reload} />}
       {clients.status === 'loading' && !clients.data && <p role="status">Chargement des clients…</p>}
-      {clients.data && (
+      {clients.data && clients.data.total === 0 && (
+        <div className="empty-state" role="status">
+          <p>{q ? `Aucun client ne correspond à « ${q} ».` : 'Aucun client inscrit.'}</p>
+          <p className="inline-actions">
+            {q && (
+              <button type="button" onClick={() => search('')}>
+                Afficher tous les clients
+              </button>
+            )}
+            <Link to={PATHS.librarianNewClient}>Inscrire un client</Link>
+          </p>
+        </div>
+      )}
+      {clients.data && clients.data.total > 0 && (
         <>
           <table className="data-table">
             <caption>{clients.data.total} client(s)</caption>

@@ -16,6 +16,7 @@ import { ClientFormPage } from '../src/pages/librarian/ClientFormPage.jsx';
 import { ManageClientsPage } from '../src/pages/librarian/ManageClientsPage.jsx';
 import { ManageLoansPage } from '../src/pages/librarian/ManageLoansPage.jsx';
 import { NewLoanPage } from '../src/pages/librarian/NewLoanPage.jsx';
+import { LibrarianHomePage } from '../src/pages/librarian/LibrarianHomePage.jsx';
 import { formatDate, todayIso } from '../src/utils/dates.js';
 
 vi.mock('../src/api/clientsApi.js', () => ({
@@ -69,6 +70,7 @@ function renderAt(url) {
         <Route path="/gestion/clients/:id" element={<ClientFormPage />} />
         <Route path="/gestion/emprunts" element={<ManageLoansPage />} />
         <Route path="/gestion/emprunts/nouveau" element={<NewLoanPage />} />
+        <Route path="/gestion" element={<LibrarianHomePage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -92,6 +94,24 @@ describe('Fiches clients', () => {
     renderAt('/gestion/clients');
     expect(await screen.findByRole('link', { name: 'Fictive Alice' })).toBeTruthy();
     expect(screen.queryByText(/national/i, { selector: 'th' })).toBeNull();
+    // Une seule page : pas de pagination inutile.
+    expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+  });
+
+  it('cherche pendant la frappe ; sans résultat, propose de tout afficher ou d’inscrire', async () => {
+    clientsApi.fetchClients.mockImplementation(async ({ q }) =>
+      q ? emptyPage : { items: [{ id: CLIENT_ID, lastName: 'Fictive', firstName: 'Alice', email: ALICE.email, city: 'Bruxelles' }], page: 1, pageSize: 20, total: 1 });
+    const user = userEvent.setup();
+    renderAt('/gestion/clients');
+    await screen.findByRole('link', { name: 'Fictive Alice' });
+
+    await user.type(screen.getByLabelText(/Nom, e-mail ou numéro de Registre National complet/), 'zorro');
+    expect(await screen.findByText('Aucun client ne correspond à « zorro ».')).toBeTruthy();
+    // En haut de page et dans le message : l'action reste sous les yeux.
+    expect(screen.getAllByRole('link', { name: 'Inscrire un client' }).length).toBe(2);
+    await user.click(screen.getByRole('button', { name: 'Afficher tous les clients' }));
+    expect(await screen.findByRole('link', { name: 'Fictive Alice' })).toBeTruthy();
+    expect(screen.getByLabelText(/Nom, e-mail ou numéro de Registre National complet/).value).toBe('');
   });
 
   it('inscrit un client et montre une seule fois le mot de passe provisoire', async () => {
@@ -109,6 +129,18 @@ describe('Fiches clients', () => {
     expect(screen.getByText(/ne sera plus jamais affiché/)).toBeTruthy();
     // Rien n'est gardé dans le navigateur.
     expect(localStorage.length + sessionStorage.length).toBe(0);
+
+    // Encadré « Et ensuite ? » : focus sur la confirmation, suites proposées.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Client inscrit' }));
+    expect(screen.getByRole('link', { name: 'Prêter un livre à ce client' }).getAttribute('href'))
+      .toBe(`/gestion/emprunts/nouveau?client=${CLIENT_ID}`);
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche du client' }).getAttribute('href')).toBe(`/gestion/clients/${CLIENT_ID}`);
+    expect(screen.getByRole('link', { name: 'Retour à la liste des clients' }).getAttribute('href')).toBe('/gestion/clients');
+
+    // « Inscrire un autre client » : formulaire vierge, mot de passe effacé de l'écran.
+    await user.click(screen.getByRole('button', { name: 'Inscrire un autre client' }));
+    expect(screen.queryByText('MotDePasseProvisoireFictif')).toBeNull();
+    expect(screen.getByLabelText('Nom', { exact: true }).value).toBe('');
   });
 
   it("affiche les erreurs de l'API sous chaque champ, numéro national compris", async () => {
@@ -124,8 +156,41 @@ describe('Fiches clients', () => {
 
     const nationalField = await screen.findByLabelText(/Numéro de Registre National/);
     expect(nationalField.getAttribute('aria-invalid')).toBe('true');
+    // Premier champ refusé (dans l'ordre du formulaire) : le curseur y va.
+    expect(document.activeElement).toBe(nationalField);
     expect(screen.getByLabelText('Code postal').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText('Commune').getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('montre la fiche en résumé, ses emprunts et « Prêter un livre à ce client », sans formulaire ouvert', async () => {
+    clientsApi.fetchClient.mockResolvedValue(ALICE);
+    loansApi.fetchLoans.mockResolvedValue(emptyPage);
+    renderAt(`/gestion/clients/${CLIENT_ID}`);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Alice Fictive' })).toBeTruthy();
+    expect(screen.getByText('Rue des Tilleuls 12, 1000 Bruxelles')).toBeTruthy();
+    expect(screen.getByText('••••••••-105')).toBeTruthy();
+    expect(screen.getByText(ALICE.email)).toBeTruthy();
+    expect(screen.queryByLabelText('Nom', { exact: true })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Modifier les coordonnées' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('link', { name: 'Prêter un livre à ce client' }).getAttribute('href'))
+      .toBe(`/gestion/emprunts/nouveau?client=${CLIENT_ID}`);
+    expect(screen.getByRole('heading', { name: 'Emprunts du client' })).toBeTruthy();
+  });
+
+  it('« Annuler » referme la modification sans rien envoyer et rend le focus au bouton', async () => {
+    clientsApi.fetchClient.mockResolvedValue(ALICE);
+    loansApi.fetchLoans.mockResolvedValue(emptyPage);
+    const user = userEvent.setup();
+    renderAt(`/gestion/clients/${CLIENT_ID}`);
+
+    const toggle = await screen.findByRole('button', { name: 'Modifier les coordonnées' });
+    await user.click(toggle);
+    await user.clear(screen.getByLabelText('Commune'));
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByLabelText('Commune')).toBeNull();
+    expect(clientsApi.updateClient).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(document.activeElement).toBe(toggle));
   });
 
   it("en modification, montre le numéro masqué et ne l'envoie pas si le champ reste vide", async () => {
@@ -135,6 +200,7 @@ describe('Fiches clients', () => {
     const user = userEvent.setup();
     renderAt(`/gestion/clients/${CLIENT_ID}`);
 
+    await user.click(await screen.findByRole('button', { name: 'Modifier les coordonnées' }));
     const nationalField = await screen.findByLabelText(/Nouveau numéro de Registre National \(actuel : ••••••••-105/);
     expect(nationalField.value).toBe('');
     await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }));
@@ -143,6 +209,8 @@ describe('Fiches clients', () => {
     expect(sent).not.toHaveProperty('nationalNumber');
     expect(sent).toMatchObject({ lastName: 'Fictive', email: ALICE.email });
     expect(await screen.findByText('Modifications enregistrées.')).toBeTruthy();
+    // Enregistré : le formulaire se referme, la fiche résumée reste affichée.
+    expect(screen.queryByLabelText('Commune')).toBeNull();
     expect(loansApi.fetchLoans).toHaveBeenCalledWith(expect.objectContaining({ clientId: CLIENT_ID }), expect.anything());
   });
 });
@@ -173,7 +241,33 @@ describe('Emprunts', () => {
     await user.click(screen.getByRole('button', { name: "Enregistrer l'emprunt" }));
 
     expect(loansApi.createLoan).toHaveBeenCalledWith({ isbn: OPEN_LINE.isbn, clientId: CLIENT_ID, loanDate: todayIso(), copyId: OPEN_LINE.copyId });
-    expect((await screen.findByRole('status')).textContent).toMatch(/EMP-000009/);
+    expect(await screen.findByText(/Emprunt EMP-000009 : « Les Jardins de brume », exemplaire n° 2, pour Alice Fictive/)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Emprunt enregistré' }));
+    expect(screen.getByRole('link', { name: 'Voir la fiche du client' }).getAttribute('href')).toBe(`/gestion/clients/${CLIENT_ID}`);
+    expect(screen.getByRole('link', { name: 'Voir tous les emprunts' }).getAttribute('href')).toBe('/gestion/emprunts');
+
+    // « Prêter un autre livre à ce client » : client gardé, livre à rechoisir.
+    await user.click(screen.getByRole('button', { name: 'Prêter un autre livre à ce client' }));
+    expect(screen.getByText(/Fictive Alice/)).toBeTruthy();
+    expect(screen.getByLabelText('Titre ou auteur du livre').value).toBe('');
+  });
+
+  it('reprend le client transmis dans l’adresse (depuis sa fiche) sans le rechercher', async () => {
+    clientsApi.fetchClient.mockResolvedValue(ALICE);
+    renderAt(`/gestion/emprunts/nouveau?client=${CLIENT_ID}`);
+
+    expect(await screen.findByText(/Fictive Alice \(alice\.fictive@example\.test\)/)).toBeTruthy();
+    expect(clientsApi.fetchClient).toHaveBeenCalledWith(CLIENT_ID, expect.anything());
+    expect(screen.queryByLabelText('Nom, e-mail ou numéro de Registre National du client')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Changer de client' })).toBeTruthy();
+  });
+
+  it('signale un client de l’adresse introuvable et propose la recherche', async () => {
+    clientsApi.fetchClient.mockRejectedValue(new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Introuvable.' }));
+    renderAt(`/gestion/emprunts/nouveau?client=${CLIENT_ID}`);
+
+    expect(await screen.findByText('Client introuvable : recherchez-le ci-dessous.')).toBeTruthy();
+    expect(screen.getByLabelText('Nom, e-mail ou numéro de Registre National du client')).toBeTruthy();
   });
 
   it("affiche le refus de l'API quand l'exemplaire vient d'être emprunté (409)", async () => {
@@ -210,6 +304,43 @@ describe('Emprunts', () => {
     await user.click(submit);
     expect(loansApi.returnLoanLine).toHaveBeenLastCalledWith(OPEN_LINE.loanId, OPEN_LINE.copyId, todayIso());
     expect(loansApi.fetchLoans).toHaveBeenCalledTimes(2); // liste rechargée après le retour
+  });
+});
+
+describe('Formulaire d’emprunt : sortie', () => {
+  it('« Annuler » ramène aux emprunts ; un livre choisi déclenche l’avertissement', async () => {
+    catalogApi.fetchBooks.mockResolvedValue({ items: [{ isbn: OPEN_LINE.isbn, title: 'Les Jardins de brume', category: 'Roman', authors: [], available: true }], page: 1, pageSize: 10, total: 1 });
+    adminApi.fetchCopies.mockResolvedValue({ items: [] });
+    loansApi.fetchLoans.mockResolvedValue(emptyPage);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const user = userEvent.setup();
+    renderAt('/gestion/emprunts/nouveau');
+
+    expect(screen.getByRole('link', { name: 'Annuler' }).getAttribute('href')).toBe('/gestion/emprunts');
+    await user.type(screen.getByLabelText('Titre ou auteur du livre'), 'brume{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Choisir Les Jardins de brume (disponible)' }));
+    await user.click(screen.getByRole('link', { name: 'Annuler' }));
+    expect(confirm).toHaveBeenCalled();
+    expect(screen.getByRole('heading', { level: 1, name: 'Enregistrer un emprunt' })).toBeTruthy();
+    confirm.mockRestore();
+  });
+});
+
+describe('Accueil Gestion', () => {
+  it('propose les actions du comptoir et des rubriques décrites', () => {
+    renderAt('/gestion');
+    const quick = within(screen.getByRole('region', { name: 'Actions rapides' }));
+    expect(quick.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Prêter un livre', '/gestion/emprunts/nouveau'],
+      ['Enregistrer un retour', '/gestion/emprunts'],
+      ['Inscrire un client', '/gestion/clients/nouveau'],
+      ['Ajouter un livre', '/gestion/livres/nouveau'],
+    ]);
+    // Nom court pour la rubrique, phrase lue en description.
+    const clients = screen.getByRole('link', { name: 'Clients' });
+    expect(clients.getAttribute('href')).toBe('/gestion/clients');
+    expect(document.getElementById(clients.getAttribute('aria-describedby')).textContent)
+      .toBe('Rechercher, inscrire, consulter une fiche.');
   });
 });
 

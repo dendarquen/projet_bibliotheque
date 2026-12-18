@@ -1,9 +1,12 @@
 // Navigation entre les pages d'une liste paginée (format du contrat d'API).
 // Pourquoi des boutons désactivés aux extrémités plutôt que masqués : la mise
 // en page ne « saute » pas, et le lecteur d'écran annonce qu'ils sont inactifs.
+// Pourquoi rien du tout s'il n'y a qu'une page (décision du 2026-12-17) :
+// « Page 1 sur 1 » et deux boutons inactifs n'apportent rien et encombrent.
 
 export function Pagination({ page, pageSize, total, onPageChange }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (totalPages <= 1 && page <= 1) return null;
 
   return (
     <nav className="pagination" aria-label="Pagination">

@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-17 (exemplaires créés avec un nouveau livre)
+Dernière mise à jour : 2026-12-18 (journal : raison précise d'un refus d'OpenAI)
 
 ## En cours
 
@@ -34,6 +34,13 @@ Dernière mise à jour : 2026-12-17 (exemplaires créés avec un nouveau livre)
 - [x] T5 — `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` : sessions PostgreSQL (`express-session` + `connect-pg-simple`, table `session`), cookie `HttpOnly`/`SameSite=Strict` (`Secure` et préfixe `__Host-` en production), régénération à la connexion, expiration 30 min d'inactivité / 8 h absolue, message 401 unique, temps de réponse égalisé pour un e-mail inconnu, limitation par IP (`express-rate-limit`, 429) et verrouillage par compte en base (5 échecs → 15 min, migration 003) (jalon 3)
 - [x] T6 — `requireAuth` appliqué globalement après les routes publiques (refus par défaut, y compris pour les routes inexistantes), compte relu à chaque requête (compte désactivé → session détruite), `requireRole`, contrôle de l'en-tête `Origin` sur les requêtes modifiantes (jalon 3)
 - [x] Sécurité : `src/security/password.js` (Argon2id, profil OWASP) et `src/security/fieldCrypto.js` (AES-256-GCM + empreinte HMAC-SHA-256, sous-clés dérivées par HKDF)
+
+## Journal : raison précise d'un refus d'OpenAI (2026-12-18)
+
+- Constat : essai réel avec la clé de l'humain → `ai_unavailable` `http_429` (refus d'OpenAI, pas un défaut du code ; probablement crédit absent sur le compte OpenAI).
+- `openaiClient.js` : `httpFailureReason` ajoute à `http_<statut>` le code d'erreur renvoyé par OpenAI (ex. `http_429_insufficient_quota`, `http_429_rate_limit_exceeded`). Seul un identifiant `[a-z0-9_]{1,40}` est recopié ; message, prompt et réponse ne sont jamais journalisés. Réponse au client inchangée (503 neutre). ADR-005 complété.
+- Vérifié : `tests/openaiClient.test.js` (code lisible, code non conforme, corps non JSON) ; `npm test` 220/220.
+- Non vérifié : un vrai refus d'OpenAI avec le nouveau journal (à observer au prochain essai).
 
 ## Nouveau livre : nombre d'exemplaires à la création (2026-12-17)
 

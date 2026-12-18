@@ -57,12 +57,26 @@ function useBookResults({ q, category, page }) {
   return state;
 }
 
-function CatalogResults({ results, onPageChange }) {
+// onReset (facultatif) : proposé quand une recherche ou un filtre ne trouve rien.
+function CatalogResults({ results, onPageChange, onReset }) {
   if (results.status === 'loading') return <p role="status">Chargement du catalogue…</p>;
   if (results.status === 'error') return <ErrorMessage>{results.error.message}</ErrorMessage>;
 
   const { items, page, pageSize, total } = results.data;
-  if (total === 0) return <p role="status">Aucun livre ne correspond à votre recherche.</p>;
+  if (total === 0) {
+    return (
+      <div className="empty-state" role="status">
+        <p>Aucun livre ne correspond à votre recherche.</p>
+        {onReset && (
+          <p>
+            <button type="button" onClick={onReset}>
+              Afficher tout le catalogue
+            </button>
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -87,12 +101,14 @@ export function CatalogPage() {
 
   // Pourquoi n'écrire que les critères non vides : des URL courtes et lisibles,
   // et jamais de paramètre vide que l'API refuserait.
-  function updateUrl({ q, category, page }) {
+  // replace : pendant la frappe, l'adresse est remplacée au lieu d'empiler une
+  // étape d'historique par pause de frappe.
+  function updateUrl({ q, category, page }, { replace = false } = {}) {
     const next = {};
     if (q.trim()) next.q = q.trim();
     if (category) next.category = category;
     if (page > 1) next.page = String(page);
-    setSearchParams(next);
+    setSearchParams(next, { replace });
   }
 
   return (
@@ -103,11 +119,12 @@ export function CatalogPage() {
         initialCategory={criteria.category}
         categories={categories}
         // Une nouvelle recherche repart de la page 1.
-        onSearch={({ q, category }) => updateUrl({ q, category, page: 1 })}
+        onSearch={({ q, category }, { commit = true } = {}) => updateUrl({ q, category, page: 1 }, { replace: !commit })}
       />
       <CatalogResults
         results={results}
         onPageChange={(page) => updateUrl({ ...criteria, page })}
+        onReset={criteria.q || criteria.category ? () => updateUrl({ q: '', category: '', page: 1 }) : undefined}
       />
     </section>
   );

@@ -11,13 +11,21 @@
 // Pourquoi le nombre d'exemplaires et leur maison d'édition seulement à la
 // création : l'API crée alors les exemplaires 1 à N avec le livre ; ensuite,
 // chaque exemplaire se gère un par un sur la fiche (éditeurs différents possibles).
+// Confort de saisie (lot C, 2026-12-17) : champs obligatoires marqués d'un
+// astérisque, focus sur le premier champ refusé par l'API, avertissement avant
+// de quitter la page avec une saisie non enregistrée, lien « Annuler »
+// (cancelTo) vers la page de départ.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
-import { fieldErrorsOf, SelectField, TextAreaField, TextField } from '../../components/FormField.jsx';
+import {
+  fieldErrorsOf, focusFirstInvalid, RequiredNote, SelectField, TextAreaField, TextField,
+} from '../../components/FormField.jsx';
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard.js';
 import { AuthorPicker } from './AuthorPicker.jsx';
 
-export function BookForm({ initialBook, categories, onSubmit }) {
+export function BookForm({ initialBook, categories, onSubmit, cancelTo }) {
   const editing = Boolean(initialBook);
   const [isbn, setIsbn] = useState('');
   const [title, setTitle] = useState(initialBook?.title ?? '');
@@ -33,6 +41,21 @@ export function BookForm({ initialBook, categories, onSubmit }) {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const fields = fieldErrorsOf(error);
+  // Saisie modifiée depuis l'ouverture ou le dernier enregistrement.
+  const [dirty, setDirty] = useState(false);
+  const form = useRef(null);
+  useUnsavedChangesGuard(dirty);
+
+  // Après un refus, le curseur va sur le premier champ à corriger.
+  useEffect(() => {
+    if (error) focusFirstInvalid(form.current);
+  }, [error]);
+
+  // Ajout ou retrait d'un auteur (boutons, pas un champ) : saisie modifiée aussi.
+  function changeAuthors(next) {
+    setAuthors(next);
+    setDirty(true);
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -51,9 +74,12 @@ export function BookForm({ initialBook, categories, onSubmit }) {
       ...(editing ? { retired } : { isbn, copyCount: Number(copyCount), publisher }),
     };
     try {
+      // Enregistré : plus rien à perdre en quittant la page.
+      setDirty(false);
       await onSubmit(book);
       if (editing) setNotice('Modifications enregistrées.');
     } catch (caught) {
+      setDirty(true);
       setError(caught);
     } finally {
       setPending(false);
@@ -61,7 +87,10 @@ export function BookForm({ initialBook, categories, onSubmit }) {
   }
 
   return (
-    <form className="entity-form" onSubmit={handleSubmit} noValidate>
+    // onChange sur le formulaire : toute frappe ou tout choix dans un champ
+    // (l'événement remonte) marque la saisie comme modifiée.
+    <form className="entity-form" onSubmit={handleSubmit} onChange={() => setDirty(true)} noValidate ref={form}>
+      <RequiredNote />
       {error && <ErrorMessage>{error.message}</ErrorMessage>}
       {notice && <p role="status" className="notice">{notice}</p>}
       {!editing && (
@@ -102,7 +131,7 @@ export function BookForm({ initialBook, categories, onSubmit }) {
       </SelectField>
       <AuthorPicker
         selected={authors}
-        onChange={setAuthors}
+        onChange={changeAuthors}
         error={fields.authorIds ?? Object.entries(fields).find(([key]) => key.startsWith('authorIds.'))?.[1]}
       />
       {!editing && (
@@ -145,9 +174,12 @@ export function BookForm({ initialBook, categories, onSubmit }) {
           <label htmlFor="book-retired">Retiré du catalogue (plus visible ni empruntable ; les retours restent possibles)</label>
         </div>
       )}
-      <button type="submit" disabled={pending}>
-        {pending ? 'Enregistrement…' : editing ? 'Enregistrer les modifications' : 'Créer le livre'}
-      </button>
+      <div className="form-actions">
+        <button type="submit" disabled={pending}>
+          {pending ? 'Enregistrement…' : editing ? 'Enregistrer les modifications' : 'Créer le livre'}
+        </button>
+        {cancelTo && <Link to={cancelTo}>Annuler</Link>}
+      </div>
     </form>
   );
 }

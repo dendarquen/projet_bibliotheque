@@ -18,7 +18,7 @@ export const MAX_REASON_LENGTH = 200;
 // le modèle s'emballe (AB8) ; 10 recommandations courtes tiennent largement.
 const MAX_COMPLETION_TOKENS = 1_500;
 
-// Échec de l'IA, quelle qu'en soit la cause. `reason` (timeout, http_<code>,
+// Échec de l'IA, quelle qu'en soit la cause. `reason` (timeout, http_<statut>[_<code OpenAI>],
 // network, invalid_response, refused, disabled) sert au journal du serveur ;
 // le client reçoit toujours le même message neutre (AB18).
 export class AiUnavailableError extends Error {
@@ -104,6 +104,26 @@ export function parseCompletion(body) {
   return result.data.recommendations.map(({ isbn, reason }) => ({ isbn, reason: cleanReason(reason) }));
 }
 
+// Forme admise d'un code d'erreur OpenAI (ex. « insufficient_quota »).
+// Pourquoi un filtre strict : le corps vient de l'extérieur ; on ne recopie
+// dans le journal qu'un identifiant court, jamais un texte libre (A09).
+const ERROR_CODE_PATTERN = /^[a-z0-9_]{1,40}$/;
+
+// Raison d'un refus HTTP : « http_<statut> », complétée du code d'erreur
+// d'OpenAI s'il est lisible (ex. http_429_insufficient_quota).
+// Pourquoi : un 429 peut signifier « plus de crédit » ou « trop rapide », deux
+// remèdes différents ; le code permet de trancher sans exposer le message.
+export async function httpFailureReason(response) {
+  const base = `http_${response.status}`;
+  try {
+    const code = (await response.json())?.error?.code;
+    return typeof code === 'string' && ERROR_CODE_PATTERN.test(code) ? `${base}_${code}` : base;
+  } catch {
+    // Corps absent ou non JSON : le statut seul suffit.
+    return base;
+  }
+}
+
 // Recommandeur réel. `fetchImpl` est injectable pour tester ce module sans
 // réseau. `context` = { history: [{title, category}], candidates: [{isbn, title, category}] }
 // construit par le service : AUCUNE donnée d'identification du client.
@@ -132,7 +152,7 @@ export function createOpenAiRecommender({ apiKey, model, timeoutMs, fetchImpl = 
       } catch (error) {
         throw new AiUnavailableError(error?.name === 'TimeoutError' ? 'timeout' : 'network');
       }
-      if (!response.ok) throw new AiUnavailableError(`http_${response.status}`);
+      if (!response.ok) throw new AiUnavailableError(await httpFailureReason(response));
       let body;
       try {
         body = await response.json();

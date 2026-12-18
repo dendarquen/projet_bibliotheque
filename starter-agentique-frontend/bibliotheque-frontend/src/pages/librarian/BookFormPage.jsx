@@ -11,12 +11,13 @@
 // emprunté ni suggéré ; sinon l'API répond 409 sans rien modifier, et l'écran
 // invite à cocher « Retiré du catalogue ».
 
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { createBook, deleteBook, updateBook } from '../../api/catalogAdminApi.js';
 import { fetchBook, fetchCategories } from '../../api/catalogApi.js';
 import { ConfirmButton } from '../../components/ConfirmButton.jsx';
 import { ErrorMessage } from '../../components/ErrorMessage.jsx';
+import { SuccessPanel } from '../../components/SuccessPanel.jsx';
 import { useApiData } from '../../hooks/useApiData.js';
 import { librarianBookPath, PATHS } from '../../paths.js';
 import { BookForm } from './BookForm.jsx';
@@ -35,14 +36,6 @@ export function BookFormPage() {
   // Dernier livre créé (encadré de confirmation) et numéro du formulaire vierge.
   const [created, setCreated] = useState(null);
   const [formVersion, setFormVersion] = useState(0);
-  const createdTitle = useRef(null);
-
-  // Pourquoi déplacer le focus sur l'encadré : le formulaire vidé ne dit pas
-  // que l'enregistrement a réussi ; le lecteur d'écran lit la confirmation et
-  // le clavier arrive directement sur les trois choix.
-  useEffect(() => {
-    if (created) createdTitle.current?.focus();
-  }, [created]);
 
   if (categories.status === 'error') return <ErrorMessage>{categories.error.message}</ErrorMessage>;
   if (book.status === 'error') {
@@ -91,33 +84,28 @@ export function BookFormPage() {
         </p>
       )}
       {created && (
-        <section className="notice created-book" aria-labelledby="created-book-title">
-          <h2 id="created-book-title" tabIndex={-1} ref={createdTitle}>
-            Livre ajouté
-          </h2>
+        // key : un nouvel encadré (donc un nouveau focus) à chaque livre créé.
+        <SuccessPanel
+          key={formVersion}
+          id="created-book-title"
+          title="Livre ajouté"
+          actions={[
+            { to: librarianBookPath(created.isbn), label: 'Voir le livre ajouté' },
+            { onClick: encodeAnother, label: 'Encoder un nouveau livre' },
+            { to: PATHS.librarianBooks, label: 'Retour à la liste des livres' },
+          ]}
+        >
           <p>
             « {created.title} » a été ajouté au catalogue avec {created.totalCopies} exemplaire(s).
           </p>
-          <ul className="created-book-actions">
-            <li>
-              <Link to={librarianBookPath(created.isbn)}>Voir le livre ajouté</Link>
-            </li>
-            <li>
-              <button type="button" onClick={encodeAnother}>
-                Encoder un nouveau livre
-              </button>
-            </li>
-            <li>
-              <Link to={PATHS.librarianBooks}>Retour à la liste des livres</Link>
-            </li>
-          </ul>
-        </section>
+        </SuccessPanel>
       )}
       <BookForm
         key={isbn ?? `nouveau-${formVersion}`}
         initialBook={book.data}
         categories={categories.data.items}
         onSubmit={submit}
+        cancelTo={PATHS.librarianBooks}
       />
       {editing && (
         <>

@@ -99,16 +99,46 @@ describe('CatalogPage', () => {
     expect(screen.getByLabelText('Titre ou auteur').value).toBe('brume');
   });
 
-  it('lance une recherche saisie au clavier et repart de la page 1', async () => {
+  it('cherche pendant la frappe, après une courte pause, et repart de la page 1', async () => {
     const user = userEvent.setup();
     fetchBooks.mockResolvedValue(booksPage([availableBook]));
     renderAt('/catalogue?page=3');
     await screen.findAllByRole('listitem');
 
     await user.type(screen.getByLabelText('Titre ou auteur'), 'martel');
-    await user.click(screen.getByRole('button', { name: 'Rechercher' }));
+    // Une seule requête après la pause, pas une par lettre.
+    await vi.waitFor(() =>
+      expect(fetchBooks).toHaveBeenLastCalledWith({ q: 'martel', category: '', page: 1 }, expect.anything()),
+    );
+    expect(fetchBooks.mock.calls.filter(([criteria]) => criteria.q.startsWith('mart')).length).toBe(1);
+  });
 
-    expect(fetchBooks).toHaveBeenLastCalledWith({ q: 'martel', category: '', page: 1 }, expect.anything());
+  it('« Effacer » vide la recherche et réaffiche tout le catalogue', async () => {
+    const user = userEvent.setup();
+    fetchBooks.mockResolvedValue(booksPage([availableBook]));
+    renderAt('/catalogue?q=brume');
+    await screen.findAllByRole('listitem');
+
+    await user.click(screen.getByRole('button', { name: 'Effacer' }));
+    expect(fetchBooks).toHaveBeenLastCalledWith({ q: '', category: '', page: 1 }, expect.anything());
+    expect(document.activeElement).toBe(screen.getByLabelText('Titre ou auteur'));
+    expect(screen.queryByRole('button', { name: 'Effacer' })).toBeNull();
+  });
+
+  it('propose « Afficher tout le catalogue » quand une recherche ne trouve rien', async () => {
+    const user = userEvent.setup();
+    fetchBooks.mockResolvedValue(booksPage([]));
+    renderAt('/catalogue?q=introuvable');
+
+    await user.click(await screen.findByRole('button', { name: 'Afficher tout le catalogue' }));
+    expect(fetchBooks).toHaveBeenLastCalledWith({ q: '', category: '', page: 1 }, expect.anything());
+  });
+
+  it("masque la pagination quand tout tient sur une page", async () => {
+    fetchBooks.mockResolvedValue(booksPage([availableBook]));
+    renderAt('/catalogue');
+    await screen.findAllByRole('listitem');
+    expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
   });
 
   it('demande la page suivante au clic et désactive « Page précédente » en page 1', async () => {
