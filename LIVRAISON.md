@@ -129,12 +129,34 @@ server {
 }
 ```
 
+## 7 bis. Alertes de sécurité (audit OWASP, 9.2)
+
+L'API surveille elle-même ses événements de sécurité. Quand un seuil est franchi, elle écrit dans son journal (sortie standard, une ligne JSON par événement) une ligne d'**alerte** au niveau `error` (`"level":50`), par exemple :
+
+```json
+{"level":50,"time":"…","event":"alert","alert":"account_locked","count":1,"windowMinutes":5,"suppressedSinceLastAlert":0,"accountId":"…","msg":"Un compte vient d’être verrouillé après 5 échecs."}
+```
+
+Rien ne sort du serveur (décision du 2026-12-21) : c'est **l'outil de surveillance de l'hébergeur** qui doit lire le journal et prévenir un humain (e-mail, SMS…). À configurer au déploiement : une règle « prévenir dès qu'une ligne contient `"event":"alert"` ».
+
+| `alert` | Déclencheur | Que faire |
+|---|---|---|
+| `brute_force_suspected` | ≥ 20 échecs de connexion en 5 min | Vérifier l'origine dans le journal (`login_failure`) ; envisager un blocage au proxy |
+| `account_locked` | un compte verrouillé (5 échecs) | Si c'est le bibliothécaire et qu'il n'y est pour rien : changer son mot de passe |
+| `recovery_code_used` | un code de secours utilisé | Confirmer auprès du bibliothécaire ; sinon, `npm run mfa:reset` et changer le mot de passe |
+| `mfa_enabled` | double authentification (ré)activée | Confirmer que c'est bien la personne |
+| `access_denied_burst` | ≥ 10 accès refusés en 5 min | Quelqu'un teste les droits : lire les lignes `forbidden` / `origin_rejected` |
+| `rate_limit_burst` | ≥ 5 limites de débit atteintes en 5 min | Robot probable |
+| `server_error_burst` | ≥ 5 erreurs inattendues en 5 min | Panne : lire les lignes `unexpected_error` |
+
+Une même alerte n'est répétée qu'après 15 min de silence (`suppressedSinceLastAlert` dit combien d'occurrences ont été tues entre-temps). Les compteurs sont en mémoire : ils repartent de zéro au redémarrage, et chaque instance de l'API compte pour elle-même.
+
 ## 8. Vérifications après déploiement
 
 1. `GET /api/health` renvoie 200 `{"status":"ok"}`.
 2. La page d'accueil s'affiche. Dans les outils du navigateur (F12), l'onglet Réseau montre l'en-tête `Content-Security-Policy` et la console n'affiche aucune violation CSP.
 3. `http://…` redirige vers `https://…`. C'est le rôle du proxy.
-4. Une connexion bibliothécaire fonctionne. Après 20 essais faux, la réponse est 429 `RATE_LIMITED`.
+4. Une connexion bibliothécaire fonctionne. Après 20 essais faux, la réponse est 429 `RATE_LIMITED`, et l'outil de surveillance a reçu les alertes `account_locked` et `brute_force_suspected` (section 7 bis).
 5. `/.env` et `/assets/../.env` ne renvoient jamais le contenu du `.env`.
 6. Une sauvegarde se crée, puis se restaure dans une base de test (section 5).
 7. `npm audit --omit=dev` ne signale aucune vulnérabilité.

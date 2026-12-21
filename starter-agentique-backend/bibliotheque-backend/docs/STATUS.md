@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 9.1, 7.2)
+Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 9.1, 7.2, 9.2)
 
 ## En cours
 
@@ -16,7 +16,8 @@ Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 9.1, 7.
 
 - [ ] **Appliquer les migrations 006 à 009** sur la base locale : `npm run db:migrate` (puis, si souhaité, `npm run db:seed` pour les listes fictives de Bruno et Emma) — non lancé par l'agent. Après 009, le bibliothécaire devra activer la double authentification à sa prochaine connexion.
 - [ ] Adapter le test de bout en bout `e2e/parcours.spec.js` (frontend) : la connexion du bibliothécaire demande désormais un code TOTP
-- [ ] Prochains points de l'audit : alertes (9.2, au déploiement), pipeline CI (8.1), conditions RGPD d'OpenAI (14.1)
+- [ ] Au déploiement : configurer chez l'hébergeur la règle « prévenir dès qu'une ligne du journal contient `"event":"alert"` » (`LIVRAISON.md`, section 7 bis)
+- [ ] Prochains points de l'audit : pipeline CI (8.1), conditions RGPD d'OpenAI (14.1)
 - [ ] Essai réel OpenAI (données fictives) — après la validation RGPD (ADR-006) et le choix de `OPENAI_MODEL`
 - [ ] Suppression des comptes inactifs depuis 3 ans (ADR-006) — nécessite d'abord un mécanisme de notification
 - [ ] Planifier chez l'hébergeur `npm run db:purge` (chaque jour) et `npm run db:backup` (chaque nuit, avec une copie hors serveur) — voir `LIVRAISON.md`
@@ -50,6 +51,18 @@ Décisions de l'humain (2026-12-21) : réinitialisation **au guichet** (pas d'e-
 Vérifié : `npm test` → **289 tests réussis, 0 échec** (bases jetables) ; dont `passwordChange.test.js` (9), `auditLog.test.js` (5), `mfa.test.js` (12 : activation imposée, refusée sans session / à un client / avec paramètres / sans `Origin`, clé chiffrée en base, codes en HMAC, session en attente sans droits, code faux, rejeu, code de secours réutilisé, délai dépassé, verrouillage même en se reconnectant entre deux essais, MFA exigée par défaut, `mfa:reset`, journal sans clé ni codes), `totp.test.js` (6, valeurs officielles RFC 4226 et 6238).
 
 Non vérifié : migrations 008 et 009 sur la base locale du `.env` (laissées à l'humain) ; commande `npm run mfa:reset` lancée en vrai (seule sa fonction a été testée, sur base jetable) ; activation avec une vraie application d'authentification sur téléphone.
+
+## Alertes sur les comportements anormaux — audit OWASP 9.2 (2026-12-21)
+
+Décision de l'humain (2026-12-21) : alertes **dans le journal seulement** ; rien ne sort du serveur, l'outil de surveillance de l'hébergeur prévient un humain.
+
+- `src/security/alerts.js` : sentinelle à fenêtre glissante, branchée dans `createLogger` (point d'accroche `hooks.logMethod` de pino, journaux enfants compris ; option `alerts: false` pour la couper). Alertes : `brute_force_suspected` (≥ 20 échecs de connexion / 5 min), `account_locked`, `recovery_code_used`, `mfa_enabled` (par compte, dès la 1ʳᵉ occurrence), `access_denied_burst` (≥ 10 / 5 min), `rate_limit_burst` (≥ 5 / 5 min), `server_error_burst` (≥ 5 / 5 min). Ligne `event: "alert"` au niveau `error`, message en français ; silence de 15 min par alerte (et par compte) avec le nombre d'occurrences tues ; au plus 1 000 compteurs (purge des inactifs).
+- `src/routes/auth.js` : l'échec du second facteur qui verrouille le compte porte `locked: true` (pour l'alerte `account_locked`).
+- Aucune dépendance, aucune variable d'environnement, contrat d'API inchangé. `LIVRAISON.md` (section 7 bis : règle à configurer chez l'hébergeur, que faire pour chaque alerte), `docs/threat-model.md` (AB25).
+
+Vérifié : `npm test` → **303 tests réussis, 0 échec**, dont `alerts.test.js` (14 : seuils, fenêtre glissante, silence, alertes par compte, mémoire bornée face à 50 000 comptes, panne de la sentinelle sans effet ; application réellement attaquée : 5 mauvais mots de passe, pulvérisation de 30 e-mails, 10 requêtes d'un autre site, limite de débit ; aucune alerte ne contient d'e-mail, d'IP ni de mot de passe).
+
+Non vérifié : la réception par un vrai outil de surveillance (dépend de l'hébergeur, non choisi) ; seuils à ajuster selon le trafic réel.
 
 ## Audit OWASP (2026-12-21)
 

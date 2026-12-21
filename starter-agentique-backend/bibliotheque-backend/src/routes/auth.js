@@ -121,7 +121,9 @@ export function publicAuthRouter({ loginLimiter, mfa, librarianMfa = true, mfaPe
     const result = await mfa.verifyLogin(account.id_compte, code);
     if (!result.ok) {
       const locked = await recordSecondFactorFailure(account.id_compte);
-      req.log?.warn({ event: 'login_failure', reason: 'bad_second_factor', method: result.method, accountId: account.id_compte, ip: req.ip });
+      // `locked` : ce mauvais code vient de verrouiller le compte (déclenche
+      // l'alerte « compte verrouillé », src/security/alerts.js).
+      req.log?.warn({ event: 'login_failure', reason: 'bad_second_factor', locked, method: result.method, accountId: account.id_compte, ip: req.ip });
       if (locked) {
         // Pourquoi fermer la session : plus aucun essai possible avant 15 min.
         await destroy(req);

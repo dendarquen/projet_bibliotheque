@@ -39,11 +39,11 @@ La grille liste des **contrôles**. Chacun répond à une question simple : « e
 | Verdict | Audit initial | Après corrections (21/12) |
 |---|---|---|
 | ✅ Conforme | 31 | 34 |
-| 🟡 Partiel | 7 | 6 |
-| ❌ Non conforme | 4 | 2 |
+| 🟡 Partiel | 7 | 7 |
+| ❌ Non conforme | 4 | 1 |
 | ⚪ Non applicable | 3 | 3 |
 
-Les corrections des points 1, 2 et 5 ci-dessous sont décrites dans chaque contrôle (mention « Corrigé ») et résumées en section 7.
+Les corrections des points 1, 2, 3 et 5 ci-dessous sont décrites dans chaque contrôle (mention « Corrigé ») et résumées en section 7.
 
 **Points forts.**
 - Aucun client ne peut lire ni modifier les données d'un autre.
@@ -55,7 +55,7 @@ Les corrections des points 1, 2 et 5 ci-dessous sont décrites dans chaque contr
 **Points à traiter, par ordre d'importance.**
 1. ~~❌ **Pas de double authentification (MFA)** pour le bibliothécaire (7.2).~~ → ✅ corrigé.
 2. ~~❌ **Pas de réinitialisation de mot de passe.** Le mot de passe provisoire d'un nouveau client n'expire pas et le client n'est pas obligé de le changer (7.4).~~ → ✅ corrigé.
-3. ❌ **Pas d'alerte automatique** en cas de comportement anormal (9.2).
+3. ~~❌ **Pas d'alerte automatique** en cas de comportement anormal (9.2).~~ → 🟡 corrigé côté application ; reste à brancher l'outil de l'hébergeur.
 4. ❌ **Pas de pipeline CI/CD.** Les modifications sont commitées directement sur `main` (8.1).
 5. ~~🟡 Le journal **ne trace pas les actions du bibliothécaire** : prêts, retours, modifications du catalogue et des fiches clients (9.1).~~ → ✅ corrigé.
 6. 🟡 Les **conditions RGPD d'OpenAI** restent à vérifier par vous avant tout usage avec des données réelles (14.1).
@@ -305,10 +305,17 @@ Les corrections des points 1, 2 et 5 ci-dessous sont décrites dans chaque contr
 - **Recommandation.** Ajouter un événement par action du bibliothécaire, du type `loan_created` ou `client_updated`, sans données personnelles, comme pour les réservations.
 - **Corrigé le 2026-12-21.** Chaque action réussie du bibliothécaire écrit un événement avec **l'identifiant du compte auteur** et des identifiants techniques seulement (pas de nom, d'e-mail ni de texte saisi) : `loan_created`, `loan_returned`, `client_created`, `client_updated`, `password_reset`, `book_created` / `book_updated` / `book_deleted`, `copy_*`, `author_*`, `category_*`, `reservation_borrowed`, `reservation_cancelled`, `wishlist_processed`, ainsi que les étapes de la double authentification (`mfa_enabled`, `recovery_code_used`…). Une action refusée n'est jamais journalisée comme faite. Tests : `auditLog.test.js`.
 
-**9.2 : Alertes sur les comportements anormaux**. ❌ Non conforme
+**9.2 : Alertes sur les comportements anormaux**. 🟡 Partiel après correction (audit initial : ❌ Non conforme)
 
 - **Observé.** Les événements suspects sont bien **écrits** dans le journal, au format JSON facile à filtrer : rafales d'échecs, refus d'accès. Mais **rien ne prévient** un humain.
 - **Explication.** Une alerte exige un outil de surveillance qui lit le journal (Grafana, Datadog, alertes de l'hébergeur…). À prévoir lors du déploiement.
+- **Corrigé le 2026-12-21 (choix : alertes dans le journal seulement).** L'application **détecte elle-même** les comportements anormaux. Une « sentinelle » compte les événements suspects sur 5 minutes glissantes et écrit une ligne d'**alerte** bien reconnaissable (`"event":"alert"`, niveau `error`, message en français) quand un seuil est franchi :
+  - rafale d'échecs de connexion (force brute), compte verrouillé ;
+  - code de secours utilisé, double authentification (ré)activée ;
+  - rafale d'accès refusés, de limites de débit atteintes, d'erreurs serveur.
+
+  Une même alerte n'est répétée qu'après 15 minutes, pour ne pas noyer la personne qui surveille. Une alerte ne contient ni e-mail, ni adresse IP, ni mot de passe. Tests : `alerts.test.js` (14 tests, dont de vraies attaques contre l'application).
+- **Pourquoi « partiel » et pas « conforme ».** La détection est faite, mais l'alerte est seulement **écrite** : ce qui **prévient** un humain, c'est l'outil de surveillance de l'hébergeur, qui n'est pas encore choisi. Au déploiement, il suffira d'une règle « prévenir dès qu'une ligne contient `"event":"alert"` » (`LIVRAISON.md`, section 7 bis). Le contrôle sera alors conforme.
 
 **9.3 : Aucun mot de passe ni donnée personnelle dans les journaux**. ✅ Conforme
 
@@ -479,25 +486,27 @@ Les corrections des points 1, 2 et 5 ci-dessous sont décrites dans chaque contr
 | ~~3~~ | ~~Journaliser prêts, retours et modifications du catalogue et des fiches clients~~ ✅ fait le 21/12 | 9.1 |
 | 4 | Pipeline CI (tests + `npm audit`) et branche protégée | 8.1, 3.2 |
 | 5 | Vérifier les conditions RGPD d'OpenAI, puis faire un essai réel avec des données fictives | 14.1, 11.3 |
-| 6 | Au déploiement : TLS, chiffrement du disque, alertes, plafond de coût OpenAI | 4.1, 4.3, 9.2, 16.1 |
+| 6 | Au déploiement : TLS, chiffrement du disque, règle d'alerte dans l'outil de l'hébergeur (`"event":"alert"`), plafond de coût OpenAI | 4.1, 4.3, 9.2, 16.1 |
 | 7 | Petites corrections : AB20 en double dans le modèle de menaces ; texte long qui déborde de la carte de recommandation | 6.2, 5.2 |
 
 ---
 
 ## 7. Corrections apportées le 21 décembre 2026
 
-Trois points ont été corrigés, dans l'ordre demandé : 7.4, puis 9.1, puis 7.2.
+Quatre points ont été corrigés, dans l'ordre demandé : 7.4, puis 9.1, puis 7.2, puis 9.2.
 
 | Contrôle | Ce qui a changé | Comment c'est vérifié |
 |---|---|---|
 | 7.4 | Mot de passe provisoire valable 7 jours, à changer avant toute autre action ; réinitialisation au guichet par le bibliothécaire ; toutes les autres sessions fermées au changement | Tests automatiques backend et interface (abus : provisoire expiré, ancien mot de passe faux, session antérieure réutilisée, client qui réinitialise) |
 | 9.1 | Un événement journalisé par action du bibliothécaire, avec l'auteur, sans donnée personnelle | Tests qui lisent le journal produit |
 | 7.2 | Double authentification TOTP obligatoire pour le bibliothécaire, sans dépendance, avec 10 codes de secours | Valeurs officielles des RFC ; tests d'abus (deviner, rejouer, délai dépassé, session « en attente » utilisée, clé dans le journal) |
+| 9.2 | Détection des comportements anormaux par l'application ; ligne d'alerte dans le journal, à relayer par l'outil de l'hébergeur | Tests avec horloge simulée et vraies attaques contre l'application ; alertes sans donnée personnelle |
 
 **À faire de votre côté :**
 1. Appliquer les nouvelles migrations sur votre base : `npm run db:migrate` (dossier backend). Les migrations 008 et 009 ajoutent les colonnes et la table nécessaires.
 2. À la prochaine connexion, le bibliothécaire devra activer la double authentification : installez d'abord une application d'authentification sur un téléphone.
 3. Les tests de bout en bout (Playwright) qui connectent le bibliothécaire devront être adaptés à l'étape du code.
+4. Au déploiement, configurer dans l'outil de surveillance de l'hébergeur une règle qui prévient dès qu'une ligne du journal contient `"event":"alert"` (`LIVRAISON.md`, section 7 bis).
 
-**Restent à traiter :** 9.2 (alertes, au déploiement), 8.1 (pipeline CI), 14.1 (conditions RGPD d'OpenAI) et les autres points partiels de la section 6.
+**Restent à traiter :** 8.1 (pipeline CI), 14.1 (conditions RGPD d'OpenAI) et les autres points partiels de la section 6.
 

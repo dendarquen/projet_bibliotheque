@@ -8,6 +8,7 @@
 // interdisent secrets et données personnelles dans les journaux.
 
 import pino from 'pino';
+import { createAlertMonitor } from './alerts.js';
 
 const MASK = '[masqué]';
 
@@ -33,11 +34,32 @@ const REDACT_PATHS = [
   'res.headers["set-cookie"]',
 ];
 
-export function createLogger({ level = 'info', destination } = {}) {
-  return pino(
+// `alerts` : options de la sentinelle d'alertes (src/security/alerts.js), ou
+// `false` pour la couper. Active par défaut : une application qui journalise
+// sans surveiller ne verrait pas une attaque en cours (audit OWASP, 9.2).
+export function createLogger({ level = 'info', destination, alerts = {} } = {}) {
+  let logger;
+  const monitor = alerts === false
+    ? null
+    : createAlertMonitor({ ...alerts, emit: (alert, message) => logger.error(alert, message) });
+  logger = pino(
     {
       level,
       redact: { paths: REDACT_PATHS, censor: MASK },
+      // Chaque ligne (journaux enfants req.log compris) est d'abord écrite,
+      // puis montrée à la sentinelle. Pourquoi le try/catch : une panne de la
+      // surveillance ne doit jamais empêcher de journaliser ni de répondre.
+      hooks: {
+        logMethod(args, method) {
+          method.apply(this, args);
+          if (!monitor) return;
+          try {
+            monitor.observe(args[0]);
+          } catch {
+            // Volontairement ignoré (voir ci-dessus).
+          }
+        },
+      },
       // Pourquoi pas de nom d'hôte ni de PID : inutiles à l'analyse, et le nom
       // de machine renseigne un attaquant qui lirait les journaux.
       base: undefined,
@@ -45,6 +67,7 @@ export function createLogger({ level = 'info', destination } = {}) {
     },
     destination,
   );
+  return logger;
 }
 
 // Résumé d'une exception, sans `detail` ni paramètres SQL.
