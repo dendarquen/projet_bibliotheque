@@ -38,12 +38,12 @@ La grille liste des **contrôles**. Chacun répond à une question simple : « e
 
 | Verdict | Audit initial | Après corrections (21/12) |
 |---|---|---|
-| ✅ Conforme | 31 | 34 |
-| 🟡 Partiel | 7 | 7 |
+| ✅ Conforme | 31 | 35 |
+| 🟡 Partiel | 7 | 6 |
 | ❌ Non conforme | 4 | 1 |
 | ⚪ Non applicable | 3 | 3 |
 
-Les corrections des points 1, 2, 3 et 5 ci-dessous sont décrites dans chaque contrôle (mention « Corrigé ») et résumées en section 7.
+Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque contrôle (mentions « Corrigé » et « Mis à jour ») et résumées en section 7.
 
 **Points forts.**
 - Aucun client ne peut lire ni modifier les données d'un autre.
@@ -58,7 +58,7 @@ Les corrections des points 1, 2, 3 et 5 ci-dessous sont décrites dans chaque co
 3. ~~❌ **Pas d'alerte automatique** en cas de comportement anormal (9.2).~~ → 🟡 corrigé côté application ; reste à brancher l'outil de l'hébergeur.
 4. ❌ **Pas de pipeline CI/CD.** Les modifications sont commitées directement sur `main` (8.1).
 5. ~~🟡 Le journal **ne trace pas les actions du bibliothécaire** : prêts, retours, modifications du catalogue et des fiches clients (9.1).~~ → ✅ corrigé.
-6. 🟡 Les **conditions RGPD d'OpenAI** restent à vérifier par vous avant tout usage avec des données réelles (14.1).
+6. ~~🟡 Les **conditions RGPD d'OpenAI** restent à vérifier par vous avant tout usage avec des données réelles (14.1).~~ → ✅ vérifiées (registre des traitements, DPA du 18/12).
 
 ---
 
@@ -399,7 +399,7 @@ Les corrections des points 1, 2, 3 et 5 ci-dessous sont décrites dans chaque co
 
 ### LLM04 : Chaîne d'approvisionnement de l'IA
 
-**14.1 : Fournisseur vérifié, traitement conforme au RGPD**. 🟡 Partiel
+**14.1 : Fournisseur vérifié, traitement conforme au RGPD**. ✅ Conforme après vérification (audit initial : 🟡 Partiel)
 
 - **En place.**
   - Aucune bibliothèque OpenAI n'est installée : l'appel passe par le `fetch` de Node.js, donc pas de dépendance supplémentaire à surveiller.
@@ -409,6 +409,23 @@ Les corrections des points 1, 2, 3 et 5 ci-dessous sont décrites dans chaque co
   - la durée de conservation ;
   - les transferts hors UE ;
   - le contrat de sous-traitance (DPA).
+- **Mis à jour le 2026-12-21.** Vous avez vérifié les conditions d'OpenAI, et elles sont consignées dans le nouveau registre des traitements (`docs/registre-traitements.md`, fiche T5) :
+  - **pas d'entraînement** sur les données envoyées ;
+  - **conservation de 30 jours**, choix assumé pour la détection des abus ;
+  - **transferts hors UE permis**, faute de zone européenne disponible.
+
+- **Contrat de sous-traitance.** Le DPA d'OpenAI (version v.010126) a été accepté le 18 décembre 2026, et je l'ai lu. En voici l'essentiel :
+  - OpenAI est **sous-traitant** : il ne traite les données que sur vos instructions, et vos réglages dans son interface comptent comme des instructions ;
+  - il notifie les **violations de données** sans retard injustifié et vous **renvoie les demandes** des personnes concernées ;
+  - ses propres sous-traitants sont **listés publiquement**, et vous avez 30 jours pour vous opposer à un nouveau ;
+  - les données sont **supprimées ou restituées** en fin de contrat ;
+  - les transferts hors UE sont encadrés par les **clauses contractuelles types** de la Commission européenne, ou par une **décision d'adéquation** (article 4.1).
+
+  Le fournisseur est donc vérifié : le contrôle est **conforme**.
+- **Recommandations restantes (hors contrôle).**
+  - Désactiver **MCP** et **File search** : ils sont activés pour tous les projets alors que l'application ne s'en sert pas. Le DPA rend le client responsable de ses réglages (article 3.3).
+  - Conserver une copie du DPA et la preuve de son acceptation.
+  - Le DPA rappelle (article 3.1) que c'est à vous d'**informer les clients** et de choisir la **base légale** : c'est la question encore ouverte d'ADR-006.
 
 ### LLM05 : Empoisonnement des données
 
@@ -485,7 +502,7 @@ Les corrections des points 1, 2, 3 et 5 ci-dessous sont décrites dans chaque co
 | ~~2~~ | ~~Mot de passe provisoire qui expire et à changer à la première connexion ; réinitialisation au guichet~~ ✅ fait le 21/12 | 7.4 |
 | ~~3~~ | ~~Journaliser prêts, retours et modifications du catalogue et des fiches clients~~ ✅ fait le 21/12 | 9.1 |
 | 4 | Pipeline CI (tests + `npm audit`) et branche protégée | 8.1, 3.2 |
-| 5 | Vérifier les conditions RGPD d'OpenAI, puis faire un essai réel avec des données fictives | 14.1, 11.3 |
+| 5 | Vérifier les conditions RGPD d'OpenAI (**fait le 21/12** : registre créé, DPA v.010126 accepté le 18/12 ; reste conseillé : désactiver MCP et File search), puis faire un essai réel avec des données fictives | 14.1, 11.3 |
 | 6 | Au déploiement : TLS, chiffrement du disque, règle d'alerte dans l'outil de l'hébergeur (`"event":"alert"`), plafond de coût OpenAI | 4.1, 4.3, 9.2, 16.1 |
 | 7 | Petites corrections : AB20 en double dans le modèle de menaces ; texte long qui déborde de la carte de recommandation | 6.2, 5.2 |
 

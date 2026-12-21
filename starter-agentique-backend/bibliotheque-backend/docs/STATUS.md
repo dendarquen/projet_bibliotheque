@@ -17,7 +17,8 @@ Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 9.1, 7.
 - [ ] **Appliquer les migrations 006 à 009** sur la base locale : `npm run db:migrate` (puis, si souhaité, `npm run db:seed` pour les listes fictives de Bruno et Emma) — non lancé par l'agent. Après 009, le bibliothécaire devra activer la double authentification à sa prochaine connexion.
 - [ ] Adapter le test de bout en bout `e2e/parcours.spec.js` (frontend) : la connexion du bibliothécaire demande désormais un code TOTP
 - [ ] Au déploiement : configurer chez l'hébergeur la règle « prévenir dès qu'une ligne du journal contient `"event":"alert"` » (`LIVRAISON.md`, section 7 bis)
-- [ ] Prochains points de l'audit : pipeline CI (8.1), conditions RGPD d'OpenAI (14.1)
+- [ ] Registre des traitements (`docs/registre-traitements.md`) : compléter le responsable de traitement et les bases légales (ADR-006) ; conserver la preuve d'acceptation du DPA d'OpenAI ; désactiver MCP et File search dans l'organisation OpenAI
+- [ ] Prochain point de l'audit : pipeline CI (8.1)
 - [ ] Essai réel OpenAI (données fictives) — après la validation RGPD (ADR-006) et le choix de `OPENAI_MODEL`
 - [ ] Suppression des comptes inactifs depuis 3 ans (ADR-006) — nécessite d'abord un mécanisme de notification
 - [ ] Planifier chez l'hébergeur `npm run db:purge` (chaque jour) et `npm run db:backup` (chaque nuit, avec une copie hors serveur) — voir `LIVRAISON.md`
@@ -51,6 +52,14 @@ Décisions de l'humain (2026-12-21) : réinitialisation **au guichet** (pas d'e-
 Vérifié : `npm test` → **289 tests réussis, 0 échec** (bases jetables) ; dont `passwordChange.test.js` (9), `auditLog.test.js` (5), `mfa.test.js` (12 : activation imposée, refusée sans session / à un client / avec paramètres / sans `Origin`, clé chiffrée en base, codes en HMAC, session en attente sans droits, code faux, rejeu, code de secours réutilisé, délai dépassé, verrouillage même en se reconnectant entre deux essais, MFA exigée par défaut, `mfa:reset`, journal sans clé ni codes), `totp.test.js` (6, valeurs officielles RFC 4226 et 6238).
 
 Non vérifié : migrations 008 et 009 sur la base locale du `.env` (laissées à l'humain) ; commande `npm run mfa:reset` lancée en vrai (seule sa fonction a été testée, sur base jetable) ; activation avec une vraie application d'authentification sur téléphone.
+
+## Registre des traitements — audit OWASP 14.1 (2026-12-21)
+
+Créé : `docs/registre-traitements.md` (RGPD, art. 30), 7 fiches (clients, comptes, emprunts, listes de souhaits, recommandations IA, journaux, sauvegardes). Fiche T5 (OpenAI) complétée selon les vérifications de l'humain : pas d'entraînement ; conservation de 30 jours, assumée pour la sécurité ; transferts hors UE permis ; paramétrage des outils hébergés relevé sur capture. ADR-005 complété. Documentation seulement : aucun code modifié, aucun appel à OpenAI.
+
+Complété ensuite : DPA OpenAI v.010126, accepté le 2026-12-18 (selon l'humain). Ses garanties sont résumées dans la fiche T5 ; les transferts sont encadrés par les clauses contractuelles types ou une décision d'adéquation (art. 4.1). Contrôle 14.1 : conforme.
+
+Restent ouverts (hors contrôle 14.1) : désactiver MCP et File search (recommandation de minimisation) ; les bases légales et l'information des clients (ADR-006, et DPA art. 3.1).
 
 ## Alertes sur les comportements anormaux — audit OWASP 9.2 (2026-12-21)
 
