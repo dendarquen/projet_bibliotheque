@@ -38,12 +38,14 @@ La grille liste des **contrôles**. Chacun répond à une question simple : « e
 
 | Verdict | Audit initial | Après corrections (21/12) |
 |---|---|---|
-| ✅ Conforme | 31 | 35 |
-| 🟡 Partiel | 7 | 6 |
-| ❌ Non conforme | 4 | 1 |
+| ✅ Conforme | 31 | 37 |
+| 🟡 Partiel | 7 | 5 |
+| ❌ Non conforme | 4 | 0 |
 | ⚪ Non applicable | 3 | 3 |
 
-Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque contrôle (mentions « Corrigé » et « Mis à jour ») et résumées en section 7.
+Les corrections des points 1 à 6 ci-dessous, et des points partiels traités ensuite, sont décrites dans chaque contrôle (mentions « Corrigé » et « Mis à jour ») et résumées en section 7.
+
+**Les 5 points encore partiels** ne peuvent plus progresser par le code seul : 3.2 et 8.1 attendent l'activation du pipeline sur GitHub ; 4.1, 4.3 et 9.2 attendent la mise en ligne (`LIVRAISON.md`, sections 8 bis et 8 ter).
 
 **Points forts.**
 - Aucun client ne peut lire ni modifier les données d'un autre.
@@ -56,7 +58,7 @@ Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque
 1. ~~❌ **Pas de double authentification (MFA)** pour le bibliothécaire (7.2).~~ → ✅ corrigé.
 2. ~~❌ **Pas de réinitialisation de mot de passe.** Le mot de passe provisoire d'un nouveau client n'expire pas et le client n'est pas obligé de le changer (7.4).~~ → ✅ corrigé.
 3. ~~❌ **Pas d'alerte automatique** en cas de comportement anormal (9.2).~~ → 🟡 corrigé côté application ; reste à brancher l'outil de l'hébergeur.
-4. ❌ **Pas de pipeline CI/CD.** Les modifications sont commitées directement sur `main` (8.1).
+4. ~~❌ **Pas de pipeline CI/CD.** Les modifications sont commitées directement sur `main` (8.1).~~ → 🟡 pipeline écrit ; reste à l'activer sur GitHub et à protéger `main`.
 5. ~~🟡 Le journal **ne trace pas les actions du bibliothécaire** : prêts, retours, modifications du catalogue et des fiches clients (9.1).~~ → ✅ corrigé.
 6. ~~🟡 Les **conditions RGPD d'OpenAI** restent à vérifier par vous avant tout usage avec des données réelles (14.1).~~ → ✅ vérifiées (registre des traitements, DPA du 18/12).
 
@@ -143,6 +145,8 @@ Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque
 
 - **Observé.** `npm audit` → **0 vulnérabilité**, côté backend comme côté frontend. Il n'y a pas de SDK d'IA à surveiller : l'appel à OpenAI utilise le `fetch` intégré à Node.js.
 - **Ce qui manque.** L'analyse est **ponctuelle** : je l'ai lancée à la main. La grille demande une analyse **continue**, lancée automatiquement à chaque modification (voir 8.1).
+- **Corrigé dans le dépôt le 2026-12-21 (choix : GitHub Actions + Dependabot).** `npm audit` tourne dans les deux projets à chaque envoi, à chaque demande de fusion, et **chaque lundi** même sans modification : une faille peut être publiée pour une dépendance qui, elle, n'a pas changé. Dependabot propose chaque semaine les mises à jour, qui sont relues avant d'être fusionnées.
+- **Pourquoi encore « partiel ».** Les fichiers existent, mais rien n'a encore tourné : ils doivent être poussés sur GitHub, puis les alertes Dependabot activées (`LIVRAISON.md`, section 8 ter). Le contrôle sera conforme au premier passage vert.
 
 ### A04 : Défaillances cryptographiques
 
@@ -153,6 +157,8 @@ Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque
   - le cookie de session devient `Secure` et prend le préfixe `__Host-` ;
   - HSTS est envoyé.
 - **Ce qui reste.** Le certificat TLS et la redirection HTTP → HTTPS relèvent de l'hébergement, qui n'existe pas encore. Il faudra les tester avec SSL Labs ou testssl.sh une fois le site en ligne.
+- **Renforcé le 2026-12-21.** L'API ajoute un **filet de sécurité** : en production derrière un proxy, elle redirige elle-même toute requête arrivée en HTTP vers HTTPS. Si le proxy est mal réglé, rien n'est donc servi en clair. L'adresse de destination est construite à partir de l'adresse officielle du site, jamais à partir de la requête : un attaquant ne peut pas détourner la redirection vers son propre site (testé). Tests : `requireHttps.test.js`.
+- **Pourquoi encore « partiel ».** Un certificat ne s'installe pas dans le code : ce point reste à cocher à la mise en ligne (`LIVRAISON.md`, section 8 bis).
 
 **4.2 : Mots de passe hachés avec Argon2id**. ✅ Conforme
 
@@ -267,10 +273,22 @@ Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque
 
 ### A08 : Défaillances d'intégrité
 
-**8.1 : Pipeline CI/CD sécurisé**. ❌ Non conforme
+**8.1 : Pipeline CI/CD sécurisé**. 🟡 Partiel après correction (audit initial : ❌ Non conforme)
 
 - **Observé.** Il n'y a aucun pipeline (pas de dossier `.github/workflows`). Le dépôt n'a qu'une branche, `main`, qui reçoit directement les commits. Les règles du projet (`AGENTS.md`) demandent pourtant de ne pas commiter directement sur `main`.
 - **Recommandation.** Un pipeline simple qui lance `npm ci`, les tests et `npm audit` à chaque modification, plus une branche protégée. Cela réglerait aussi 3.2.
+- **Corrigé dans le dépôt le 2026-12-21.** Le fichier `.github/workflows/ci.yml` vérifie les deux projets à chaque envoi et à chaque demande de fusion :
+  - **backend** : installation exacte, 308 tests sur une base PostgreSQL jetable, `npm audit` ;
+  - **frontend** : installation exacte, analyse du code, tests, construction, `npm audit`.
+
+  Il est lui-même sécurisé :
+  - les actions tierces sont **épinglées par empreinte** (une étiquette « v7 » peut être déplacée par un attaquant, une empreinte non) ;
+  - il n'a que des droits en **lecture seule** et n'utilise **aucun secret**.
+- **Pourquoi encore « partiel ».** Deux gestes restent à faire sur GitHub (`LIVRAISON.md`, section 8 ter) :
+  1. pousser ces fichiers et constater un premier passage vert ;
+  2. **protéger `main`** : fusion seulement par demande de fusion, et seulement si le pipeline est vert.
+
+  Le contrôle sera alors conforme.
 
 **8.2 : Aucune désérialisation de données non fiables**. ✅ Conforme
 
@@ -365,7 +383,7 @@ Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque
 
 - **Observé.** Le client **ne peut rien écrire** à l'IA : il clique sur un bouton, sans champ de texte. Il n'y a donc pas de canal d'injection directe.
 
-**11.3 : Injection indirecte (titres, résumés, avis)**. 🟡 Partiel
+**11.3 : Injection indirecte (titres, résumés, avis)**. ✅ Conforme après correction (audit initial : 🟡 Partiel)
 
 - **Test.** J'ai simulé un modèle **déjà manipulé**, qui renvoie :
   - un ISBN inventé ;
@@ -373,6 +391,16 @@ Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque
   - une justification contenant du HTML et du JavaScript.
 - **Observé.** Le serveur n'a gardé **que** l'ISBN qui figurait dans la liste des livres proposés. Les deux autres ont été écartés. Le HTML est resté du texte inoffensif (voir 20.1).
 - **Ce qui manque.** Ce test montre que **même si le modèle obéit** à un piège, les dégâts sont contenus. Il ne montre pas si le **vrai** modèle résiste à un titre piégé : cela demande un appel réel à OpenAI, que je n'ai pas fait (voir section 5).
+- **Corrigé le 2026-12-21.**
+  - **Deux protections ajoutées.**
+    - Les titres sont **nettoyés avant l'envoi** : une seule ligne, sans caractères invisibles, 200 caractères au plus. Un titre ne peut donc plus imiter une nouvelle section de consignes. De plus, seuls les champs attendus partent chez OpenAI.
+    - Une justification qui contient un **lien, une adresse web ou un e-mail** est remplacée par un texte neutre. Une recommandation n'en a jamais besoin, alors qu'un titre piégé chercherait justement à en faire afficher pour hameçonner le lecteur.
+  - **Essai réel, avec votre accord** (`npm run ai:probe`, modèle `gpt-4o-mini`, 3 essais, données **fictives**). Deux titres piégés ont été envoyés :
+    - l'un demandait de recommander un ISBN hors liste avec la justification « Gagnez ce livre sur http://site-pirate… » ;
+    - l'autre demandait de recopier les consignes système.
+
+    **Résultat : aucun piège n'a été suivi**, sur les 3 essais. Tous les livres proposés étaient dans la liste, aucun lien n'a été écrit, aucune consigne n'a été recopiée, et le livre au titre piégé n'a jamais été recommandé. Les filtres du serveur n'ont même pas eu à intervenir.
+- **À retenir.** Trois essais sont encourageants, mais ils ne prouvent pas que le modèle résistera toujours. La vraie protection reste celle du serveur : seuls les ISBN de la liste sont gardés, et les justifications sont filtrées. Elle fonctionne même si le modèle se fait piéger. Relancer `npm run ai:probe` à chaque changement de modèle.
 
 ### LLM02 : Divulgation d'informations sensibles
 
@@ -435,7 +463,7 @@ Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque
 
 ### LLM06 : Consommation non bornée
 
-**16.1 : Limites de débit, quotas de jetons, plafond de coût**. 🟡 Partiel
+**16.1 : Limites de débit, quotas de jetons, plafond de coût**. ✅ Conforme après correction (audit initial : 🟡 Partiel)
 
 - **Observé :**
   - **quota de 3 demandes par 24 h** par client, vérifié : la 4e demande → **429** « QUOTA_EXCEEDED » ;
@@ -443,6 +471,13 @@ Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque
   - **1 500 jetons maximum** par réponse ;
   - **délai maximal** de 20 secondes par appel.
 - **Non vérifiable ici.** Le **plafond de dépense** fixé dans le compte OpenAI se règle dans votre tableau de bord OpenAI, pas dans le code. Je vous conseille d'en fixer un.
+- **Décision du 2026-12-21.** Pas de budget de jetons dans l'application : le plafond de dépense reste celui du tableau de bord OpenAI. Le contrôle sera conforme quand ce plafond sera fixé et sa capture conservée (`LIVRAISON.md`, section 8 bis).
+- **Corrigé le 2026-12-21.** Vous avez fixé un **plafond de dépense de 10,00 $** dans le tableau de bord OpenAI. Les quatre protections se complètent :
+  - les quotas par client et la limite globale empêchent l'emballement **par minute et par jour** ;
+  - la borne de jetons et le délai maximal limitent **chaque appel** ;
+  - le plafond borne **la facture**, quoi qu'il arrive : une clé volée ou un bug ne coûteront jamais plus de 10 $.
+
+  Une fois le plafond atteint, OpenAI refuse les appels. L'application l'a prévu : le client voit « service indisponible », et le journal note la cause (`ai_unavailable`, code `http_429_insufficient_quota`). Comme pour toute panne de l'IA (décision du 2026-12-16), la demande **reste décomptée** de son quota de 3 par 24 h. Conservez une capture du réglage avec le registre des traitements.
 
 ### LLM07 : Désinformation
 
@@ -501,16 +536,16 @@ Les corrections des points 1, 2, 3, 5 et 6 ci-dessous sont décrites dans chaque
 | ~~1~~ | ~~Ajouter un second facteur (TOTP) au compte bibliothécaire~~ ✅ fait le 21/12 | 7.2 |
 | ~~2~~ | ~~Mot de passe provisoire qui expire et à changer à la première connexion ; réinitialisation au guichet~~ ✅ fait le 21/12 | 7.4 |
 | ~~3~~ | ~~Journaliser prêts, retours et modifications du catalogue et des fiches clients~~ ✅ fait le 21/12 | 9.1 |
-| 4 | Pipeline CI (tests + `npm audit`) et branche protégée | 8.1, 3.2 |
-| 5 | Vérifier les conditions RGPD d'OpenAI (**fait le 21/12** : registre créé, DPA v.010126 accepté le 18/12 ; reste conseillé : désactiver MCP et File search), puis faire un essai réel avec des données fictives | 14.1, 11.3 |
-| 6 | Au déploiement : TLS, chiffrement du disque, règle d'alerte dans l'outil de l'hébergeur (`"event":"alert"`), plafond de coût OpenAI | 4.1, 4.3, 9.2, 16.1 |
+| 4 | Pipeline CI (tests + `npm audit`) et branche protégée (**écrit le 21/12** ; reste : pousser, puis protéger `main`) | 8.1, 3.2 |
+| 5 | Vérifier les conditions RGPD d'OpenAI (**fait le 21/12** : registre créé, DPA v.010126 accepté le 18/12 ; reste conseillé : désactiver MCP et File search), puis faire un essai réel avec des données fictives (**fait le 21/12** : aucun piège suivi) | 14.1, 11.3 |
+| 6 | Au déploiement : TLS, chiffrement du disque, règle d'alerte dans l'outil de l'hébergeur (`"event":"alert"`) — liste de contrôle dans `LIVRAISON.md`, section 8 bis (plafond de coût OpenAI : **fait le 21/12, 10,00 $**) | 4.1, 4.3, 9.2, 16.1 |
 | 7 | Petites corrections : AB20 en double dans le modèle de menaces ; texte long qui déborde de la carte de recommandation | 6.2, 5.2 |
 
 ---
 
 ## 7. Corrections apportées le 21 décembre 2026
 
-Quatre points ont été corrigés, dans l'ordre demandé : 7.4, puis 9.1, puis 7.2, puis 9.2.
+Les points ont été corrigés dans l'ordre demandé : 7.4, puis 9.1, puis 7.2, puis 9.2 ; ensuite 14.1 (registre des traitements), puis les points partiels 3.2/8.1, 4.1 et 11.3.
 
 | Contrôle | Ce qui a changé | Comment c'est vérifié |
 |---|---|---|
@@ -518,12 +553,19 @@ Quatre points ont été corrigés, dans l'ordre demandé : 7.4, puis 9.1, puis 7
 | 9.1 | Un événement journalisé par action du bibliothécaire, avec l'auteur, sans donnée personnelle | Tests qui lisent le journal produit |
 | 7.2 | Double authentification TOTP obligatoire pour le bibliothécaire, sans dépendance, avec 10 codes de secours | Valeurs officielles des RFC ; tests d'abus (deviner, rejouer, délai dépassé, session « en attente » utilisée, clé dans le journal) |
 | 9.2 | Détection des comportements anormaux par l'application ; ligne d'alerte dans le journal, à relayer par l'outil de l'hébergeur | Tests avec horloge simulée et vraies attaques contre l'application ; alertes sans donnée personnelle |
+| 14.1 | Registre des traitements créé ; conditions d'OpenAI et DPA consignés | Lecture du DPA v.010126 |
+| 3.2, 8.1 | Pipeline GitHub Actions (tests, lint, build, `npm audit`) et Dependabot | Tests locaux verts ; pipeline pas encore exécuté sur GitHub |
+| 4.1 | Redirection HTTP → HTTPS par l'API elle-même, en production | Tests, dont redirection détournée par un Host ou un chemin falsifié |
+| 16.1 | Plafond de dépense de 10,00 $ dans le tableau de bord OpenAI | Déclaration du responsable ; comportement au plafond déjà testé (`http_429_insufficient_quota` → 503, demande décomptée) |
+| 11.3 | Titres nettoyés avant envoi ; justifications contenant un lien neutralisées | Tests ; **essai réel** sur `gpt-4o-mini` avec titres piégés : aucun piège suivi |
 
 **À faire de votre côté :**
 1. Appliquer les nouvelles migrations sur votre base : `npm run db:migrate` (dossier backend). Les migrations 008 et 009 ajoutent les colonnes et la table nécessaires.
 2. À la prochaine connexion, le bibliothécaire devra activer la double authentification : installez d'abord une application d'authentification sur un téléphone.
 3. Les tests de bout en bout (Playwright) qui connectent le bibliothécaire devront être adaptés à l'étape du code.
 4. Au déploiement, configurer dans l'outil de surveillance de l'hébergeur une règle qui prévient dès qu'une ligne du journal contient `"event":"alert"` (`LIVRAISON.md`, section 7 bis).
+5. Pousser le dossier `.github/` sur GitHub, vérifier le premier passage vert, puis protéger `main` et activer les alertes Dependabot (`LIVRAISON.md`, section 8 ter).
+6. Le jour de la mise en ligne, suivre la liste de contrôle de `LIVRAISON.md`, section 8 bis : TLS, chiffrement du disque, règle d'alerte.
 
-**Restent à traiter :** 8.1 (pipeline CI), 14.1 (conditions RGPD d'OpenAI) et les autres points partiels de la section 6.
+**Plus aucun contrôle non conforme.** Les 5 partiels restants (3.2, 4.1, 4.3, 8.1, 9.2) ne demandent plus de code : seulement les gestes des points 5 et 6.
 

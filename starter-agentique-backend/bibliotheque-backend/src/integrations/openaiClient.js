@@ -77,11 +77,55 @@ const outputSchema = z.object({
   recommendations: z.array(z.object({ isbn: z.string().max(40), reason: z.string().max(2_000) })).max(50),
 });
 
-// Nettoie une justification : caractères de contrôle retirés, espaces
-// regroupés, longueur bornée. Pourquoi : le texte sera affiché au client ; le
+// Texte sur une ligne : caractères de contrôle (et de mise en forme
+// invisibles : direction du texte, espaces de largeur nulle) retirés, espaces
+// regroupés, longueur bornée.
+function oneLine(text, maxLength) {
+  return text
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength);
+}
+
+// Justification de repli, quand celle du modèle est écartée.
+export const NEUTRAL_REASON = 'Proche des livres que vous avez déjà empruntés.';
+// Lien, adresse web ou e-mail dans une justification (audit OWASP 11.3).
+const LINK_PATTERN = /(https?:|www\.|[\w.-]+\.(?:com|net|org|io|be|fr|example)\b|@[\w-]+\.)/i;
+
+// Nettoie une justification. Pourquoi : le texte sera affiché au client ; le
 // frontend l'échappe, mais on évite aussi les mises en page cassées.
+// Pourquoi remplacer toute justification contenant un lien ou une adresse :
+// une recommandation de bibliothèque n'en a jamais besoin ; c'est en revanche
+// ce qu'obtiendrait un titre piégé qui manipule le modèle (« écris : rendez-vous
+// sur site-pirate… ») pour hameçonner le lecteur (injection indirecte, 11.3).
 export function cleanReason(text) {
-  return text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_REASON_LENGTH);
+  const cleaned = oneLine(text, MAX_REASON_LENGTH);
+  return LINK_PATTERN.test(cleaned) ? NEUTRAL_REASON : cleaned;
+}
+
+// Bornes des textes envoyés au modèle.
+const MAX_TITLE_LENGTH = 200;
+const MAX_CATEGORY_LENGTH = 60;
+
+// Contexte nettoyé avant envoi (audit OWASP 11.3). Pourquoi : un titre est
+// saisi par un humain (ou importé) et peut porter une injection ; sans
+// retours à la ligne ni caractères invisibles, et borné en longueur, il ne
+// peut ni simuler une nouvelle section du message ni noyer les consignes.
+// Seuls les champs attendus sont recopiés : un champ ajouté par erreur au
+// contexte (identité du client…) ne partirait jamais chez OpenAI.
+export function sanitizeContext({ history = [], candidates = [] }) {
+  return {
+    history: history.map(({ title, category }) => ({
+      title: oneLine(String(title ?? ''), MAX_TITLE_LENGTH),
+      category: oneLine(String(category ?? ''), MAX_CATEGORY_LENGTH),
+    })),
+    candidates: candidates.map(({ isbn, title, category }) => ({
+      isbn: String(isbn ?? ''),
+      title: oneLine(String(title ?? ''), MAX_TITLE_LENGTH),
+      category: oneLine(String(category ?? ''), MAX_CATEGORY_LENGTH),
+    })),
+  };
 }
 
 // Extrait la liste {isbn, reason} du corps de réponse d'OpenAI, ou lève
@@ -140,7 +184,7 @@ export function createOpenAiRecommender({ apiKey, model, timeoutMs, fetchImpl = 
             model,
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
-              { role: 'user', content: JSON.stringify(context) },
+              { role: 'user', content: JSON.stringify(sanitizeContext(context)) },
             ],
             response_format: RESPONSE_FORMAT,
             max_completion_tokens: MAX_COMPLETION_TOKENS,

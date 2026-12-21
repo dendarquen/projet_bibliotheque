@@ -112,6 +112,7 @@ npm run db:purge                # supprime : suggestions > 12 mois, emprunts ren
 - Le proxy termine TLS et transmet à `http://127.0.0.1:PORT`. Il doit transmettre `X-Forwarded-For` et `X-Forwarded-Proto`.
 - L'API envoie déjà HSTS (1 an), la CSP (ADR-003, avec `upgrade-insecure-requests`), `Referrer-Policy` et `Permissions-Policy`. Le proxy ne doit pas les retirer.
 - Le port de l'API et celui de PostgreSQL ne doivent **pas** être joignables depuis Internet.
+- Filet de sécurité (audit OWASP, 4.1) : en production avec `TRUST_PROXY` ≥ 1, l'API redirige elle-même (308) toute requête arrivée en HTTP vers `FRONTEND_ORIGIN`, sauf `/api/health`. Avec `TRUST_PROXY=0`, elle ne le fait pas : derrière un proxy, renseignez donc toujours `TRUST_PROXY`.
 
 Exemple minimal pour nginx :
 
@@ -155,12 +156,33 @@ Une même alerte n'est répétée qu'après 15 min de silence (`suppressedSinceL
 
 1. `GET /api/health` renvoie 200 `{"status":"ok"}`.
 2. La page d'accueil s'affiche. Dans les outils du navigateur (F12), l'onglet Réseau montre l'en-tête `Content-Security-Policy` et la console n'affiche aucune violation CSP.
-3. `http://…` redirige vers `https://…`. C'est le rôle du proxy.
+3. `http://…` redirige vers `https://…`. C'est le rôle du proxy ; l'API le fait aussi (section 7).
 4. Une connexion bibliothécaire fonctionne. Après 20 essais faux, la réponse est 429 `RATE_LIMITED`, et l'outil de surveillance a reçu les alertes `account_locked` et `brute_force_suspected` (section 7 bis).
 5. `/.env` et `/assets/../.env` ne renvoient jamais le contenu du `.env`.
 6. Une sauvegarde se crée, puis se restaure dans une base de test (section 5).
 7. `npm audit --omit=dev` ne signale aucune vulnérabilité.
 8. Le build affiche un fichier `assets/index-….js` d'environ **310 ko**. S'il fait plus de 550 ko, c'est un build de développement : `NODE_ENV=development` était exporté dans le terminal au moment de `npm run build`. Il faut le retirer et reconstruire.
+
+## 8 bis. Liste de contrôle de mise en ligne (audit OWASP du 2026-12-21)
+
+Ces points ne se règlent pas dans le code. Ils rendent conformes les derniers contrôles partiels de l'audit (`AUDIT_OWASP_2026-12-21.md`). À cocher le jour du déploiement :
+
+| Contrôle | À faire | Comment le vérifier |
+|---|---|---|
+| 4.1 HTTPS | Certificat TLS valide sur le proxy ; redirection HTTP → HTTPS ; `TRUST_PROXY` renseigné | Note A ou A+ sur SSL Labs (ssllabs.com/ssltest) ou `testssl.sh` ; `curl -I http://…` → 301/308 vers `https://` |
+| 4.3 Chiffrement au repos | Disque (ou volume) du serveur PostgreSQL et des sauvegardes chiffré par l'hébergeur | Attestation ou réglage visible dans la console de l'hébergeur |
+| 9.2 Alertes | Règle « prévenir dès qu'une ligne contient `"event":"alert"` » dans l'outil de surveillance (section 7 bis) | 5 mauvais mots de passe sur un compte de test → notification reçue |
+| 16.1 Plafond de coût IA | ✅ Fait le 2026-12-21 : plafond de **10,00 $** dans le tableau de bord OpenAI (« Limits »). À revoir si l'usage réel l'atteint | Capture du réglage, conservée avec le registre des traitements. Plafond atteint → l'IA répond « indisponible » (503) ; la demande reste décomptée du quota du client (décision du 2026-12-16) ; le journal note `ai_unavailable` / `http_429_insufficient_quota` |
+
+## 8 ter. Intégration continue sur GitHub (audit OWASP, 8.1 et 3.2)
+
+Le dépôt contient `.github/workflows/ci.yml` (tests, lint, build et `npm audit` des deux projets) et `.github/dependabot.yml` (propositions hebdomadaires de mises à jour). Pour qu'ils protègent vraiment `main`, une fois ces fichiers poussés sur GitHub :
+
+1. Onglet **Actions** : vérifier que le workflow « CI » a tourné et qu'il est vert.
+2. **Settings › Branches** (ou **Rules › Rulesets**) : protéger `main` en exigeant une demande de fusion (pull request) et les vérifications « Backend (tests + npm audit) » et « Frontend (lint + tests + build + npm audit) ». Interdire les envois forcés et directs.
+3. **Settings › Code security** : activer « Dependabot alerts » et « Dependabot security updates ».
+
+Ensuite, chaque modification passe par une branche et une demande de fusion. Les propositions de Dependabot sont des mises à jour de dépendances : on les relit avant de les fusionner, comme toute mise à jour.
 
 ## 9. Validation automatisée (avant livraison)
 

@@ -256,6 +256,16 @@ export function loadSeedConfig(env = process.env) {
   return Object.freeze(config);
 }
 
+// Configuration OpenAI seule (script d'essai `npm run ai:probe`, audit 11.3).
+// Pourquoi séparée de loadAppConfig : l'essai n'a besoin ni de la base ni des
+// autres secrets ; il ne doit pas les charger.
+export function loadOpenAiConfig(env = process.env) {
+  const problems = [];
+  const openai = readOpenAi(env, problems);
+  throwIfProblems(problems);
+  return openai;
+}
+
 // Configuration des tests d'intégration de la base. Facultative : sans elle,
 // ces tests sont ignorés (et le signalent) au lieu d'échouer sur un poste sans
 // PostgreSQL. Pourquoi une variable distincte : les tests créent et suppriment

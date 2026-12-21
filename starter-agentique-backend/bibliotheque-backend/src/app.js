@@ -33,6 +33,7 @@ import { createRecommender } from './integrations/openaiClient.js';
 import { createFieldCrypto } from './security/fieldCrypto.js';
 import { createMfaService } from './services/mfaService.js';
 import { healthRouter } from './routes/health.js';
+import { requireHttps } from './middlewares/requireHttps.js';
 
 // config : configuration validée (src/config.js) ; logger : journal pino ;
 // sessionStore : magasin des sessions (PostgreSQL en vrai, mémoire en test) ;
@@ -55,6 +56,8 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
   app.set('trust proxy', config.trustProxy);
 
   app.use(requestLogger(logger));
+  // Avant tout le reste : rien n'est servi en clair en production (4.1).
+  app.use(requireHttps(config));
   // En-têtes de sécurité par défaut de Helmet (nosniff, HSTS, frameguard,
   // CSP restrictive…) : l'API ne sert que du JSON, rien ne doit s'y exécuter.
   // HSTS d'un an (ADR-003) : une fois venu en HTTPS, le navigateur refuse le

@@ -103,7 +103,7 @@ Pourquoi ce registre : le RGPD impose de pouvoir dire, pour chaque usage de donn
   | Accès réseau des conteneurs | Désactivé | Conserver |
 
 - **Information des personnes** : à prévoir (ADR-006, question ouverte). Le client doit savoir que ses demandes passent par un service d'IA situé hors UE.
-- **Sécurité** : clé API seulement côté serveur ; prompts et réponses jamais journalisés ; réponse filtrée contre le catalogue ; plafond de dépense à fixer dans le tableau de bord OpenAI (audit, contrôle 16.1).
+- **Sécurité** : clé API seulement côté serveur ; prompts et réponses jamais journalisés ; réponse filtrée contre le catalogue ; **plafond de dépense de 10,00 $** fixé dans le tableau de bord OpenAI le 2026-12-21 (audit, contrôle 16.1) : au-delà, OpenAI refuse les appels et l'application répond « service indisponible » ; la demande reste décomptée du quota du client (décision du 2026-12-16).
 
 ### T6 — Journaux de sécurité et alertes
 
@@ -125,3 +125,4 @@ Pourquoi ce registre : le RGPD impose de pouvoir dire, pour chaque usage de donn
 |---|---|
 | 2026-12-21 | Création du registre ; fiche T5 complétée avec les conditions d'OpenAI vérifiées par le responsable de traitement (entraînement, conservation, transferts, paramétrage des outils hébergés). |
 | 2026-12-21 | Fiche T5 : DPA OpenAI v.010126, accepté le 2026-12-18 ; garanties de transfert (clauses contractuelles types ou décision d'adéquation, art. 4.1). |
+| 2026-12-21 | Fiche T5 : plafond de dépense OpenAI de 10,00 $ fixé par le responsable de traitement. |

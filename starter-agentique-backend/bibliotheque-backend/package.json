@@ -17,6 +17,7 @@
     "db:backup": "node --env-file-if-exists=../../.env scripts/backup.js",
     "db:restore": "node --env-file-if-exists=../../.env scripts/restore.js",
     "mfa:reset": "node --env-file-if-exists=../../.env scripts/mfaReset.js",
+    "ai:probe": "node --env-file-if-exists=../../.env scripts/aiProbe.js",
     "test": "node --env-file-if-exists=../../.env --test \"tests/**/*.test.js\""
   },
   "dependencies": {

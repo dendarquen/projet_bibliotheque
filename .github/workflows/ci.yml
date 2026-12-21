@@ -1,0 +1,110 @@
+# Intégration continue (audit OWASP du 2026-12-21, contrôles 8.1 et 3.2).
+#
+# À chaque envoi sur une branche et à chaque demande de fusion vers main :
+#   - backend  : installation exacte (npm ci), tests sur un PostgreSQL jetable,
+#                analyse des vulnérabilités des dépendances (npm audit) ;
+#   - frontend : installation exacte, analyse du code, tests, build, npm audit.
+# Pourquoi : un test cassé ou une dépendance vulnérable est vu avant la fusion,
+# et plus seulement quand quelqu'un pense à lancer les commandes à la main.
+# Pour que ce soit bloquant, protéger la branche main sur GitHub (fusion
+# permise seulement si ce workflow est vert) : voir LIVRAISON.md.
+#
+# Sécurité de la chaîne d'approvisionnement :
+#   - actions tierces épinglées par empreinte de commit (une étiquette « v7 »
+#     peut être déplacée par un attaquant, pas une empreinte) ; Dependabot
+#     propose leurs mises à jour (.github/dependabot.yml) ;
+#   - droits minimaux : lecture seule du dépôt ; jeton non conservé après le
+#     checkout ;
+#   - aucun secret : les tests génèrent leurs propres clés fictives, OpenAI est
+#     simulé ; le .env n'existe pas ici.
+
+name: CI
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+    branches: [main]
+  # Analyse hebdomadaire même sans modification : une vulnérabilité peut être
+  # publiée pour une dépendance qui, elle, n'a pas changé.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (tests + npm audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: starter-agentique-backend/bibliotheque-backend
+    services:
+      # Serveur PostgreSQL jetable : les tests y créent puis suppriment leurs
+      # propres bases et rôles (tests/helpers/tempDatabase.js).
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres-ci-jetable
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Mot de passe sans valeur : le serveur n'existe que le temps du job.
+      TEST_DATABASE_ADMIN_URL: postgres://postgres:postgres-ci-jetable@localhost:5432/postgres
+      # pg_dump de même version que le serveur, pour les tests de sauvegarde.
+      PG_BIN_DIR: /usr/lib/postgresql/17/bin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: starter-agentique-backend/bibliotheque-backend/package-lock.json
+      - name: Outils PostgreSQL 17 (pg_dump / pg_restore)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+      - run: npm ci
+      - run: npm test
+      - name: Vulnérabilités connues des dépendances
+        run: npm audit
+
+  frontend:
+    name: Frontend (lint + tests + build + npm audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: starter-agentique-frontend/bibliotheque-frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: starter-agentique-frontend/bibliotheque-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # Les tests d'intégration et de bout en bout (serveur réel) sont ignorés
+      # ici : ils demandent une API lancée avec une base remplie.
+      - run: npm test
+      - run: npm run build
+      - name: Vulnérabilités connues des dépendances
+        run: npm audit

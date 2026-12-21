@@ -1,0 +1,33 @@
+# Surveillance continue des dépendances (audit OWASP du 2026-12-21, 3.2).
+#
+# Chaque semaine, Dependabot vérifie les dépendances npm des deux projets et
+# les actions du pipeline (.github/workflows/ci.yml), et propose une demande
+# de fusion par mise à jour. Rien n'est installé ni fusionné sans relecture
+# humaine (règle des AGENTS.md : toute mise à jour de dépendance demande un
+# accord explicite) ; le pipeline CI teste chaque proposition.
+# Les alertes de sécurité (« Dependabot alerts ») s'activent en plus dans
+# les réglages du dépôt GitHub : voir LIVRAISON.md.
+
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /starter-agentique-backend/bibliotheque-backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Une seule demande pour les mises à jour mineures et correctives.
+      backend-mineures:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /starter-agentique-frontend/bibliotheque-frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      frontend-mineures:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

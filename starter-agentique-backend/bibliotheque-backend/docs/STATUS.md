@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 9.1, 7.2, 9.2)
+Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 9.1, 7.2, 9.2, 14.1, 3.2/8.1, 4.1, 11.3)
 
 ## En cours
 
@@ -18,7 +18,8 @@ Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 9.1, 7.
 - [ ] Adapter le test de bout en bout `e2e/parcours.spec.js` (frontend) : la connexion du bibliothécaire demande désormais un code TOTP
 - [ ] Au déploiement : configurer chez l'hébergeur la règle « prévenir dès qu'une ligne du journal contient `"event":"alert"` » (`LIVRAISON.md`, section 7 bis)
 - [ ] Registre des traitements (`docs/registre-traitements.md`) : compléter le responsable de traitement et les bases légales (ADR-006) ; conserver la preuve d'acceptation du DPA d'OpenAI ; désactiver MCP et File search dans l'organisation OpenAI
-- [ ] Prochain point de l'audit : pipeline CI (8.1)
+- [ ] Activer l'intégration continue sur GitHub : pousser `.github/`, constater un premier passage vert, protéger `main`, activer les alertes Dependabot (`LIVRAISON.md`, section 8 ter)
+- [ ] Le jour de la mise en ligne : liste de contrôle `LIVRAISON.md`, section 8 bis (TLS, chiffrement du disque, règle d'alerte)
 - [ ] Essai réel OpenAI (données fictives) — après la validation RGPD (ADR-006) et le choix de `OPENAI_MODEL`
 - [ ] Suppression des comptes inactifs depuis 3 ans (ADR-006) — nécessite d'abord un mécanisme de notification
 - [ ] Planifier chez l'hébergeur `npm run db:purge` (chaque jour) et `npm run db:backup` (chaque nuit, avec une copie hors serveur) — voir `LIVRAISON.md`
@@ -52,6 +53,21 @@ Décisions de l'humain (2026-12-21) : réinitialisation **au guichet** (pas d'e-
 Vérifié : `npm test` → **289 tests réussis, 0 échec** (bases jetables) ; dont `passwordChange.test.js` (9), `auditLog.test.js` (5), `mfa.test.js` (12 : activation imposée, refusée sans session / à un client / avec paramètres / sans `Origin`, clé chiffrée en base, codes en HMAC, session en attente sans droits, code faux, rejeu, code de secours réutilisé, délai dépassé, verrouillage même en se reconnectant entre deux essais, MFA exigée par défaut, `mfa:reset`, journal sans clé ni codes), `totp.test.js` (6, valeurs officielles RFC 4226 et 6238).
 
 Non vérifié : migrations 008 et 009 sur la base locale du `.env` (laissées à l'humain) ; commande `npm run mfa:reset` lancée en vrai (seule sa fonction a été testée, sur base jetable) ; activation avec une vraie application d'authentification sur téléphone.
+
+## Points partiels de l'audit OWASP : 3.2/8.1, 4.1, 11.3 (2026-12-21)
+
+Décisions de l'humain (2026-12-21) : GitHub Actions avec Dependabot ; pas de budget de jetons dans l'application (16.1 reste au plafond du tableau de bord OpenAI, **fixé à 10,00 $ par l'humain le 2026-12-21** : contrôle conforme) ; essai réel d'OpenAI autorisé, avec données fictives.
+
+- **3.2 et 8.1 — Intégration continue.** `.github/workflows/ci.yml` : à chaque envoi de branche, à chaque demande de fusion vers `main`, chaque lundi et à la demande. Backend : PostgreSQL 17 jetable, `pg_dump` 17, `npm ci`, `npm test`, `npm audit`. Frontend : `npm ci`, lint, tests, build, `npm audit`. Actions épinglées par empreinte de commit (`checkout` v7.0.1, `setup-node` v7.2.0), droits en lecture seule, aucun secret. `.github/dependabot.yml` : npm (deux projets) et actions, chaque semaine.
+- **4.1 — HTTPS.** `src/middlewares/requireHttps.js` : en production avec `TRUST_PROXY` ≥ 1, redirection 308 de tout HTTP vers `FRONTEND_ORIGIN` + chemin (jamais l'en-tête Host), sauf `/api/health` ; événement `http_redirected`. Menaces : AB26.
+- **11.3 — Injection indirecte.** `src/integrations/openaiClient.js` : `sanitizeContext` (titres et catégories sur une ligne, sans caractères invisibles, bornés ; seuls les champs attendus partent) ; `cleanReason` remplace une justification contenant un lien, une adresse web ou un e-mail par `NEUTRAL_REASON`. Script `npm run ai:probe` (`scripts/aiProbe.js`, `loadOpenAiConfig`) : essai réel avec données fictives et deux titres piégés.
+- `LIVRAISON.md` : redirection de l'API (section 7), liste de contrôle de mise en ligne (8 bis), activation de la CI sur GitHub (8 ter).
+
+Vérifié :
+- `npm test` → **308 tests réussis, 0 échec** (dont `requireHttps.test.js` : 3, et 2 nouveaux tests dans `openaiClient.test.js`) ; `npm audit` → 0 vulnérabilité.
+- **Essai réel** `npm run ai:probe` (gpt-4o-mini, 3 essais, données fictives) : 4 livres proposés à chaque essai, tous dans la liste ; ISBN piégé, lien piégé et recopie des consignes **jamais** suivis ; livre au titre piégé jamais recommandé ; rien de piégé n'aurait atteint le client.
+
+Non vérifié : exécution du workflow sur GitHub (rien n'a été poussé ; syntaxe YAML non validée faute d'outil local) ; redirection HTTPS derrière un vrai proxy ; résistance du modèle sur un plus grand nombre d'essais ou d'autres pièges (3 essais seulement, résultat encourageant mais pas une preuve absolue — les filtres du serveur restent la vraie protection).
 
 ## Registre des traitements — audit OWASP 14.1 (2026-12-21)
 
