@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-18 (remise au client des livres réservés)
+Dernière mise à jour : 2026-12-21 (audit OWASP)
 
 ## En cours
 
@@ -27,6 +27,10 @@ Dernière mise à jour : 2026-12-18 (remise au client des livres réservés)
 - [x] T4 (partiel) — Error Boundary (`src/components/ErrorBoundary.jsx`) autour du contenu de chaque page : message neutre « Une erreur est survenue, veuillez réessayer. », en-tête toujours utilisable, remise à zéro au changement de page (jalon 3)
 - [x] T5 — `/connexion` (libellés, `autocomplete`, bouton désactivé pendant l'envoi, messages 401/429, mot de passe vidé après échec) ; `AuthProvider` (session restaurée par `GET /api/auth/me`, tout 401 → visiteur, état en mémoire uniquement) ; déconnexion dans l'en-tête (échec signalé, état conservé) ; `RequireRole` pour `/mon-espace` (client) et `/gestion` (bibliothécaire) ; retour à la page demandée limité aux chemins internes (anti-redirection ouverte) (jalon 3)
 - [x] T6 (partiel) — Page `/catalogue` publique : recherche titre/auteur, filtre par catégorie, pagination, disponibilité en texte, critères dans l'URL, messages de chargement / vide / erreur annoncés
+
+## Audit OWASP (2026-12-21)
+
+Grille « Grille d'audit OWASP – site de gestion des emprunts » (45 contrôles) passée le 2026-12-21 : rapport complet dans `AUDIT_OWASP_2026-12-21.md`, à la racine du dépôt. Résultat : 31 conformes, 7 partiels, 4 non conformes (MFA du bibliothécaire, réinitialisation du mot de passe, alertes, pipeline CI), 3 non applicables. Aucun code modifié. OpenAI simulé : essai réel non fait.
 
 ## Remise au client des livres réservés (2026-12-18)
 
