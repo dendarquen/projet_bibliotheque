@@ -6,7 +6,6 @@
 // Pourquoi `fieldCrypto` est passé en paramètre (fabrique) : la clé vient de la
 // configuration validée au démarrage ; aucun module ne lit process.env.
 
-import { randomBytes } from 'node:crypto';
 import { isPgError, PG_UNIQUE_VIOLATION } from '../db/dbErrors.js';
 import { withTransaction } from '../db/pool.js';
 import { maskNationalNumber } from '../domain/nationalNumber.js';
@@ -19,22 +18,15 @@ import {
   insertClient,
   insertClientAccount,
   lockClient,
+  resetClientPassword,
   updateClient,
 } from '../repositories/clientRepository.js';
-import { hashPassword } from '../security/password.js';
+import { generateTemporaryPassword, hashPassword, TEMPORARY_PASSWORD_VALID_DAYS } from '../security/password.js';
 
 export const clientNotFound = () => new AppError(404, 'NOT_FOUND', 'Client introuvable.');
 
 const DUPLICATE_EMAIL = 'Cette adresse e-mail est déjà utilisée par un autre compte.';
 const DUPLICATE_NATIONAL_NUMBER = 'Un client avec ce numéro de Registre National existe déjà.';
-
-// Mot de passe provisoire : 18 octets aléatoires → 24 caractères base64url
-// (≈ 144 bits). Pourquoi aussi long : il est remis une fois au client et ne
-// doit pas pouvoir être deviné ; il n'est jamais stocké en clair (seul son
-// haché Argon2id l'est) ni journalisé (masque « temporaryPassword »).
-function generateTemporaryPassword() {
-  return randomBytes(18).toString('base64url');
-}
 
 export function createClientService({ fieldCrypto }) {
   function toDetail(row) {
@@ -118,16 +110,36 @@ export function createClientService({ fieldCrypto }) {
       const temporaryPassword = generateTemporaryPassword();
       const passwordHash = await hashPassword(temporaryPassword);
       try {
-        const clientId = await withTransaction(async (db) => {
+        const { clientId, expiresAt } = await withTransaction(async (db) => {
           await rejectDuplicates(db, client, null);
           const id = await insertClient(db, client);
-          await insertClientAccount(db, { clientId: id, email: client.email, passwordHash });
-          return id;
+          const expires = await insertClientAccount(db, {
+            clientId: id, email: client.email, passwordHash, validDays: TEMPORARY_PASSWORD_VALID_DAYS,
+          });
+          return { clientId: id, expiresAt: expires };
         });
-        return { client: toDetail(await findClientById(clientId)), temporaryPassword };
+        return {
+          client: toDetail(await findClientById(clientId)),
+          temporaryPassword,
+          temporaryPasswordExpiresAt: expiresAt.toISOString(),
+        };
       } catch (error) {
         return translateUnique(error);
       }
+    },
+
+    // Réinitialisation au guichet (décision du 2026-12-21) : le client a
+    // oublié son mot de passe ; le bibliothécaire, qui l'a devant lui, lui en
+    // remet un nouveau, provisoire. Effets, en une seule requête :
+    // ancien mot de passe inutilisable, sessions ouvertes du client fermées
+    // (version incrémentée), verrouillage levé (identité vérifiée au guichet).
+    async resetPassword(clientId) {
+      if (!clientId) throw clientNotFound();
+      const temporaryPassword = generateTemporaryPassword();
+      const passwordHash = await hashPassword(temporaryPassword);
+      const expiresAt = await resetClientPassword({ clientId, passwordHash, validDays: TEMPORARY_PASSWORD_VALID_DAYS });
+      if (!expiresAt) throw clientNotFound();
+      return { temporaryPassword, temporaryPasswordExpiresAt: expiresAt.toISOString() };
     },
 
     async update(clientId, input) {

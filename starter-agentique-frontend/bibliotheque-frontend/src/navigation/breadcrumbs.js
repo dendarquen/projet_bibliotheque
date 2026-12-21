@@ -20,6 +20,8 @@ const PAGES = [
   { pattern: /^\/catalogue\/[^/]+$/, label: 'Fiche du livre', parent: PATHS.catalog },
   { pattern: /^\/catalogue\/auteurs\/[^/]+$/, label: "Fiche de l'auteur", parent: PATHS.catalog },
   { pattern: /^\/connexion$/, label: 'Connexion', parent: PATHS.home },
+  { pattern: /^\/mon-mot-de-passe$/, label: 'Mon mot de passe', parent: PATHS.home },
+  { pattern: /^\/double-authentification$/, label: 'Double authentification', parent: PATHS.home },
   { pattern: /^\/mon-espace$/, label: 'Mon espace', parent: PATHS.home },
   { pattern: /^\/mon-espace\/recommandations$/, label: 'Mes recommandations', parent: PATHS.clientHome },
   { pattern: /^\/mon-espace\/souhaits$/, label: 'Ma liste de souhaits', parent: PATHS.clientHome },

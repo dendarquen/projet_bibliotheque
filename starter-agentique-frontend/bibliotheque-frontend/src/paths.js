@@ -12,6 +12,13 @@ export const PATHS = Object.freeze({
   // Public, comme la consultation du catalogue côté API.
   catalog: '/catalogue',
   login: '/connexion',
+  // Commun aux deux rôles (hors des espaces /mon-espace et /gestion) : un
+  // utilisateur au mot de passe provisoire doit pouvoir y venir, quel que
+  // soit son rôle (audit OWASP, 7.4).
+  changePassword: '/mon-mot-de-passe',
+  // Hors de /gestion pour la même raison : le bibliothécaire doit pouvoir y
+  // venir avant que la gestion lui soit ouverte (audit OWASP, 7.2).
+  mfaSetup: '/double-authentification',
   clientHome: '/mon-espace',
   clientRecommendations: '/mon-espace/recommandations',
   clientWishlist: '/mon-espace/souhaits',

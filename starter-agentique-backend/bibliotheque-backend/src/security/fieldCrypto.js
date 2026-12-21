@@ -58,3 +58,34 @@ export function createFieldCrypto(masterKey) {
     },
   });
 }
+
+// Coffre générique pour un autre secret que le numéro national (clé TOTP du
+// bibliothécaire, audit OWASP 7.2) : même chiffrement authentifié, mais SOUS-CLÉ
+// PROPRE à l'usage (`purpose`). Pourquoi : une sous-clé par usage limite les
+// dégâts d'une erreur et empêche de faire passer un chiffré pour un autre.
+export function createSecretBox(masterKey, purpose) {
+  const key = deriveKey(masterKey, `chiffrement-${purpose}`);
+  return Object.freeze({
+    encrypt(plain) {
+      const iv = randomBytes(IV_LENGTH);
+      const cipher = createCipheriv(CIPHER, key, iv);
+      const encrypted = Buffer.concat([cipher.update(plain), cipher.final()]);
+      return Buffer.concat([iv, cipher.getAuthTag(), encrypted]);
+    },
+    decrypt(payload) {
+      const decipher = createDecipheriv(CIPHER, key, payload.subarray(0, IV_LENGTH));
+      decipher.setAuthTag(payload.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH));
+      return Buffer.concat([decipher.update(payload.subarray(IV_LENGTH + TAG_LENGTH)), decipher.final()]);
+    },
+  });
+}
+
+// Empreinte HMAC-SHA-256 avec une sous-clé propre à l'usage (codes de secours,
+// audit OWASP 7.2). Pourquoi un HMAC plutôt qu'Argon2 : les codes sont tirés au
+// hasard (assez longs pour ne pas être devinés) ; la clé, hors de la base, rend
+// toute recherche hors ligne impossible, et l'empreinte permet de retrouver un
+// code en une seule requête.
+export function createKeyedHash(masterKey, purpose) {
+  const key = deriveKey(masterKey, `empreinte-${purpose}`);
+  return (value) => createHmac('sha256', key).update(value).digest('hex');
+}

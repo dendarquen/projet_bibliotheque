@@ -21,6 +21,16 @@ export function RequireRole({ roles, children }) {
   if (status !== 'authenticated') {
     return <Navigate to={PATHS.login} replace state={{ from: location.pathname + location.search }} />;
   }
+  // Mot de passe provisoire : aucun écran protégé avant d'avoir choisi le sien
+  // (l'API refuserait de toute façon chaque appel : 403 PASSWORD_CHANGE_REQUIRED).
+  if (user.mustChangePassword) {
+    return <Navigate to={PATHS.changePassword} replace />;
+  }
+  // Bibliothécaire sans double authentification : l'activer d'abord (l'API
+  // refuserait chaque appel de gestion : 403 MFA_SETUP_REQUIRED).
+  if (user.mfaSetupRequired) {
+    return <Navigate to={PATHS.mfaSetup} replace />;
+  }
   if (!roles.includes(user.role)) {
     return (
       <section>

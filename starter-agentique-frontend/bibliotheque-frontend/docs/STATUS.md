@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-21 (audit OWASP)
+Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 7.2)
 
 ## En cours
 
@@ -14,8 +14,20 @@ Dernière mise à jour : 2026-12-21 (audit OWASP)
 
 ## À faire
 
+- [ ] Adapter `e2e/parcours.spec.js` : la connexion du bibliothécaire demande désormais un code TOTP (le scénario s'arrêtera à l'étape du code ou à l'activation)
+- [ ] Essayer l'activation de la double authentification avec une vraie application d'authentification sur téléphone
 - [ ] Test avec un vrai lecteur d'écran (NVDA ou Narrateur) par une personne : les contrôles automatiques ne remplacent pas cet essai
 - [ ] Configurer les en-têtes d'ADR-003 (avec `upgrade-insecure-requests` et HSTS) chez l'hébergeur de production (jalon 8)
+
+## Corrections de l'audit OWASP (2026-12-21)
+
+- **7.4 — Mot de passe provisoire** : page `/mon-mot-de-passe` (`ChangePasswordPage.jsx`), imposée par `RequireRole` et la page de connexion tant que `mustChangePassword` ; message `TEMPORARY_PASSWORD_EXPIRED` à la connexion ; date d'expiration du provisoire affichée et bouton « Réinitialiser le mot de passe » sur la fiche client ; liens « Mon mot de passe » dans les deux espaces.
+- **7.2 — Double authentification du bibliothécaire** : 2ᵉ étape de connexion dans `LoginPage.jsx` (code à 6 chiffres, `autocomplete="one-time-code"`, ou code de secours ; nombre de codes restants affiché) ; page `/double-authentification` (`MfaSetupPage.jsx` : génération de la clé, affichage par groupes de 4 et lien `otpauth://`, confirmation par un premier code, 10 codes de secours montrés une seule fois) imposée par `RequireRole` tant que `mfaSetupRequired` ; `canVisit` la réserve au bibliothécaire. Pas de QR code (aucune dépendance ajoutée). Clé, codes et mot de passe uniquement dans l'état des composants.
+- Contrat d'API recopié depuis le backend.
+
+Vérifié (PowerShell) : `npm run lint` sans erreur ; `npm test` → **243 tests réussis**, 9 ignorés (tests d'intégration, serveur non lancé) ; `npm run build` réussi. Dont `tests/changePassword.test.jsx` (7) et `tests/mfa.test.jsx` (8 : deux étapes, saisie invalide non envoyée, refus du serveur, délai dépassé, code de secours, activation imposée, affichage unique des codes, page refusée au client ; axe-core sur chaque écran ; aucun stockage navigateur).
+
+Non vérifié : rendu dans un vrai navigateur (Edge) et tests de bout en bout (Playwright) ; contraste des nouveaux éléments (jsdom ne le calcule pas).
 
 ## Terminé
 

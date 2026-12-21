@@ -982,6 +982,45 @@ textarea {
   align-self: flex-start;
 }
 
+/* Bouton d'apparence « lien » (choix secondaire : « utiliser un code de
+   secours »). Pourquoi un bouton : il change l'écran sans changer de page. */
+.link-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--navy);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+/* Double authentification : clé et codes de secours en police à chasse fixe,
+   pour distinguer sans ambiguïté des caractères proches. */
+.secret-key,
+.recovery-codes {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 1.1rem;
+  letter-spacing: 0.05em;
+}
+
+.secret-key {
+  display: inline-block;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  word-break: break-all;
+}
+
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.4rem 1.5rem;
+  max-width: 28rem;
+  padding-left: 1.8rem;
+}
+
 /* --- 12. Clients, emprunts, auteurs d'un livre --- */
 
 /* Mot de passe provisoire : police à chasse fixe pour distinguer l, 1, I, O

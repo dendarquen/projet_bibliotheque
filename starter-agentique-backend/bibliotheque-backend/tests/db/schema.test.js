@@ -47,6 +47,7 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
     assert.deepEqual(tempDatabase.applied, [
       '001_schema_initial.sql', '002_recherche_sans_accents.sql', '003_verrouillage_comptes.sql', '004_resume_livre.sql',
       '005_style_auteur.sql', '006_listes_souhaits.sql', '007_traitement_souhaits.sql',
+      '008_mot_de_passe_provisoire.sql', '009_double_authentification.sql',
     ]);
     ownerUrl = tempDatabase.ownerUrl;
 
@@ -89,7 +90,7 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
       assert.deepEqual(
         rows.map((row) => row.table_name),
         [
-          'associer', 'auteur', 'categorie', 'client', 'compte', 'concerne', 'ecrit', 'emprunt',
+          'associer', 'auteur', 'categorie', 'client', 'code_secours', 'compte', 'concerne', 'ecrit', 'emprunt',
           'exemplaire', 'exemplaire_disponibilite', 'liste_souhaits', 'livre', 'livre_disponibilite', 'reservation',
           'session', 'souhaite', 'suggestions',
         ],

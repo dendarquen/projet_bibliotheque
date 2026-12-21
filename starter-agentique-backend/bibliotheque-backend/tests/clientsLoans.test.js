@@ -37,6 +37,8 @@ describe('Clients et emprunts', { skip }, () => {
   let aliceCookie;
   let aliceId;
   let temporaryPassword;
+  // Mot de passe choisi par Félix à sa première connexion (fictif).
+  const FELIX_PASSWORD = 'Felix-choisit-son-mot-de-passe';
   let createdClientId;
 
   const as = (cookie) => ({
@@ -137,8 +139,18 @@ describe('Clients et emprunts', { skip }, () => {
       temporaryPassword = response.body.temporaryPassword;
       createdClientId = response.body.client.id;
 
-      // Le client peut se connecter et ne voit que sa fiche.
-      const cookie = cookieOf(await login('felix.nouveau@example.test', temporaryPassword));
+      // Mot de passe provisoire : valable 7 jours (audit OWASP 7.4).
+      const days = (Date.parse(response.body.temporaryPasswordExpiresAt) - Date.now()) / 86_400_000;
+      assert.ok(days > 6.9 && days <= 7, String(days));
+
+      // Le client se connecte, doit d'abord choisir son mot de passe, puis ne
+      // voit que sa fiche.
+      const first = await login('felix.nouveau@example.test', temporaryPassword);
+      assert.equal(first.body.user.mustChangePassword, true);
+      assert.equal((await as(cookieOf(first)).get('/api/me')).status, 403);
+      const changed = await as(cookieOf(first)).post('/api/auth/password', { currentPassword: temporaryPassword, newPassword: FELIX_PASSWORD });
+      assert.equal(changed.status, 200);
+      const cookie = cookieOf(changed);
       const me = await as(cookie).get('/api/me');
       assert.equal(me.body.id, createdClientId);
       assert.equal((await as(cookie).get('/api/me/loans')).body.total, 0);
@@ -162,8 +174,8 @@ describe('Clients et emprunts', { skip }, () => {
       const response = await librarian().put(`/api/clients/${createdClientId}`, { ...withoutNumber, email: 'felix.renomme@example.test' });
       assert.equal(response.status, 200);
       assert.equal(response.body.maskedNationalNumber, '••••••••-095');
-      assert.equal((await login('felix.renomme@example.test', temporaryPassword)).status, 200);
-      assert.equal((await login('felix.nouveau@example.test', temporaryPassword)).status, 401);
+      assert.equal((await login('felix.renomme@example.test', FELIX_PASSWORD)).status, 200);
+      assert.equal((await login('felix.nouveau@example.test', FELIX_PASSWORD)).status, 401);
       assert.equal(
         (await librarian().put('/api/clients/00000000-0000-4000-8000-000000000000', { ...withoutNumber, email: 'x@example.test' })).status,
         404,

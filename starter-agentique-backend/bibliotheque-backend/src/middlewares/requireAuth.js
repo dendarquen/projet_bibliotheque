@@ -35,8 +35,52 @@ export function requireAuth({ absoluteTimeoutMs = ABSOLUTE_TIMEOUT_MS } = {}) {
       req.log?.warn({ event: 'session_revoked', accountId: sessionUser.accountId });
       return next(unauthenticated());
     }
+    // Mot de passe changé ou réinitialisé depuis l'ouverture de cette session
+    // (audit OWASP, 7.4) : la session est refusée. Pourquoi : après un
+    // changement de mot de passe (soupçon de vol, oubli), personne ne doit
+    // pouvoir continuer avec une session ouverte AVANT, sur un autre poste.
+    // `?? 1` : sessions ouvertes avant la migration 008 (version initiale).
+    // Mot de passe provisoire expiré en cours de session : même refus.
+    const versionChanged = (sessionUser.passwordVersion ?? 1) !== account.version_mot_de_passe;
+    if (versionChanged || account.provisoire_expire) {
+      await destroySession(req);
+      req.log?.info({
+        event: 'session_revoked',
+        reason: versionChanged ? 'password_changed' : 'temporary_password_expired',
+        accountId: sessionUser.accountId,
+      });
+      return next(unauthenticated());
+    }
 
     req.account = account;
+    return next();
+  };
+}
+
+// À placer APRÈS requireAuth et après les routes de session (me, logout,
+// changement de mot de passe). Tant que le mot de passe est provisoire, TOUT
+// le reste est refusé (403 PASSWORD_CHANGE_REQUIRED). Pourquoi côté serveur :
+// l'écran de changement imposé par l'interface ne protège rien ; un client
+// pourrait appeler l'API directement et garder indéfiniment le mot de passe
+// remis sur papier (audit OWASP, 7.4).
+export function requirePasswordChanged() {
+  return (req, res, next) => {
+    if (req.account?.provisoire) {
+      return next(new AppError(403, 'PASSWORD_CHANGE_REQUIRED', "Choisissez d'abord votre propre mot de passe."));
+    }
+    return next();
+  };
+}
+
+// Double authentification du bibliothécaire (audit OWASP 7.2) : tant qu'elle
+// n'est pas activée, seules les routes de session et d'activation (montées
+// avant) sont permises ; tout le reste → 403 MFA_SETUP_REQUIRED. Pourquoi :
+// sans cela, il suffirait de ne jamais l'activer pour s'en passer.
+export function requireMfaEnrolled({ enforce = true } = {}) {
+  return (req, res, next) => {
+    if (enforce && req.account?.role === 'bibliothecaire' && !req.account.totp_actif) {
+      return next(new AppError(403, 'MFA_SETUP_REQUIRED', "Activez d'abord la double authentification."));
+    }
     return next();
   };
 }

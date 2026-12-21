@@ -28,6 +28,9 @@ export function ClientHomePage() {
         <Link to={PATHS.clientRecommendations}>recommandations de lecture</Link> ou composer{' '}
         <Link to={PATHS.clientWishlist}>ma liste de souhaits</Link>.
       </p>
+      <p>
+        <Link to={PATHS.changePassword}>Changer mon mot de passe</Link>
+      </p>
 
       <h2>Mes emprunts</h2>
       <div className="form-field">

@@ -17,9 +17,11 @@ const SENSITIVE_KEYS = [
   'email', 'adresse_mail', 'nationalNumber', 'numero_national',
   'cookie', 'authorization', 'sessionSecret', 'secret', 'token',
   // Mot de passe provisoire d'un nouveau client (jalon 5) : jamais journalisé.
-  'temporaryPassword', 'dataEncryptionKey',
+  'temporaryPassword', 'currentPassword', 'newPassword', 'dataEncryptionKey',
   // Clé OpenAI (jalon 6) : ne doit jamais quitter le serveur, ni par le journal.
   'apiKey', 'openaiApiKey',
+  // Double authentification (audit 7.2) : clé TOTP et codes de secours.
+  'otpauthUri', 'recoveryCodes',
   // Clé des sauvegardes (jalon 8).
   'backupKey', 'backupEncryptionKey',
 ];

@@ -232,8 +232,12 @@ describe('Recommandations IA (OpenAI simulé)', { skip }, () => {
       const irisId = created.body.client.id;
       const today = (await getPool().query('SELECT current_date::text AS d')).rows[0].d;
       assert.equal((await post('/api/loans', cookies.librarian, { isbn: isbnFor(14), clientId: irisId, loanDate: today })).status, 201);
-      const iris = cookieOf(await request(app).post('/api/auth/login').set('Origin', TEST_ORIGIN)
+      const irisTemp = cookieOf(await request(app).post('/api/auth/login').set('Origin', TEST_ORIGIN)
         .send({ email: 'iris.essai@example.test', password: created.body.temporaryPassword }));
+      // Mot de passe provisoire : à changer avant toute autre action (7.4).
+      const iris = cookieOf(await post('/api/auth/password', irisTemp, {
+        currentPassword: created.body.temporaryPassword, newPassword: 'Iris-choisit-son-mot-de-passe',
+      }));
 
       fake.behavior = () => [{ isbn: '9780000000002', reason: 'Inventé' }, { isbn: isbnFor(14), reason: 'Déjà lu' }];
       const response = await post('/api/me/recommendations', iris);

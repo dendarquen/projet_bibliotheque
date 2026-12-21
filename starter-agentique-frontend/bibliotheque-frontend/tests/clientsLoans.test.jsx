@@ -24,6 +24,7 @@ vi.mock('../src/api/clientsApi.js', () => ({
   fetchClient: vi.fn(),
   createClient: vi.fn(),
   updateClient: vi.fn(),
+  resetClientPassword: vi.fn(),
 }));
 vi.mock('../src/api/loansApi.js', () => ({
   fetchLoans: vi.fn(),
@@ -158,7 +159,7 @@ describe('Fiches clients', () => {
   });
 
   it('inscrit un client et montre une seule fois le mot de passe provisoire', async () => {
-    clientsApi.createClient.mockResolvedValue({ client: { ...ALICE, firstName: 'Félix', lastName: 'Nouveau', email: 'felix.nouveau@example.test' }, temporaryPassword: 'MotDePasseProvisoireFictif' });
+    clientsApi.createClient.mockResolvedValue({ client: { ...ALICE, firstName: 'Félix', lastName: 'Nouveau', email: 'felix.nouveau@example.test' }, temporaryPassword: 'MotDePasseProvisoireFictif', temporaryPasswordExpiresAt: '2026-12-28T10:00:00.000Z' });
     const user = userEvent.setup();
     renderAt('/gestion/clients/nouveau');
 
@@ -170,6 +171,7 @@ describe('Fiches clients', () => {
     }));
     expect(await screen.findByText('MotDePasseProvisoireFictif')).toBeTruthy();
     expect(screen.getByText(/ne sera plus jamais affiché/)).toBeTruthy();
+    expect(screen.getByText(/Valable jusqu'au .*choisir son propre mot de passe/)).toBeTruthy();
     // Rien n'est gardé dans le navigateur.
     expect(localStorage.length + sessionStorage.length).toBe(0);
 
@@ -219,6 +221,37 @@ describe('Fiches clients', () => {
     expect(screen.getByRole('link', { name: 'Prêter un livre à ce client' }).getAttribute('href'))
       .toBe(`/gestion/emprunts/nouveau?client=${CLIENT_ID}`);
     expect(screen.getByRole('heading', { name: 'Emprunts du client' })).toBeTruthy();
+  });
+
+  it('réinitialise le mot de passe après confirmation et montre le provisoire une seule fois (audit 7.4)', async () => {
+    clientsApi.fetchClient.mockResolvedValue(ALICE);
+    loansApi.fetchLoans.mockResolvedValue(emptyPage);
+    clientsApi.resetClientPassword.mockResolvedValue({
+      temporaryPassword: 'Provisoire-fictif-24-car', temporaryPasswordExpiresAt: '2026-12-28T10:00:00.000Z',
+    });
+    const user = userEvent.setup();
+    renderAt(`/gestion/clients/${CLIENT_ID}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Réinitialiser le mot de passe' }));
+    expect(clientsApi.resetClientPassword).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirmer la réinitialisation' }));
+    expect(clientsApi.resetClientPassword).toHaveBeenCalledWith(CLIENT_ID);
+    expect(await screen.findByRole('heading', { name: 'Mot de passe réinitialisé' })).toBeTruthy();
+    expect(screen.getByText('Provisoire-fictif-24-car')).toBeTruthy();
+    expect(screen.getByText(/Valable jusqu'au/).textContent).toMatch(/28/);
+    await user.click(screen.getByRole('button', { name: "J'ai remis le mot de passe, masquer" }));
+    expect(screen.queryByText('Provisoire-fictif-24-car')).toBeNull();
+  });
+
+  it('affiche le refus du serveur lors de la réinitialisation', async () => {
+    clientsApi.fetchClient.mockResolvedValue(ALICE);
+    loansApi.fetchLoans.mockResolvedValue(emptyPage);
+    clientsApi.resetClientPassword.mockRejectedValue(new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Client introuvable.' }));
+    const user = userEvent.setup();
+    renderAt(`/gestion/clients/${CLIENT_ID}`);
+    await user.click(await screen.findByRole('button', { name: 'Réinitialiser le mot de passe' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmer la réinitialisation' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Client introuvable/);
   });
 
   it('« Annuler » referme la modification sans rien envoyer et rend le focus au bouton', async () => {

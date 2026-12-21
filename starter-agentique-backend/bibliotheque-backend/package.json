@@ -16,6 +16,7 @@
     "db:purge": "node --env-file-if-exists=../../.env scripts/purge.js",
     "db:backup": "node --env-file-if-exists=../../.env scripts/backup.js",
     "db:restore": "node --env-file-if-exists=../../.env scripts/restore.js",
+    "mfa:reset": "node --env-file-if-exists=../../.env scripts/mfaReset.js",
     "test": "node --env-file-if-exists=../../.env --test \"tests/**/*.test.js\""
   },
   "dependencies": {

@@ -78,11 +78,35 @@ export async function insertClient(db, client) {
 }
 
 // Compte client associé : rôle fixé ici, jamais lu dans la requête (AB4).
-export async function insertClientAccount(db, { clientId, email, passwordHash }) {
-  await db.query(
-    `INSERT INTO compte (email, mot_de_passe_hash, role, id_client) VALUES ($1, $2, 'client', $3)`,
-    [email, passwordHash, clientId],
+// Le mot de passe remis à l'inscription est PROVISOIRE : échéance calculée par
+// la base (même horloge pour toutes les instances), renvoyée pour l'affichage.
+export async function insertClientAccount(db, { clientId, email, passwordHash, validDays }) {
+  const { rows: [row] } = await db.query(
+    `INSERT INTO compte (email, mot_de_passe_hash, role, id_client, mot_de_passe_provisoire_expire)
+     VALUES ($1, $2, 'client', $3, now() + make_interval(days => $4))
+     RETURNING mot_de_passe_provisoire_expire`,
+    [email, passwordHash, clientId, validDays],
   );
+  return row.mot_de_passe_provisoire_expire;
+}
+
+// Nouveau mot de passe provisoire pour le compte d'un client (réinitialisation
+// au guichet). Renvoie son échéance, ou undefined si le client n'existe pas.
+// Pourquoi version + 1 : toutes les sessions ouvertes avec l'ancien mot de
+// passe sont refusées à leur prochaine requête (requireAuth).
+export async function resetClientPassword({ clientId, passwordHash, validDays }, db = getPool()) {
+  const { rows: [row] } = await db.query(
+    `UPDATE compte
+        SET mot_de_passe_hash = $2,
+            mot_de_passe_provisoire_expire = now() + make_interval(days => $3),
+            version_mot_de_passe = version_mot_de_passe + 1,
+            echecs_connexion = 0,
+            verrouille_jusqu_a = NULL
+      WHERE id_client = $1
+      RETURNING mot_de_passe_provisoire_expire`,
+    [clientId, passwordHash, validDays],
+  );
+  return row?.mot_de_passe_provisoire_expire;
 }
 
 export async function lockClient(db, clientId) {

@@ -5,7 +5,7 @@
 
 import { randomBytes } from 'node:crypto';
 import {
-  findAccountByEmail, findAccountById, recordFailedLogin, recordSuccessfulLogin,
+  findAccountByEmail, findAccountById, recordFailedLogin, recordSuccessfulLogin, updatePassword,
 } from '../repositories/accountRepository.js';
 import { hashPassword, verifyPassword } from '../security/password.js';
 
@@ -28,14 +28,31 @@ function dummyHash() {
 // Données exposées de l'utilisateur : le minimum du contrat d'API.
 // Pourquoi l'identifiant du COMPTE et non celui du client : il n'apparaît dans
 // aucune autre route ; il ne permet pas de cibler une fiche client.
-export function toPublicUser(account) {
-  return { id: account.id_compte, role: account.role, firstName: account.prenom ?? null };
+// mustChangePassword : vrai tant que le mot de passe est provisoire ;
+// mfaSetupRequired : vrai pour un bibliothécaire qui n'a pas encore activé la
+// double authentification (quand elle est exigée). L'interface affiche alors
+// d'office l'écran correspondant ; l'API, elle, refuse toute autre action
+// (requirePasswordChanged, requireMfaEnrolled).
+export function toPublicUser(account, { librarianMfa = true } = {}) {
+  return {
+    id: account.id_compte,
+    role: account.role,
+    firstName: account.prenom ?? null,
+    mustChangePassword: Boolean(account.provisoire),
+    mfaSetupRequired: librarianMfa && account.role === 'bibliothecaire' && !account.totp_actif,
+  };
 }
+
+// Vrai si ce compte doit fournir un second facteur à la connexion.
+export const needsSecondFactor = (account, { librarianMfa = true } = {}) =>
+  librarianMfa && account.role === 'bibliothecaire' && Boolean(account.totp_actif);
 
 // Renvoie { ok: true, account } ou { ok: false, reason, accountId? }.
 // `reason` sert uniquement au journal de sécurité : la réponse HTTP reste la
 // même dans tous les cas d'échec, pour ne rien révéler (AB10).
-export async function authenticate(email, password) {
+// `options.librarianMfa` : la double authentification du bibliothécaire est
+// exigée (toujours en production ; certains tests la désactivent).
+export async function authenticate(email, password, options = {}) {
   const account = await findAccountByEmail(email);
   if (!account) {
     await verifyPassword(await dummyHash(), password);
@@ -59,8 +76,31 @@ export async function authenticate(email, password) {
 
   if (!account.actif) return { ok: false, reason: 'inactive_account', accountId: account.id_compte };
 
+  // Mot de passe provisoire non utilisé à temps (7 jours) : refusé, même juste.
+  // Pourquoi un motif distinct dans la réponse (TEMPORARY_PASSWORD_EXPIRED) :
+  // il n'est donné qu'à qui connaît le BON mot de passe, donc il ne révèle
+  // rien à un attaquant (pas d'énumération) ; il dit au client quoi faire.
+  if (account.provisoire_expire) {
+    return { ok: false, reason: 'temporary_password_expired', accountId: account.id_compte, temporaryExpired: true };
+  }
+
+  // Second facteur attendu : le compteur d'échecs n'est PAS remis à zéro ici.
+  // Pourquoi : sinon, avec le mot de passe, un attaquant pourrait se
+  // reconnecter entre deux essais de code et deviner le code sans limite.
+  if (needsSecondFactor(account, options)) return { ok: true, account, secondFactorRequired: true };
+
   await recordSuccessfulLogin(account.id_compte);
   return { ok: true, account };
+}
+
+// Second facteur réussi : connexion complète (compteur remis à zéro).
+export const completeLogin = (accountId) => recordSuccessfulLogin(accountId);
+
+// Second facteur faux : compté comme un échec de connexion (même seuil de 5,
+// même verrouillage de 15 minutes). Renvoie vrai si le compte vient d'être verrouillé.
+export async function recordSecondFactorFailure(accountId) {
+  const state = await recordFailedLogin(accountId, { maxFailures: MAX_FAILED_LOGINS, lockMinutes: LOCK_MINUTES });
+  return state.echecs_connexion >= MAX_FAILED_LOGINS;
 }
 
 // Relit le compte d'une session à chaque requête protégée.
@@ -70,4 +110,23 @@ export async function authenticate(email, password) {
 export async function loadActiveAccount(accountId) {
   const account = await findAccountById(accountId);
   return account && account.actif ? account : null;
+}
+
+// Changement de mot de passe par l'utilisateur connecté (audit OWASP, 7.4).
+// `account` : le compte relu par requireAuth (avec son haché actuel).
+// Renvoie { ok: true, version } ou { ok: false, reason }.
+// Pourquoi exiger l'ancien mot de passe alors que la session est valide : un
+// poste resté ouvert ne doit pas permettre à un tiers de s'approprier le compte.
+// Pourquoi compter les erreurs comme des échecs de connexion : sinon une
+// session volée permettrait de deviner le mot de passe sans limite ; après 5
+// erreurs, le compte est verrouillé et la session fermée (route).
+export async function changePassword(account, { currentPassword, newPassword }) {
+  const currentValid = await verifyPassword(account.mot_de_passe_hash, currentPassword);
+  if (account.verrouille) return { ok: false, reason: 'account_locked' };
+  if (!currentValid) {
+    const state = await recordFailedLogin(account.id_compte, { maxFailures: MAX_FAILED_LOGINS, lockMinutes: LOCK_MINUTES });
+    return { ok: false, reason: state.echecs_connexion >= MAX_FAILED_LOGINS ? 'account_locked_now' : 'bad_password' };
+  }
+  const version = await updatePassword(account.id_compte, await hashPassword(newPassword));
+  return { ok: true, version };
 }

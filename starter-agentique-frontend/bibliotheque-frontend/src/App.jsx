@@ -17,6 +17,8 @@ import { Layout } from './components/Layout.jsx';
 import { AuthorDetailPage } from './pages/AuthorDetailPage.jsx';
 import { BookDetailPage } from './pages/BookDetailPage.jsx';
 import { CatalogPage } from './pages/CatalogPage.jsx';
+import { ChangePasswordPage } from './pages/ChangePasswordPage.jsx';
+import { MfaSetupPage } from './pages/MfaSetupPage.jsx';
 import { ClientHomePage } from './pages/ClientHomePage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { BookFormPage } from './pages/librarian/BookFormPage.jsx';
@@ -44,6 +46,9 @@ export function AppRoutes() {
         <Route path={`${PATHS.catalog}/:isbn`} element={<BookDetailPage />} />
         <Route path={`${PATHS.catalog}/auteurs/:id`} element={<AuthorDetailPage />} />
         <Route path={PATHS.login} element={<LoginPage />} />
+        {/* Hors des gardes de rôle : la page vérifie elle-même la session. */}
+        <Route path={PATHS.changePassword} element={<ChangePasswordPage />} />
+        <Route path={PATHS.mfaSetup} element={<MfaSetupPage />} />
         <Route element={<RequireRole roles={[ROLES.client]} />}>
           <Route path={PATHS.clientHome} element={<ClientHomePage />} />
           <Route path={PATHS.clientRecommendations} element={<MyRecommendationsPage />} />

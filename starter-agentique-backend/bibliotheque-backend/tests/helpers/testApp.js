@@ -36,7 +36,11 @@ export function buildTestConfig(databaseUrl = 'postgres://inutilise:inutilise@12
 // des centaines de requêtes en quelques secondes depuis la même « IP » ; un
 // test dédié vérifie la vraie limite en la fixant explicitement.
 export function createTestApp({ sessionStore = new session.MemoryStore(), options = {}, encryptionKey, env } = {}) {
-  options = { apiRateLimit: { limit: 100_000 }, ...options };
+  // librarianMfa: false par défaut ICI SEULEMENT : la plupart des fichiers de
+  // test connectent le bibliothécaire sans téléphone ; la double
+  // authentification elle-même est testée dans mfa.test.js (option à vrai),
+  // et l'application réelle l'exige toujours (src/app.js).
+  options = { apiRateLimit: { limit: 100_000 }, librarianMfa: false, ...options };
   const logLines = [];
   const destination = new Writable({
     write(chunk, encoding, callback) {

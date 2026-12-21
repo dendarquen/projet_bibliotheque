@@ -18,6 +18,8 @@ import {
   parseMyLoansQuery,
 } from '../schemas/clientSchemas.js';
 import { parseUuidParam } from '../schemas/catalogSchemas.js';
+import { parseEmptyBody, parseEmptyQuery } from '../schemas/recommendationSchemas.js';
+import { logAction } from '../security/auditLog.js';
 import { createClientService } from '../services/clientService.js';
 import { createLoan, listLoans, listMyLoans, returnLoanLine } from '../services/loanService.js';
 
@@ -40,15 +42,35 @@ export function clientsLoansRouter({ fieldCrypto }) {
 
   router.post('/clients', librarian, async (req, res) => {
     const created = await clients.create(parseClientCreate(req.body));
+    // Journal des actions (audit 9.1) : identifiant opaque, jamais le nom,
+    // l'e-mail, le numéro national ni le mot de passe provisoire.
+    logAction(req, 'client_created', { clientId: created.client.id });
     // Pourquoi no-store : la réponse contient le mot de passe provisoire ;
     // aucun cache (navigateur, proxy) ne doit la conserver.
     res.set('Cache-Control', 'no-store');
     res.status(201).location(`/api/clients/${created.client.id}`).json(created);
   });
 
+  // Réinitialisation du mot de passe au guichet (décision du 2026-12-21).
+  // Corps vide : le compte visé est celui de la fiche ; rien d'autre à saisir.
+  router.post('/clients/:id/password-reset', librarian, async (req, res) => {
+    parseEmptyBody(req.body);
+    parseEmptyQuery(req.query);
+    const clientId = parseUuidParam(req.params.id);
+    const reset = await clients.resetPassword(clientId);
+    // Journal : qui a réinitialisé quel compte (identifiants opaques), jamais
+    // le mot de passe (masque « temporaryPassword » du journal, en plus).
+    logAction(req, 'password_reset', { clientId });
+    // Même raison qu'à l'inscription : la réponse contient un mot de passe.
+    res.set('Cache-Control', 'no-store');
+    res.json(reset);
+  });
+
   router.put('/clients/:id', librarian, async (req, res) => {
     const input = parseClientUpdate(req.body);
-    res.json(await clients.update(parseUuidParam(req.params.id), input));
+    const updated = await clients.update(parseUuidParam(req.params.id), input);
+    logAction(req, 'client_updated', { clientId: updated.id });
+    res.json(updated);
   });
 
   // --- Emprunts (bibliothécaire) --------------------------------------------
@@ -58,16 +80,20 @@ export function clientsLoansRouter({ fieldCrypto }) {
   });
 
   router.post('/loans', librarian, async (req, res) => {
-    res.status(201).json(await createLoan(parseLoanCreate(req.body)));
+    const line = await createLoan(parseLoanCreate(req.body));
+    logAction(req, 'loan_created', { loanId: line.loanId, copyId: line.copyId, clientId: line.client.id });
+    res.status(201).json(line);
   });
 
   router.patch('/loans/:id/copies/:copyId/return', librarian, async (req, res) => {
     const { returnDate } = parseLoanReturn(req.body);
-    res.json(await returnLoanLine({
+    const line = await returnLoanLine({
       loanId: parseUuidParam(req.params.id),
       copyId: parseUuidParam(req.params.copyId),
       returnDate,
-    }));
+    });
+    logAction(req, 'loan_returned', { loanId: line.loanId, copyId: line.copyId });
+    res.json(line);
   });
 
   // --- Espace du client connecté --------------------------------------------

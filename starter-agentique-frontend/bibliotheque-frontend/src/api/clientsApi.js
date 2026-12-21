@@ -17,8 +17,12 @@ export function fetchClients({ q, page = 1, pageSize = CLIENTS_PAGE_SIZE } = {},
 }
 
 export const fetchClient = (id, options) => http.get(`/clients/${encodeURIComponent(id)}`, options);
-// Réponse : { client, temporaryPassword } (mot de passe montré une seule fois).
+// Réponse : { client, temporaryPassword, temporaryPasswordExpiresAt } (mot de
+// passe montré une seule fois, valable 7 jours).
 export const createClient = (client) => http.post('/clients', client);
+// Réinitialisation au guichet (client qui a oublié son mot de passe) →
+// { temporaryPassword, temporaryPasswordExpiresAt }. Corps vide.
+export const resetClientPassword = (id) => http.post(`/clients/${encodeURIComponent(id)}/password-reset`);
 export const updateClient = (id, client) => http.put(`/clients/${encodeURIComponent(id)}`, client);
 
 // Fiche du client connecté : identité tirée de la session par l'API.

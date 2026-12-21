@@ -9,6 +9,9 @@ const ACCOUNT_COLUMNS = `
   c.id_compte, c.role, c.actif, c.id_client, c.mot_de_passe_hash,
   c.echecs_connexion, c.verrouille_jusqu_a,
   (c.verrouille_jusqu_a IS NOT NULL AND c.verrouille_jusqu_a > now()) AS verrouille,
+  c.version_mot_de_passe, c.totp_actif, c.email,
+  (c.mot_de_passe_provisoire_expire IS NOT NULL) AS provisoire,
+  (c.mot_de_passe_provisoire_expire IS NOT NULL AND c.mot_de_passe_provisoire_expire <= now()) AS provisoire_expire,
   cl.prenom`;
 
 export async function findAccountByEmail(email) {
@@ -69,4 +72,23 @@ export async function recordSuccessfulLogin(accountId) {
       WHERE id_compte = $1`,
     [accountId],
   );
+}
+
+// Mot de passe choisi par l'utilisateur : il n'est plus provisoire, la
+// version augmente (les AUTRES sessions du compte deviennent invalides, voir
+// requireAuth) et le compteur d'échecs repart de zéro. Renvoie la nouvelle
+// version, que la session courante retiendra.
+export async function updatePassword(accountId, passwordHash) {
+  const { rows: [row] } = await getPool().query(
+    `UPDATE compte
+        SET mot_de_passe_hash = $2,
+            mot_de_passe_provisoire_expire = NULL,
+            version_mot_de_passe = version_mot_de_passe + 1,
+            echecs_connexion = 0,
+            verrouille_jusqu_a = NULL
+      WHERE id_compte = $1
+      RETURNING version_mot_de_passe`,
+    [accountId, passwordHash],
+  );
+  return row.version_mot_de_passe;
 }

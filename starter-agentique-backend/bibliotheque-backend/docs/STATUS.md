@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-21 (audit OWASP)
+Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 9.1, 7.2)
 
 ## En cours
 
@@ -14,7 +14,9 @@ Dernière mise à jour : 2026-12-21 (audit OWASP)
 
 ## À faire
 
-- [ ] **Appliquer les migrations 006 et 007** sur la base locale : `npm run db:migrate` (puis, si souhaité, `npm run db:seed` pour les listes fictives de Bruno et Emma) — non lancé par l'agent
+- [ ] **Appliquer les migrations 006 à 009** sur la base locale : `npm run db:migrate` (puis, si souhaité, `npm run db:seed` pour les listes fictives de Bruno et Emma) — non lancé par l'agent. Après 009, le bibliothécaire devra activer la double authentification à sa prochaine connexion.
+- [ ] Adapter le test de bout en bout `e2e/parcours.spec.js` (frontend) : la connexion du bibliothécaire demande désormais un code TOTP
+- [ ] Prochains points de l'audit : alertes (9.2, au déploiement), pipeline CI (8.1), conditions RGPD d'OpenAI (14.1)
 - [ ] Essai réel OpenAI (données fictives) — après la validation RGPD (ADR-006) et le choix de `OPENAI_MODEL`
 - [ ] Suppression des comptes inactifs depuis 3 ans (ADR-006) — nécessite d'abord un mécanisme de notification
 - [ ] Planifier chez l'hébergeur `npm run db:purge` (chaque jour) et `npm run db:backup` (chaque nuit, avec une copie hors serveur) — voir `LIVRAISON.md`
@@ -35,6 +37,19 @@ Dernière mise à jour : 2026-12-21 (audit OWASP)
 - [x] T5 — `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` : sessions PostgreSQL (`express-session` + `connect-pg-simple`, table `session`), cookie `HttpOnly`/`SameSite=Strict` (`Secure` et préfixe `__Host-` en production), régénération à la connexion, expiration 30 min d'inactivité / 8 h absolue, message 401 unique, temps de réponse égalisé pour un e-mail inconnu, limitation par IP (`express-rate-limit`, 429) et verrouillage par compte en base (5 échecs → 15 min, migration 003) (jalon 3)
 - [x] T6 — `requireAuth` appliqué globalement après les routes publiques (refus par défaut, y compris pour les routes inexistantes), compte relu à chaque requête (compte désactivé → session détruite), `requireRole`, contrôle de l'en-tête `Origin` sur les requêtes modifiantes (jalon 3)
 - [x] Sécurité : `src/security/password.js` (Argon2id, profil OWASP) et `src/security/fieldCrypto.js` (AES-256-GCM + empreinte HMAC-SHA-256, sous-clés dérivées par HKDF)
+
+## Corrections de l'audit OWASP (2026-12-21)
+
+Décisions de l'humain (2026-12-21) : réinitialisation **au guichet** (pas d'e-mail) ; MFA **sans dépendance**, avec **codes de secours** ; ordre 7.4, 9.1, 7.2.
+
+- **7.4 — Mot de passe provisoire.** Migration `008_mot_de_passe_provisoire.sql` (`compte.mot_de_passe_provisoire_expire`, `compte.version_mot_de_passe`). Provisoire valable 7 jours (`generateTemporaryPassword`, `src/security/password.js`) ; `POST /api/auth/password` (ancien mot de passe redemandé, nouveau ≥ 12 caractères et différent) ; `POST /api/clients/:id/password-reset` (bibliothécaire) ; garde `requirePasswordChanged` (403 `PASSWORD_CHANGE_REQUIRED`) ; provisoire expiré → 401 `TEMPORARY_PASSWORD_EXPIRED` ; la version du mot de passe, contrôlée par `requireAuth`, ferme toutes les sessions antérieures. Menaces : AB22.
+- **9.1 — Journal des actions.** `logAction` (`src/security/auditLog.js`) : un événement par action réussie du bibliothécaire (emprunts, retours, clients, réinitialisation, livres, exemplaires, auteurs, catégories, réservations, listes), avec `accountId` et identifiants techniques seulement. Menaces : AB24.
+- **7.2 — Double authentification du bibliothécaire.** Migration `009_double_authentification.sql` (clé TOTP chiffrée, `totp_actif`, `totp_dernier_pas`, table `code_secours`). TOTP RFC 6238 maison (`src/security/totp.js`, `node:crypto` seul) ; `src/services/mfaService.js`, `src/repositories/mfaRepository.js` ; routes `POST /api/auth/login/mfa`, `/api/auth/mfa/setup`, `/api/auth/mfa/confirm` ; garde `requireMfaEnrolled` (403 `MFA_SETUP_REQUIRED`) ; session « en attente » 5 min sans droits ; mauvais codes comptés dans le verrouillage ; 10 codes de secours HMAC à usage unique ; désactivation uniquement par `npm run mfa:reset -- <e-mail>` (`scripts/mfaReset.js`, `src/db/mfaReset.js`). Option `librarianMfa` de `createApp` (vrai par défaut, faux dans l'outil de test commun). Menaces : AB23.
+- Contrat d'API mis à jour dans les deux projets ; `docs/data-model.md` (008, 009) et `docs/threat-model.md` (AB22 à AB24) aussi.
+
+Vérifié : `npm test` → **289 tests réussis, 0 échec** (bases jetables) ; dont `passwordChange.test.js` (9), `auditLog.test.js` (5), `mfa.test.js` (12 : activation imposée, refusée sans session / à un client / avec paramètres / sans `Origin`, clé chiffrée en base, codes en HMAC, session en attente sans droits, code faux, rejeu, code de secours réutilisé, délai dépassé, verrouillage même en se reconnectant entre deux essais, MFA exigée par défaut, `mfa:reset`, journal sans clé ni codes), `totp.test.js` (6, valeurs officielles RFC 4226 et 6238).
+
+Non vérifié : migrations 008 et 009 sur la base locale du `.env` (laissées à l'humain) ; commande `npm run mfa:reset` lancée en vrai (seule sa fonction a été testée, sur base jetable) ; activation avec une vraie application d'authentification sur téléphone.
 
 ## Audit OWASP (2026-12-21)
 

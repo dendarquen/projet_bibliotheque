@@ -24,6 +24,8 @@ const SECTIONS = [
   { to: PATHS.librarianAuthors, label: 'Auteurs', description: "Noms et styles d'écriture." },
   { to: PATHS.librarianCategories, label: 'Catégories', description: 'Classement des livres.' },
   { to: PATHS.librarianWishlists, label: 'Listes de souhaits', description: 'Livres souhaités par les clients, par date.' },
+  { to: PATHS.changePassword, label: 'Mon mot de passe', description: 'Changer le mot de passe de votre compte.' },
+  { to: PATHS.mfaSetup, label: 'Double authentification', description: "Voir l'état du second facteur de connexion." },
 ];
 
 export function LibrarianHomePage() {

@@ -20,7 +20,7 @@ import { aiRateLimiter, apiRateLimiter, clientErrorRateLimiter, loginRateLimiter
 import { clientErrorsRouter } from './routes/clientErrors.js';
 import { frontendRouter } from './routes/frontend.js';
 import { requestLogger } from './middlewares/requestLogger.js';
-import { requireAuth } from './middlewares/requireAuth.js';
+import { requireAuth, requireMfaEnrolled, requirePasswordChanged } from './middlewares/requireAuth.js';
 import { createSessionMiddleware, sessionCookieName, sessionCookieOptions } from './middlewares/session.js';
 import { verifyOrigin } from './middlewares/verifyOrigin.js';
 import { protectedAuthRouter, publicAuthRouter } from './routes/auth.js';
@@ -31,14 +31,22 @@ import { recommendationsRouter } from './routes/recommendations.js';
 import { wishlistsRouter } from './routes/wishlists.js';
 import { createRecommender } from './integrations/openaiClient.js';
 import { createFieldCrypto } from './security/fieldCrypto.js';
+import { createMfaService } from './services/mfaService.js';
 import { healthRouter } from './routes/health.js';
 
 // config : configuration validée (src/config.js) ; logger : journal pino ;
 // sessionStore : magasin des sessions (PostgreSQL en vrai, mémoire en test) ;
 // options : réglages réduits pour les tests (limites, durée absolue) ; les
 // tests y passent aussi un recommandeur SIMULÉ (aucun appel réel à OpenAI).
+// options.librarianMfa (défaut : vrai) : double authentification exigée du
+// bibliothécaire (audit OWASP 7.2). Pourquoi une option de CODE et non une
+// variable d'environnement : en production (src/server.js), elle n'est jamais
+// passée, donc toujours active ; seuls des tests qui ne portent pas sur la MFA
+// la désactivent, comme ils remplacent OpenAI par un simulateur.
 export function createApp({ config, logger, sessionStore, options = {} }) {
   const app = express();
+  const librarianMfa = options.librarianMfa ?? true;
+  const mfa = createMfaService({ masterKey: config.dataEncryptionKey });
 
   // Pourquoi : l'en-tête X-Powered-By annonce « Express » et facilite le choix
   // d'une attaque ciblée ; il n'apporte rien au client.
@@ -74,7 +82,12 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
   // Routes publiques : santé, consultation du catalogue, connexion.
   app.use('/api', healthRouter);
   app.use('/api', catalogRouter);
-  app.use('/api', publicAuthRouter({ loginLimiter: loginRateLimiter(options.loginRateLimit) }));
+  app.use('/api', publicAuthRouter({
+    loginLimiter: loginRateLimiter(options.loginRateLimit),
+    mfa,
+    librarianMfa,
+    mfaPendingTimeoutMs: options.mfaPendingTimeoutMs,
+  }));
   // Remontée d'erreurs du frontend : publique (une erreur peut survenir avant
   // la connexion), mais limitée et filtrée (AB16).
   app.use('/api', clientErrorsRouter({ limiter: clientErrorRateLimiter(options.clientErrorRateLimit) }));
@@ -86,8 +99,17 @@ export function createApp({ config, logger, sessionStore, options = {} }) {
     protectedAuthRouter({
       cookieName: sessionCookieName(config.nodeEnv),
       cookieOptions: sessionCookieOptions(config.nodeEnv),
+      mfa,
+      librarianMfa,
     }),
   );
+  // Mot de passe provisoire : seules les routes de session ci-dessus (me,
+  // logout, changement de mot de passe) restent permises ; tout ce qui suit
+  // répond 403 PASSWORD_CHANGE_REQUIRED (audit OWASP, 7.4).
+  app.use('/api', requirePasswordChanged());
+  // Bibliothécaire sans double authentification activée : seules les routes
+  // de session et d'activation ci-dessus restent permises (audit OWASP, 7.2).
+  app.use('/api', requireMfaEnrolled({ enforce: librarianMfa }));
   // Gestion du catalogue : chaque route exige en plus le rôle bibliothécaire.
   app.use('/api', catalogAdminRouter);
   // Clients et emprunts : rôle vérifié route par route (bibliothécaire ou client).

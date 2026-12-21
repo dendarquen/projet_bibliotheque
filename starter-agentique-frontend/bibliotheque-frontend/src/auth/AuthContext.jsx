@@ -10,7 +10,14 @@
 // l'affichage : les droits sont toujours vérifiés par l'API.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { fetchCurrentUser, login, logout } from '../api/authApi.js';
+import {
+  changePassword as requestPasswordChange,
+  confirmMfaSetup,
+  fetchCurrentUser,
+  login,
+  logout,
+  verifyMfaLogin,
+} from '../api/authApi.js';
 import { ApiError, setUnauthenticatedHandler } from '../api/httpClient.js';
 
 const AuthContext = createContext(null);
@@ -37,10 +44,29 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  // Renvoie { mfaRequired: true } quand un second facteur est attendu : l'état
+  // reste « anonymous », car le mot de passe seul n'ouvre encore aucun droit.
   const signIn = useCallback(async (email, password) => {
-    const { user } = await login(email, password);
+    const result = await login(email, password);
+    if (result.mfaRequired) return { mfaRequired: true };
+    setState({ status: 'authenticated', user: result.user });
+    return { user: result.user };
+  }, []);
+
+  // Étape 2 de la connexion (code à 6 chiffres ou code de secours).
+  const verifyMfa = useCallback(async (code) => {
+    const { user, recoveryCodesLeft } = await verifyMfaLogin(code);
     setState({ status: 'authenticated', user });
-    return user;
+    return { user, recoveryCodesLeft };
+  }, []);
+
+  // Fin d'activation : l'utilisateur renvoyé (mfaSetupRequired à faux) remplace
+  // le précédent ; les codes de secours sont rendus à la page, qui les montre
+  // une seule fois sans les conserver ailleurs.
+  const activateMfa = useCallback(async (code) => {
+    const { user, recoveryCodes } = await confirmMfaSetup(code);
+    setState({ status: 'authenticated', user });
+    return recoveryCodes;
   }, []);
 
   const signOut = useCallback(async () => {
@@ -55,7 +81,18 @@ export function AuthProvider({ children }) {
     setState(ANONYMOUS);
   }, []);
 
-  const value = useMemo(() => ({ ...state, signIn, signOut }), [state, signIn, signOut]);
+  // Après un changement réussi, l'utilisateur renvoyé par l'API remplace le
+  // précédent (mustChangePassword passe à faux : les gardes laissent passer).
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    const { user } = await requestPasswordChange(currentPassword, newPassword);
+    setState({ status: 'authenticated', user });
+    return user;
+  }, []);
+
+  const value = useMemo(
+    () => ({ ...state, signIn, verifyMfa, activateMfa, signOut, changePassword }),
+    [state, signIn, verifyMfa, activateMfa, signOut, changePassword],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

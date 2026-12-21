@@ -21,7 +21,10 @@ Statut : **proposé — à valider**. Ce fichier est identique dans les deux pro
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Entrée invalide (`fields` facultatif) |
 | 401 | `UNAUTHENTICATED` | Pas de session valide |
+| 401 | `TEMPORARY_PASSWORD_EXPIRED` | Connexion avec le **bon** mot de passe provisoire, mais expiré (ajouté le 2026-12-21) |
 | 403 | `FORBIDDEN` | Rôle insuffisant, ou origine de requête refusée |
+| 403 | `MFA_SETUP_REQUIRED` | Bibliothécaire : activer la double authentification avant toute autre action (ajouté le 2026-12-21) |
+| 403 | `PASSWORD_CHANGE_REQUIRED` | Mot de passe provisoire : choisir son mot de passe avant toute autre action (ajouté le 2026-12-21) |
 | 404 | `NOT_FOUND` | Inexistant **ou** appartenant à un autre utilisateur |
 | 409 | `CONFLICT` | Aucun exemplaire disponible, suppression impossible… |
 | 422 | `NO_LOAN_HISTORY` | Recommandation impossible : aucun emprunt |
@@ -34,7 +37,8 @@ Statut : **proposé — à valider**. Ce fichier est identique dans les deux pro
 | Méthode | Route | Description |
 |---|---|---|
 | GET | `/api/health` | `{ "status": "ok" }` — aucune information de version ni de configuration |
-| POST | `/api/auth/login` | Corps `{ email, password }` → 200 `{ user }` + cookie ; 401 `Identifiants incorrects.` identique pour e-mail inconnu, mauvais mot de passe, compte verrouillé (5 échecs → 15 min) ou désactivé ; 429 `RATE_LIMITED` si trop de tentatives depuis la même IP |
+| POST | `/api/auth/login` | Corps `{ email, password }` → 200 `{ user }` + cookie ; 401 `Identifiants incorrects.` identique pour e-mail inconnu, mauvais mot de passe, compte verrouillé (5 échecs → 15 min) ou désactivé ; 401 `TEMPORARY_PASSWORD_EXPIRED` si le mot de passe est juste mais provisoire et expiré (message : s'adresser au guichet) ; 429 `RATE_LIMITED` si trop de tentatives depuis la même IP. **Bibliothécaire avec double authentification active** : 200 `{ "mfaRequired": true }`, sans `user` ; la session est seulement « en attente » (aucune route protégée accessible) jusqu'à `POST /api/auth/login/mfa` |
+| POST | `/api/auth/login/mfa` | Ajouté le 2026-12-21. Second facteur, dans les **5 minutes** qui suivent le mot de passe : corps `{ code }` = code à 6 chiffres de l'application d'authentification, ou code de secours (`ABCDE-FGHJK`, casse, espaces et tirets tolérés). Juste → 200 `{ user }` + nouveau cookie de session (et `recoveryCodesLeft` si un code de secours a servi). Faux, déjà utilisé ou rejoué → 400 (`fields.code`), compté comme un échec de connexion : au 5ᵉ (le mot de passe juste ne remet pas le compteur à zéro), compte verrouillé 15 min et session fermée → 401. Pas de connexion en attente, délai dépassé → 401. Même limite par IP que la connexion |
 | GET | `/api/categories`, `/api/books`, `/api/books/:isbn`, `/api/authors`, `/api/authors/:id` | Consultation du catalogue (voir « Catalogue »), en lecture seule. Avec `includeRetired`, `/api/books` et `/api/books/:isbn` deviennent des routes bibliothécaire (401 sans session, 403 pour un client) |
 
 Pourquoi la consultation du catalogue est publique (décision du 2026-12-15) : elle ne contient aucune donnée personnelle, et toute modification reste réservée au bibliothécaire. Les livres retirés n'y apparaissent pas.
@@ -44,9 +48,17 @@ Pourquoi la consultation du catalogue est publique (décision du 2026-12-15) : e
 | Méthode | Route | Rôle | Description |
 |---|---|---|---|
 | POST | `/api/auth/logout` | tous | Invalide la session → 204 |
-| GET | `/api/auth/me` | tous | `{ "user": { "id", "role", "firstName" } }` ; `role` vaut `client` ou `bibliothecaire` ; `firstName` vaut `null` pour un bibliothécaire |
+| GET | `/api/auth/me` | tous | `{ "user": { "id", "role", "firstName", "mustChangePassword" } }` ; `role` vaut `client` ou `bibliothecaire` ; `firstName` vaut `null` pour un bibliothécaire ; `mustChangePassword` vaut `true` tant que le mot de passe est provisoire ; `mfaSetupRequired` vaut `true` pour un bibliothécaire dont la double authentification n'est pas encore activée (même objet `user` dans les réponses de connexion) |
+| POST | `/api/auth/password` | tous | Ajouté le 2026-12-21. Corps `{ currentPassword, newPassword }` (`newPassword` : 12 à 1 024 caractères, différent de l'actuel) → 200 `{ user }` avec `mustChangePassword: false` et un **nouveau** cookie de session ; toutes les autres sessions du compte sont fermées (401 à leur requête suivante). Mot de passe actuel incorrect → 400 (`fields.currentPassword`), compté comme un échec de connexion : au 5ᵉ, compte verrouillé 15 min et session fermée → 401 |
 
-Session : expiration après 30 min d'inactivité et au plus tard 8 h après la connexion ; un compte désactivé perd sa session à la requête suivante (401). Toute route `/api` non publique répond 401 sans session, même si elle n'existe pas (refus par défaut).
+| POST | `/api/auth/mfa/setup` | bibliothécaire | Ajouté le 2026-12-21. Corps vide. Début d'activation de la double authentification → 200 `{ secret, otpauthUri }` (`Cache-Control: no-store`) : clé base32 à saisir dans l'application d'authentification (ou adresse `otpauth://` à ouvrir sur le téléphone). Déjà activée → 409 (perte du téléphone : commande serveur `npm run mfa:reset`) |
+| POST | `/api/auth/mfa/confirm` | bibliothécaire | Ajouté le 2026-12-21. Corps `{ code }` (6 chiffres) : premier code affiché par l'application → 200 `{ recoveryCodes: [10 codes], user }` (`no-store`) ; les codes de secours, à usage unique, ne sont montrés **qu'une fois**. Code faux → 400 (`fields.code`) ; aucune activation en cours → 409 |
+
+Double authentification (décisions du 2026-12-21, audit OWASP 7.2) : exigée de **tout bibliothécaire** (TOTP, RFC 6238 : codes à 6 chiffres renouvelés toutes les 30 s). Tant qu'elle n'est pas activée, seules `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/password` et `POST /api/auth/mfa/setup|confirm` sont permises au bibliothécaire ; toute autre route `/api` → 403 `MFA_SETUP_REQUIRED`. Les clients ne sont pas concernés.
+
+Session : expiration après 30 min d'inactivité et au plus tard 8 h après la connexion ; un compte désactivé perd sa session à la requête suivante (401) ; une session ouverte avant un changement ou une réinitialisation du mot de passe aussi (401). Toute route `/api` non publique répond 401 sans session, même si elle n'existe pas (refus par défaut).
+
+Mot de passe provisoire (décisions du 2026-12-21, audit OWASP 7.4) : remis par le bibliothécaire (inscription ou réinitialisation au guichet), valable **7 jours**. Tant qu'il n'est pas changé, seules `GET /api/auth/me`, `POST /api/auth/logout` et `POST /api/auth/password` sont permises (plus le catalogue public) ; toute autre route `/api` → 403 `PASSWORD_CHANGE_REQUIRED`. Expiré : connexion refusée (401 `TEMPORARY_PASSWORD_EXPIRED`) et session éventuelle fermée.
 
 ## Catalogue
 
@@ -80,7 +92,8 @@ Règles communes à la gestion : corps stricts (tout champ non prévu → 400 `P
 |---|---|---|
 | GET | `/api/clients?q=&page=&pageSize=` | Liste paginée `{ id, lastName, firstName, email, city }` (sans numéro national), triée par nom. `q` cherche dans le nom, le prénom et l'e-mail ; si `q` est un numéro national complet et valide, recherche **exacte** par empreinte (un fragment de numéro ne trouve rien) |
 | GET | `/api/clients/:id` | Détail `{ id, lastName, firstName, street, number, postalCode, city, email, maskedNationalNumber, createdAt }` ; `maskedNationalNumber` = `"••••••••-123"` (3 derniers chiffres). Identifiant inconnu ou mal formé → 404 |
-| POST | `/api/clients` | Crée la fiche et le compte client `{ nationalNumber, lastName, firstName, street, number, postalCode, city, email }` → 201 `{ client: <détail>, temporaryPassword }` (en-tête `Cache-Control: no-store`). Le mot de passe provisoire (24 caractères aléatoires) n'est renvoyé **qu'une fois**, jamais stocké en clair ni journalisé (décision du 2026-12-15, en attendant le lien à usage unique d'ADR-004). E-mail déjà utilisé par un compte (casse ignorée) ou numéro national déjà inscrit → 409 avec `fields` |
+| POST | `/api/clients` | Crée la fiche et le compte client `{ nationalNumber, lastName, firstName, street, number, postalCode, city, email }` → 201 `{ client: <détail>, temporaryPassword, temporaryPasswordExpiresAt }` (en-tête `Cache-Control: no-store`). Le mot de passe provisoire (24 caractères aléatoires) n'est renvoyé **qu'une fois**, jamais stocké en clair ni journalisé (décision du 2026-12-15) ; il expire à `temporaryPasswordExpiresAt` (7 jours) et doit être changé à la première connexion. E-mail déjà utilisé par un compte (casse ignorée) ou numéro national déjà inscrit → 409 avec `fields` |
+| POST | `/api/clients/:id/password-reset` | Ajouté le 2026-12-21. Corps vide. Réinitialisation au guichet (client qui a oublié son mot de passe) → 200 `{ temporaryPassword, temporaryPasswordExpiresAt }` (`Cache-Control: no-store`, montré une seule fois) ; l'ancien mot de passe ne fonctionne plus, les sessions ouvertes du client sont fermées, un verrouillage éventuel est levé. Client inconnu ou identifiant mal formé → 404 |
 | PUT | `/api/clients/:id` | Remplace les mêmes champs ; `nationalNumber` facultatif (absent : numéro conservé). L'e-mail de connexion du compte suit l'e-mail de la fiche → 200 + détail |
 
 Validation : numéro national belge de 11 chiffres (séparateurs acceptés) avec clé de contrôle modulo 97 ; code postal à 4 chiffres (1000–9999) ; numéro de maison commençant par un chiffre ; e-mail ≤ 254 caractères, enregistré en minuscules.

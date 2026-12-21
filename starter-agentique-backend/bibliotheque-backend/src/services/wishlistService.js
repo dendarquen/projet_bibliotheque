@@ -199,8 +199,9 @@ export async function processWishlist(wishlistId, accountId, { log } = {}) {
       await markProcessed(db, { wishlistId: wishlist.id_liste, accountId });
       return count;
     });
-    // Journal : un événement et des nombres, jamais les titres ni l'identité.
-    log?.info({ event: 'wishlist_processed', reserved });
+    // Journal : qui a acté quelle liste (identifiants opaques, audit 9.1) et
+    // des nombres ; jamais les titres ni l'identité du client.
+    log?.info({ event: 'wishlist_processed', accountId, wishlistId, reserved });
   } catch (error) {
     // Un garde-fou de la base a refusé (exemplaire pris au même instant par
     // un prêt) : rien n'a été enregistré, la liste reste en attente.
@@ -234,7 +235,7 @@ export async function activeReservations({ page, pageSize }) {
 }
 
 // Annule une réservation en cours : l'exemplaire redevient libre.
-export async function cancelReservation(reservationId, { log } = {}) {
+export async function cancelReservation(reservationId, { log, accountId } = {}) {
   // Identifiant mal formé : même réponse qu'un identifiant inconnu.
   if (!reservationId) throw new AppError(404, 'NOT_FOUND', 'Réservation introuvable.');
   await withTransaction(async (db) => {
@@ -244,5 +245,6 @@ export async function cancelReservation(reservationId, { log } = {}) {
     }
     throw new AppError(404, 'NOT_FOUND', 'Réservation introuvable.');
   });
-  log?.info({ event: 'reservation_cancelled' });
+  // Journal des actions (audit 9.1) : qui a annulé quelle réservation.
+  log?.info({ event: 'reservation_cancelled', accountId, reservationId });
 }

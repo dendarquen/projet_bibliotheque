@@ -30,6 +30,8 @@ function isInSpace(path, space) {
 export function canVisit(path, role) {
   if (isInSpace(path, PATHS.librarianHome)) return role === ROLES.librarian;
   if (isInSpace(path, PATHS.clientHome)) return role === ROLES.client;
+  // Double authentification : réservée au bibliothécaire (audit OWASP, 7.2).
+  if (isInSpace(path, PATHS.mfaSetup)) return role === ROLES.librarian;
   return true;
 }
 

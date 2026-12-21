@@ -22,6 +22,7 @@ import {
   parseUuidParam,
 } from '../schemas/catalogSchemas.js';
 import { parseBookDetailQuery, parseBookSearchQuery } from '../schemas/catalogQuery.js';
+import { logAction } from '../security/auditLog.js';
 import * as admin from '../services/catalogAdminService.js';
 import { getBook, listCopies, searchBooks } from '../services/catalogService.js';
 
@@ -43,6 +44,8 @@ catalogAdminRouter.get('/books/:isbn', librarian, async (req, res) => {
 
 catalogAdminRouter.post('/books', librarian, async (req, res) => {
   const book = await admin.createBook(parseBookCreate(req.body));
+  // Journal des actions (audit 9.1) : identifiants seulement, jamais le titre.
+  logAction(req, 'book_created', { isbn: book.isbn });
   res.status(201).location(`/api/books/${book.isbn}`).json(book);
 });
 
@@ -50,11 +53,15 @@ catalogAdminRouter.put('/books/:isbn', librarian, async (req, res) => {
   // Corps validé AVANT la recherche du livre : une entrée invalide reçoit 400
   // quel que soit l'ISBN, sans requête inutile à la base.
   const book = parseBookUpdate(req.body);
-  res.json(await admin.editBook(parseIsbnParam(req.params.isbn), book));
+  const edited = await admin.editBook(parseIsbnParam(req.params.isbn), book);
+  logAction(req, 'book_updated', { isbn: edited.isbn, retired: edited.retired });
+  res.json(edited);
 });
 
 catalogAdminRouter.delete('/books/:isbn', librarian, async (req, res) => {
-  await admin.removeBook(parseIsbnParam(req.params.isbn));
+  const isbn = parseIsbnParam(req.params.isbn);
+  await admin.removeBook(isbn);
+  logAction(req, 'book_deleted', { isbn });
   res.status(204).end();
 });
 
@@ -66,42 +73,58 @@ catalogAdminRouter.get('/books/:isbn/copies', librarian, async (req, res) => {
 
 catalogAdminRouter.post('/books/:isbn/copies', librarian, async (req, res) => {
   const copy = parseCopy(req.body);
-  res.status(201).json(await admin.addCopy(parseIsbnParam(req.params.isbn), copy));
+  const created = await admin.addCopy(parseIsbnParam(req.params.isbn), copy);
+  logAction(req, 'copy_created', { copyId: created.id });
+  res.status(201).json(created);
 });
 
 catalogAdminRouter.put('/copies/:id', librarian, async (req, res) => {
   const copy = parseCopy(req.body);
-  res.json(await admin.editCopy(parseUuidParam(req.params.id), copy));
+  const edited = await admin.editCopy(parseUuidParam(req.params.id), copy);
+  logAction(req, 'copy_updated', { copyId: edited.id });
+  res.json(edited);
 });
 
 catalogAdminRouter.delete('/copies/:id', librarian, async (req, res) => {
-  await admin.removeCopy(parseUuidParam(req.params.id));
+  const copyId = parseUuidParam(req.params.id);
+  await admin.removeCopy(copyId);
+  logAction(req, 'copy_deleted', { copyId });
   res.status(204).end();
 });
 
 // --- Catégories --------------------------------------------------------------
 
 catalogAdminRouter.post('/categories', librarian, async (req, res) => {
-  res.status(201).json(await admin.createCategory(parseCategory(req.body)));
+  const created = await admin.createCategory(parseCategory(req.body));
+  logAction(req, 'category_created', { categoryId: created.id });
+  res.status(201).json(created);
 });
 
 catalogAdminRouter.put('/categories/:id', librarian, async (req, res) => {
   const category = parseCategory(req.body);
-  res.json(await admin.renameCategory(parseSmallIntParam(req.params.id), category));
+  const renamed = await admin.renameCategory(parseSmallIntParam(req.params.id), category);
+  logAction(req, 'category_updated', { categoryId: renamed.id });
+  res.json(renamed);
 });
 
 // --- Auteurs -----------------------------------------------------------------
 
 catalogAdminRouter.post('/authors', librarian, async (req, res) => {
-  res.status(201).json(await admin.createAuthor(parseAuthor(req.body)));
+  const created = await admin.createAuthor(parseAuthor(req.body));
+  logAction(req, 'author_created', { authorId: created.id });
+  res.status(201).json(created);
 });
 
 catalogAdminRouter.put('/authors/:id', librarian, async (req, res) => {
   const author = parseAuthor(req.body);
-  res.json(await admin.editAuthor(parseUuidParam(req.params.id), author));
+  const edited = await admin.editAuthor(parseUuidParam(req.params.id), author);
+  logAction(req, 'author_updated', { authorId: edited.id });
+  res.json(edited);
 });
 
 catalogAdminRouter.delete('/authors/:id', librarian, async (req, res) => {
-  await admin.removeAuthor(parseUuidParam(req.params.id));
+  const authorId = parseUuidParam(req.params.id);
+  await admin.removeAuthor(authorId);
+  logAction(req, 'author_deleted', { authorId });
   res.status(204).end();
 });

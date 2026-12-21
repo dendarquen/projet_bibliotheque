@@ -29,6 +29,7 @@ import {
   processWishlist,
 } from '../services/wishlistService.js';
 import { borrowReservation } from '../services/loanService.js';
+import { logAction } from '../security/auditLog.js';
 
 const client = requireRole('client');
 const librarian = requireRole('bibliothecaire');
@@ -66,7 +67,7 @@ wishlistsRouter.get('/reservations', librarian, async (req, res) => {
 wishlistsRouter.post('/reservations/:id/cancel', librarian, async (req, res) => {
   parseEmptyBody(req.body);
   parseEmptyQuery(req.query);
-  await cancelReservation(parseIdParam(req.params.id), { log: req.log });
+  await cancelReservation(parseIdParam(req.params.id), { log: req.log, accountId: req.account.id_compte });
   res.status(204).end();
 });
 
@@ -76,7 +77,8 @@ wishlistsRouter.post('/reservations/:id/borrow', librarian, async (req, res) => 
   parseEmptyBody(req.body);
   parseEmptyQuery(req.query);
   const line = await borrowReservation(parseIdParam(req.params.id));
-  // Journal : l'événement seul, sans livre ni client.
-  req.log?.info({ event: 'reservation_borrowed' });
+  // Journal des actions (audit 9.1) : qui (compte) et l'emprunt créé, sans
+  // livre ni client.
+  logAction(req, 'reservation_borrowed', { loanId: line.loanId });
   res.status(201).json(line);
 });

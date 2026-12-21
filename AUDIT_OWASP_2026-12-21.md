@@ -36,12 +36,14 @@ La grille liste des **contrôles**. Chacun répond à une question simple : « e
 
 ## 2. Résumé
 
-| Verdict | Nombre |
-|---|---|
-| ✅ Conforme | 31 |
-| 🟡 Partiel | 7 |
-| ❌ Non conforme | 4 |
-| ⚪ Non applicable | 3 |
+| Verdict | Audit initial | Après corrections (21/12) |
+|---|---|---|
+| ✅ Conforme | 31 | 34 |
+| 🟡 Partiel | 7 | 6 |
+| ❌ Non conforme | 4 | 2 |
+| ⚪ Non applicable | 3 | 3 |
+
+Les corrections des points 1, 2 et 5 ci-dessous sont décrites dans chaque contrôle (mention « Corrigé ») et résumées en section 7.
 
 **Points forts.**
 - Aucun client ne peut lire ni modifier les données d'un autre.
@@ -51,11 +53,11 @@ La grille liste des **contrôles**. Chacun répond à une question simple : « e
 - Les erreurs ne révèlent rien de technique.
 
 **Points à traiter, par ordre d'importance.**
-1. ❌ **Pas de double authentification (MFA)** pour le bibliothécaire (7.2).
-2. ❌ **Pas de réinitialisation de mot de passe.** Le mot de passe provisoire d'un nouveau client n'expire pas et le client n'est pas obligé de le changer (7.4).
+1. ~~❌ **Pas de double authentification (MFA)** pour le bibliothécaire (7.2).~~ → ✅ corrigé.
+2. ~~❌ **Pas de réinitialisation de mot de passe.** Le mot de passe provisoire d'un nouveau client n'expire pas et le client n'est pas obligé de le changer (7.4).~~ → ✅ corrigé.
 3. ❌ **Pas d'alerte automatique** en cas de comportement anormal (9.2).
 4. ❌ **Pas de pipeline CI/CD.** Les modifications sont commitées directement sur `main` (8.1).
-5. 🟡 Le journal **ne trace pas les actions du bibliothécaire** : prêts, retours, modifications du catalogue et des fiches clients (9.1).
+5. ~~🟡 Le journal **ne trace pas les actions du bibliothécaire** : prêts, retours, modifications du catalogue et des fiches clients (9.1).~~ → ✅ corrigé.
 6. 🟡 Les **conditions RGPD d'OpenAI** restent à vérifier par vous avant tout usage avec des données réelles (14.1).
 
 ---
@@ -232,11 +234,18 @@ La grille liste des **contrôles**. Chacun répond à une question simple : « e
   - à la **21e** tentative en 15 minutes depuis la même IP → **429** ;
   - le message est **identique** pour un e-mail inconnu et pour un mauvais mot de passe (« Identifiants incorrects. ») : un attaquant ne peut donc pas savoir quels comptes existent.
 
-**7.2 : MFA pour les comptes à privilèges**. ❌ Non conforme
+**7.2 : MFA pour les comptes à privilèges**. ✅ Conforme après correction (audit initial : ❌ Non conforme)
 
 - **Observé.** Le bibliothécaire se connecte avec un e-mail et un mot de passe seulement. Aucun second facteur n'existe.
 - **Pourquoi c'est important.** Le compte bibliothécaire voit les fiches de tous les clients. Un mot de passe volé suffit aujourd'hui à y accéder.
 - **Recommandation.** Ajouter un code à usage unique (TOTP, application d'authentification) pour ce rôle. Il faudra une nouvelle dépendance, donc votre accord.
+- **Corrigé le 2026-12-21 (choix : sans dépendance, avec codes de secours).**
+  - Le bibliothécaire **doit** activer la double authentification : tant qu'elle ne l'est pas, toute action de gestion est refusée (**403** `MFA_SETUP_REQUIRED`). Les clients ne sont pas concernés.
+  - Connexion en deux étapes : le bon mot de passe ouvre seulement une session « en attente », **sans aucun droit**, valable 5 minutes ; il faut ensuite le code à 6 chiffres de l'application d'authentification.
+  - Deviner le code ne marche pas : chaque mauvais code compte comme un échec de connexion (5 → compte verrouillé 15 min), et retaper le bon mot de passe **ne remet pas** le compteur à zéro. Un code déjà utilisé est refusé (pas de rejeu).
+  - 10 **codes de secours** à usage unique, montrés une seule fois, stockés sous forme d'empreinte (HMAC) ; la clé TOTP est **chiffrée** en base (AES-256-GCM).
+  - Une MFA active ne peut pas être retirée par l'API (même avec une session volée) : en cas de téléphone perdu, commande serveur `npm run mfa:reset`.
+  - Calcul TOTP vérifié avec les valeurs officielles des normes (RFC 4226 et 6238). Tests : `mfa.test.js` (12 tests d'abus), `totp.test.js`, `tests/mfa.test.jsx` (interface).
 
 **7.3 : Cookies de session HttpOnly, Secure, SameSite, avec expiration**. ✅ Conforme
 
@@ -246,10 +255,15 @@ La grille liste des **contrôles**. Chacun répond à une question simple : « e
   - en production, il s'y ajoute `Secure` et le préfixe `__Host-`.
 - **Déconnexion.** Avant : `/api/me` → **200**. Après la déconnexion, le **même** cookie → **401**. La session est bien détruite côté serveur.
 
-**7.4 : Réinitialisation du mot de passe robuste**. ❌ Non conforme
+**7.4 : Réinitialisation du mot de passe robuste**. ✅ Conforme après correction (audit initial : ❌ Non conforme)
 
 - **Observé.** Il n'existe pas de fonction « mot de passe oublié ». À la création d'une fiche, le bibliothécaire reçoit un **mot de passe provisoire** de 24 caractères aléatoires. Il n'est affiché qu'une fois, n'est jamais stocké en clair et n'est jamais journalisé, ce qui est bien. En revanche, il **n'expire pas** et le client **n'est pas obligé de le changer**.
 - **Recommandation.** Mettre en place le lien de réinitialisation à usage unique prévu par ADR-004, avec une expiration courte et sans révéler si l'e-mail existe.
+- **Corrigé le 2026-12-21 (choix : réinitialisation au guichet, pas d'e-mail).**
+  - Le mot de passe provisoire (création de fiche **ou** réinitialisation par le bibliothécaire, bouton « Réinitialiser le mot de passe ») **expire au bout de 7 jours**.
+  - Tant qu'il n'est pas changé, le client ne peut rien faire d'autre que choisir son propre mot de passe (**403** `PASSWORD_CHANGE_REQUIRED`) ; expiré, la connexion est refusée avec un message qui renvoie au guichet.
+  - Changer ou réinitialiser un mot de passe **ferme toutes les autres sessions** du compte. L'ancien mot de passe est redemandé pour en choisir un nouveau.
+  - Comme il n'y a pas d'envoi d'e-mail, la question « révéler si l'e-mail existe » ne se pose pas. Tests : `passwordChange.test.js` (9 tests), `tests/changePassword.test.jsx`.
 
 ### A08 : Défaillances d'intégrité
 
@@ -268,7 +282,7 @@ La grille liste des **contrôles**. Chacun répond à une question simple : « e
 
 ### A09 : Journalisation et alertes
 
-**9.1 : Journalisation des actions importantes**. 🟡 Partiel
+**9.1 : Journalisation des actions importantes**. ✅ Conforme après correction (audit initial : 🟡 Partiel)
 
 - **Test.** J'ai fait de vraies actions, puis lu le journal produit.
 - **Journalisé :**
@@ -289,6 +303,7 @@ La grille liste des **contrôles**. Chacun répond à une question simple : « e
 
   La grille demande explicitement les « actions des administrateurs » et les « modifications d'emprunts ».
 - **Recommandation.** Ajouter un événement par action du bibliothécaire, du type `loan_created` ou `client_updated`, sans données personnelles, comme pour les réservations.
+- **Corrigé le 2026-12-21.** Chaque action réussie du bibliothécaire écrit un événement avec **l'identifiant du compte auteur** et des identifiants techniques seulement (pas de nom, d'e-mail ni de texte saisi) : `loan_created`, `loan_returned`, `client_created`, `client_updated`, `password_reset`, `book_created` / `book_updated` / `book_deleted`, `copy_*`, `author_*`, `category_*`, `reservation_borrowed`, `reservation_cancelled`, `wishlist_processed`, ainsi que les étapes de la double authentification (`mfa_enabled`, `recovery_code_used`…). Une action refusée n'est jamais journalisée comme faite. Tests : `auditLog.test.js`.
 
 **9.2 : Alertes sur les comportements anormaux**. ❌ Non conforme
 
@@ -459,10 +474,30 @@ La grille liste des **contrôles**. Chacun répond à une question simple : « e
 
 | Priorité | Action | Contrôle |
 |---|---|---|
-| 1 | Ajouter un second facteur (TOTP) au compte bibliothécaire | 7.2 |
-| 2 | Lien de réinitialisation à usage unique ; mot de passe provisoire à changer à la première connexion | 7.4 |
-| 3 | Journaliser prêts, retours et modifications du catalogue et des fiches clients | 9.1 |
+| ~~1~~ | ~~Ajouter un second facteur (TOTP) au compte bibliothécaire~~ ✅ fait le 21/12 | 7.2 |
+| ~~2~~ | ~~Mot de passe provisoire qui expire et à changer à la première connexion ; réinitialisation au guichet~~ ✅ fait le 21/12 | 7.4 |
+| ~~3~~ | ~~Journaliser prêts, retours et modifications du catalogue et des fiches clients~~ ✅ fait le 21/12 | 9.1 |
 | 4 | Pipeline CI (tests + `npm audit`) et branche protégée | 8.1, 3.2 |
 | 5 | Vérifier les conditions RGPD d'OpenAI, puis faire un essai réel avec des données fictives | 14.1, 11.3 |
 | 6 | Au déploiement : TLS, chiffrement du disque, alertes, plafond de coût OpenAI | 4.1, 4.3, 9.2, 16.1 |
 | 7 | Petites corrections : AB20 en double dans le modèle de menaces ; texte long qui déborde de la carte de recommandation | 6.2, 5.2 |
+
+---
+
+## 7. Corrections apportées le 21 décembre 2026
+
+Trois points ont été corrigés, dans l'ordre demandé : 7.4, puis 9.1, puis 7.2.
+
+| Contrôle | Ce qui a changé | Comment c'est vérifié |
+|---|---|---|
+| 7.4 | Mot de passe provisoire valable 7 jours, à changer avant toute autre action ; réinitialisation au guichet par le bibliothécaire ; toutes les autres sessions fermées au changement | Tests automatiques backend et interface (abus : provisoire expiré, ancien mot de passe faux, session antérieure réutilisée, client qui réinitialise) |
+| 9.1 | Un événement journalisé par action du bibliothécaire, avec l'auteur, sans donnée personnelle | Tests qui lisent le journal produit |
+| 7.2 | Double authentification TOTP obligatoire pour le bibliothécaire, sans dépendance, avec 10 codes de secours | Valeurs officielles des RFC ; tests d'abus (deviner, rejouer, délai dépassé, session « en attente » utilisée, clé dans le journal) |
+
+**À faire de votre côté :**
+1. Appliquer les nouvelles migrations sur votre base : `npm run db:migrate` (dossier backend). Les migrations 008 et 009 ajoutent les colonnes et la table nécessaires.
+2. À la prochaine connexion, le bibliothécaire devra activer la double authentification : installez d'abord une application d'authentification sur un téléphone.
+3. Les tests de bout en bout (Playwright) qui connectent le bibliothécaire devront être adaptés à l'étape du code.
+
+**Restent à traiter :** 9.2 (alertes, au déploiement), 8.1 (pipeline CI), 14.1 (conditions RGPD d'OpenAI) et les autres points partiels de la section 6.
+
