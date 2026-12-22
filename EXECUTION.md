@@ -1,6 +1,11 @@
-# Le voyage d'une demande de recommandation
+# Le voyage d'un client : de la connexion à la recommandation
 
-Ce document suit **pas à pas** une demande réelle : un client connecté clique sur **« Demander des recommandations »**. On l'accompagne dans chaque dossier traversé, jusqu'au retour des livres sur son écran.
+Ce document suit **pas à pas** un client, du début à la fin, en deux parties :
+
+1. **La connexion :** il arrive sur le site de la bibliothèque et se connecte avec son adresse e-mail et son mot de passe.
+2. **La demande de recommandation :** une fois connecté, il clique sur **« Demander des recommandations »**.
+
+On l'accompagne dans chaque dossier traversé, jusqu'au retour des livres sur son écran.
 
 Pour s'y retrouver, on garde l'image du restaurant décrite dans [STRUCTURE.md](STRUCTURE.md) :
 
@@ -9,9 +14,156 @@ Pour s'y retrouver, on garde l'image du restaurant décrite dans [STRUCTURE.md](
 - la **base de données** est le frigo ;
 - **OpenAI** est un fournisseur extérieur, que seule la cuisine a le droit d'appeler.
 
+Les chemins du frontend partent de `starter-agentique-frontend/bibliotheque-frontend/`, ceux du backend de `starter-agentique-backend/bibliotheque-backend/`.
+
 ---
 
-## Vue d'ensemble du trajet
+# Partie 1 : la connexion du client
+
+## Vue d'ensemble de la connexion
+
+```
+ CLIENT (navigateur) : tape l'adresse du site
+   │
+   ▼
+ Ⓐ BACKEND ── middlewares/ → routes/frontend.js : envoie les fichiers du site
+   ▼
+ Ⓑ FRONTEND ── main.jsx → auth/ : « suis-je déjà connecté ? » → non
+   ▼
+ Ⓒ FRONTEND ── pages/LoginPage.jsx → api/ ─────────────────┐
+                                                            │  POST /api/auth/login
+   ┌────────────────────────────────────────────────────────┘  (e-mail + mot de passe)
+   ▼
+ Ⓓ BACKEND, entrée ── middlewares/ (les vigiles)
+   ▼
+ Ⓔ BACKEND, accueil ── routes/auth.js → schemas/ (contrôle des papiers)
+   ▼
+ Ⓕ BACKEND, chef ── services/ → security/ → repositories/ ──► BASE : table « compte »
+   ▼
+ Ⓖ BACKEND ── ouverture de la session ──► BASE : table « session »  +  cookie envoyé
+   ▼
+ Ⓗ FRONTEND ── auth/ → pages/ : le client arrive dans « Mon espace »
+```
+
+---
+
+## Ⓐ L'arrivée sur le site : la cuisine sert la salle
+
+Quand le client tape l'adresse du site, son navigateur ne possède encore rien : il doit d'abord **recevoir le frontend lui-même** (les pages, le code, la décoration). En production, c'est le backend qui les lui envoie. Caddy, placé devant, assure le chiffrement HTTPS.
+
+| Ordre | Dossier / fichier | Pourquoi il est visité |
+|---|---|---|
+| 1 | `src/server.js` et `src/config.js` (backend) | Le serveur est **déjà allumé** et a lu sa configuration au démarrage. Il attend les visiteurs. |
+| 2 | `src/middlewares/requestLogger.js` | **Ouvre le journal** de cette visite. |
+| 3 | `src/middlewares/requireHttps.js` | Si le client est arrivé en clair (`http://`), il est **renvoyé vers `https://`**. |
+| 4 | `src/app.js` (en-têtes de sécurité, bibliothèque Helmet) | Ajoute des **consignes de sécurité** au navigateur. Exemple : « ce site ne s'ouvre qu'en HTTPS pendant un an ». |
+| 5 | `src/routes/frontend.js` | **Envoie les fichiers du site** : le résultat de `npm run build` du frontend. Il y joint une politique stricte (la « CSP ») : le navigateur ne doit exécuter **que** le code venant de notre site, jamais un script étranger. |
+
+---
+
+## Ⓑ Le site s'allume dans le navigateur
+
+| Ordre | Dossier / fichier | Pourquoi il est visité |
+|---|---|---|
+| 1 | `src/main.jsx` (frontend) | **Allume l'application** React dans le navigateur. |
+| 2 | `src/App.jsx` et `src/paths.js` | Contiennent le **plan des pages**. L'adresse `/connexion` correspond à la page de connexion. |
+| 3 | `src/auth/AuthContext.jsx` → `src/api/authApi.js` → `src/api/httpClient.js` | **Pose une question au backend** (`GET /api/auth/me`) : « ce navigateur a-t-il déjà une session ouverte ? » Ici, la réponse est **non** (erreur 401). Le client est donc considéré comme **anonyme**. |
+| 4 | `src/components/Layout.jsx` | **Le cadre commun** de toutes les pages : en-tête, menu, pied de page. Il affiche le lien **« Connexion »**, puisque personne n'est connecté. |
+
+---
+
+## Ⓒ La page de connexion : le client remplit le formulaire
+
+| Ordre | Dossier / fichier | Pourquoi il est visité |
+|---|---|---|
+| 1 | `src/pages/LoginPage.jsx` | **Le formulaire de connexion :** adresse e-mail et mot de passe. Pendant l'envoi, le bouton est désactivé. En cas d'échec, le mot de passe est **effacé du champ**, pour qu'il ne reste pas visible sur un poste partagé. |
+| 2 | `src/auth/AuthContext.jsx` (fonction `signIn`) | **Le placeur** transmet l'e-mail et le mot de passe à l'appel réseau, puis attendra la réponse. |
+| 3 | `src/api/authApi.js` (fonction `login`) | **Prépare la commande** `POST /auth/login`, avec l'e-mail et le mot de passe. |
+| 4 | `src/api/httpClient.js` | **La porte unique de sortie.** Il envoie la commande à notre propre site (même adresse), avec un délai maximal. |
+
+**Bon à savoir :** le frontend ne garde **aucun mot de passe** et **aucun jeton** dans le navigateur (ni `localStorage`, ni `sessionStorage`). Ce n'est pas lui qui retiendra que le client est connecté : ce sera le cookie, posé par le serveur.
+
+---
+
+## Ⓓ Dans le backend, l'entrée : les vigiles contrôlent
+
+| Ordre | Dossier / fichier | Pourquoi il est visité |
+|---|---|---|
+| 1 | `middlewares/requestLogger.js` et `middlewares/requireHttps.js` | Comme pour toute requête : **journal ouvert**, et HTTPS obligatoire. |
+| 2 | `middlewares/rateLimiters.js` (limite générale) | **Empêche l'inondation** de requêtes venant d'une même adresse. |
+| 3 | `src/app.js` (limite de taille) | **Refuse un corps de plus de 10 ko.** Un e-mail et un mot de passe n'en ont jamais besoin ; un corps énorme ne servirait qu'à épuiser la mémoire. |
+| 4 | `middlewares/verifyOrigin.js` | Vérifie que le formulaire a été **envoyé depuis notre site**, et non depuis un site piégé. |
+| 5 | `middlewares/session.js` | Prépare l'outil de session. À ce stade, le client n'en a **pas encore** : elle sera créée seulement si la connexion réussit. |
+
+**Point important :** la connexion est une route **publique**. Elle passe **avant** `requireAuth`, puisqu'on ne peut pas exiger d'être connecté… pour se connecter.
+
+---
+
+## Ⓔ Dans le backend, l'accueil : la commande est reçue et contrôlée
+
+| Ordre | Dossier / fichier | Pourquoi il est visité |
+|---|---|---|
+| 1 | `src/routes/auth.js` | **L'accueil** de l'adresse `POST /auth/login`. Il organise les étapes qui suivent. |
+| 2 | `middlewares/rateLimiters.js` (limite de connexion) | **Freine celui qui devine les mots de passe :** au-delà de 20 essais en 15 minutes depuis la même adresse, réponse « Trop de tentatives, réessayez plus tard ». |
+| 3 | `src/schemas/authSchemas.js` et `schemas/validation.js` | **Contrôle des papiers :** l'e-mail doit avoir un format valide (il est mis en minuscules) et le mot de passe est limité à 1 024 caractères. **Aucun autre champ n'est accepté.** Quelqu'un qui ajouterait `"role": "bibliothecaire"` pour se donner des droits serait refusé (erreur 400). |
+
+---
+
+## Ⓕ Le chef, le coffre-fort et le frigo : vérification de l'identité
+
+Le chef est `src/services/authService.js` (fonction `authenticate`). Il s'aide du coffre-fort, `src/security/password.js`, et des magasiniers de `src/repositories/accountRepository.js`.
+
+| Ordre | Ce qui se passe | Table consultée | Pourquoi |
+|---|---|---|---|
+| 1 | `findAccountByEmail` : **cherche le compte** correspondant à l'e-mail. | `compte` | Il faut savoir si ce client existe. |
+| 2 | `security/password.js` : **compare le mot de passe** tapé avec celui enregistré. | — | La base ne contient **jamais le mot de passe lui-même**, seulement son « empreinte » (hachage argon2), impossible à retransformer en mot de passe. On calcule l'empreinte du mot de passe tapé et on compare les deux. |
+| 3 | **E-mail inconnu ?** On fait quand même une comparaison, sur une empreinte factice. | — | La réponse prend **le même temps** qu'avec un vrai compte. Sinon, un pirate pourrait chronométrer la réponse pour découvrir quels e-mails sont inscrits. |
+| 4 | **Compte verrouillé ?** Refus, même avec le bon mot de passe. | — | Un pirate ne peut pas continuer à essayer pendant le verrouillage. |
+| 5 | **Mauvais mot de passe ?** `recordFailedLogin` ajoute un échec. | `compte` | Au **5e échec**, le compte est **verrouillé 15 minutes**. |
+| 6 | **Compte désactivé, ou mot de passe provisoire expiré** (plus de 7 jours) ? Refus. | — | Seul un compte en règle peut se connecter. |
+| 7 | **Tout est bon :** `recordSuccessfulLogin` remet le compteur d'échecs à zéro. | `compte` | Le client repart avec un compteur propre. |
+
+**Pourquoi le même message pour tous les échecs ?** Que l'e-mail soit inconnu, le mot de passe faux ou le compte verrouillé, le client voit le **même message**. Un pirate n'apprend donc rien. La vraie raison est notée **uniquement dans le journal** (`security/logger.js`), sans l'e-mail ni le mot de passe.
+
+Le moniteur d'alertes (`security/alerts.js`) lit ce journal. Il signale par exemple **20 échecs de connexion en 5 minutes**, signe d'une attaque, ou un compte qui vient d'être verrouillé.
+
+**Et le bibliothécaire ?** Pour lui, le mot de passe ne suffit pas : il doit encore taper le **code à 6 chiffres** de son téléphone (double authentification, `security/totp.js`). Un client n'a pas cette étape : il passe directement à l'étape suivante.
+
+---
+
+## Ⓖ L'ouverture de la session : le client reçoit sa « carte de membre »
+
+| Ordre | Dossier / fichier | Pourquoi il est visité |
+|---|---|---|
+| 1 | `routes/auth.js` (fonction `openSession`) | **Crée une session toute neuve**, avec un nouveau numéro. Pourquoi un nouveau numéro : un pirate qui aurait glissé à l'avance un faux numéro dans le navigateur ne peut pas le réutiliser. |
+| 2 | `middlewares/session.js` → **base de données** (table `session`) | **Range la session dans le frigo :** quel compte, à quelle heure. Le navigateur, lui, ne reçoit qu'un **numéro** dans un cookie, et non les informations elles-mêmes. |
+| 3 | Le cookie envoyé au navigateur | Il est **protégé** de trois façons : `HttpOnly` (aucun script de la page ne peut le lire), `SameSite=Strict` (il n'est jamais envoyé depuis un autre site) et `Secure` en production (HTTPS seulement). La session expire après **8 heures** au plus. |
+| 4 | `security/logger.js` | **Note au journal** « connexion réussie », avec le numéro du compte, sans e-mail. |
+| 5 | `services/authService.js` (fonction `toPublicUser`) | **Prépare la réponse minimale :** numéro de compte, rôle (« client »), prénom, et un indicateur « mot de passe provisoire à changer ». Rien de plus. |
+
+**En cas d'échec**, `src/errors.js` et `middlewares/errorHandler.js` renvoient un message propre, en français : « Identifiants invalides » (erreur 401).
+
+---
+
+## Ⓗ Retour dans la salle : le client entre dans son espace
+
+| Ordre | Dossier / fichier | Pourquoi il est visité |
+|---|---|---|
+| 1 | `src/api/httpClient.js` | **Réceptionne la réponse.** Le navigateur a rangé le cookie **tout seul** : le code du frontend ne le voit jamais. |
+| 2 | `src/auth/AuthContext.jsx` | **Retient en mémoire** que le client est connecté, avec son prénom et son rôle. Si la page est rechargée, il redemandera simplement au backend (`/auth/me`). |
+| 3 | `src/pages/LoginPage.jsx` | **Oriente le client :** s'il a encore un mot de passe provisoire, il est envoyé vers `pages/ChangePasswordPage.jsx` pour en choisir un. Sinon, il entre dans son espace. |
+| 4 | `src/auth/roles.js` | **Décide où aller selon le rôle :** un client va vers « Mon espace » (`/mon-espace`), un bibliothécaire vers son espace de gestion. |
+| 5 | `src/pages/ClientHomePage.jsx` | **La page d'accueil du client :** « Bonjour … ». Elle propose un lien vers les **recommandations de lecture**. |
+
+Le client est connecté. **Le cookie de session sera joint automatiquement à chaque requête suivante**, et c'est lui que les vigiles vérifieront à l'étape ② de la partie 2.
+
+---
+
+# Partie 2 : la demande de recommandation
+
+Le client clique sur le lien des **recommandations de lecture**, puis sur le bouton **« Demander des recommandations »**.
+
+## Vue d'ensemble du trajet de la demande
 
 ```
  CLIENT (navigateur)
@@ -35,8 +187,6 @@ Pour s'y retrouver, on garde l'image du restaurant décrite dans [STRUCTURE.md](
    ▼
  CLIENT : voit ses recommandations
 ```
-
-Les chemins du frontend partent de `starter-agentique-frontend/bibliotheque-frontend/`, ceux du backend de `starter-agentique-backend/bibliotheque-backend/`.
 
 ---
 
@@ -143,22 +293,31 @@ Les titres et justifications venant de l'IA sont affichés comme **du texte simp
 
 ---
 
-## Ce qui n'est PAS visité pendant la requête, mais qui l'encadre
+## Ce qui n'est PAS visité pendant les deux requêtes, mais qui les encadre
 
-| Dossier / fichier | Son rôle pour cette requête |
+| Dossier / fichier | Son rôle pour ces requêtes |
 |---|---|
-| `docs/api-contract.md` (identique dans les deux projets) | **Le bon de commande officiel :** il décrit exactement cette adresse, sa réponse et ses erreurs. Le frontend et le backend l'ont respecté. |
+| `docs/api-contract.md` (identique dans les deux projets) | **Le bon de commande officiel :** il décrit exactement ces deux adresses (`/auth/login` et `/me/recommendations`), leurs réponses et leurs erreurs. Le frontend et le backend l'ont respecté. |
+| `docs/decisions/ADR-004` (backend) et `ADR-002` (frontend) | Expliquent **pourquoi une session par cookie** plutôt qu'un jeton gardé dans le navigateur : un script piégé ne peut pas voler ce qu'il ne peut pas lire. |
 | `docs/threat-model.md` | Il **explique pourquoi** chaque protection existe. Les codes AB4, AB6, AB7, AB8 cités dans le code y renvoient. |
 | `docs/decisions/ADR-003` et `ADR-005` | Les **décisions** sur la table des suggestions et sur l'intégration d'OpenAI : décompte avant l'appel, données envoyées réduites au minimum. |
 | `docs/registre-traitements.md` | La **fiche RGPD** de ce traitement : quelles données partent chez OpenAI, pour combien de temps, avec quel contrat. |
-| `src/db/migrations/` | Ont **construit à l'avance** les tables utilisées (`suggestions`, `associer`…). Elles ne tournent pas pendant la requête. |
-| `tests/` (backend et frontend) | **Rejouent ce voyage** automatiquement, avec une IA simulée, y compris les tentatives d'abus : champ en trop, quota dépassé, ISBN inventé, titre piégé. |
+| `src/db/migrations/` | Ont **construit à l'avance** les tables utilisées (`compte`, `session`, `suggestions`, `associer`…). Elles ne tournent pas pendant les requêtes. |
+| `tests/` (backend et frontend) | **Rejouent ce voyage** automatiquement, avec une IA simulée, y compris les tentatives d'abus : mauvais mot de passe répété, champ `role` ajouté, champ en trop, quota dépassé, ISBN inventé, titre piégé. |
 
 ---
 
 ## À retenir
 
-1. **Le frontend ne fait qu'emballer et afficher.** Il n'envoie même pas l'identité du client.
+**Pour la connexion :**
+
+1. **Le mot de passe n'est jamais stocké tel quel :** la base n'en garde que l'empreinte, et la comparaison se fait au backend.
+2. **Tous les échecs se ressemblent :** même message, même durée. Un pirate n'apprend rien, et 5 erreurs verrouillent le compte.
+3. **La preuve de connexion est un cookie protégé**, que le code de la page ne peut même pas lire. Les informations de la session restent dans la base.
+
+**Pour la demande de recommandation :**
+
+1. **Le frontend ne fait qu'emballer et afficher.** Il n'envoie même pas l'identité du client : le backend la retrouve grâce au cookie de la connexion.
 2. **Le backend décide de tout :** qui demande, s'il en a le droit, combien il lui reste, ce que l'IA a le droit de voir.
 3. **La base de données est consultée deux fois :** avant l'IA (goûts, quota, candidats, décompte) et après (enregistrement et détails des livres).
 4. **OpenAI ne voit que des titres et des catégories.** Sa réponse est **vérifiée et filtrée** avant d'arriver chez le client.
