@@ -353,6 +353,8 @@ Les corrections des points 1 à 6 ci-dessous, et des points partiels traités en
 **10.2 : Messages d'erreur génériques**. ✅ Conforme
 
 - **Observé.** Dans toutes les erreurs provoquées (JSON cassé, paramètres invalides, base coupée), il n'y a ni trace de pile, ni requête SQL, ni nom de bibliothèque, ni chemin de fichier. Le détail est écrit dans le journal du serveur seulement.
+- **Contrôle en mode production (2026-12-21).** Le vrai serveur a été lancé en `NODE_ENV=production`, sur une base temporaire fictive, et 43 vérifications de la grille ont été rejouées (HTTPS, en-têtes, cookie, MFA, force brute, journal, erreurs). **Toutes réussissent.** Un défaut mineur a été trouvé : quand une requête arrivait sans corps valide, le client recevait un **texte anglais** de la bibliothèque de validation (« Invalid input: expected object, received undefined »). Ce n'était pas une faille, mais c'était contraire à la règle des messages génériques en français.
+- **Corrigé le 2026-12-21.** Ces messages par défaut sont désormais remplacés par des textes français neutres (« Corps de requête invalide : un objet JSON est attendu. », « Format invalide. »…). Les messages précis déjà prévus pour chaque champ restent prioritaires. Tests : `validation.test.js`. Ils échouent si l'on retire la correction, et parcourent les routes publiques avec des corps malformés.
 
 **10.3 : Pannes et lenteurs de l'API d'IA**. ✅ Conforme
 

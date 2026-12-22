@@ -54,6 +54,15 @@ Vérifié : `npm test` → **289 tests réussis, 0 échec** (bases jetables) ; d
 
 Non vérifié : migrations 008 et 009 sur la base locale du `.env` (laissées à l'humain) ; commande `npm run mfa:reset` lancée en vrai (seule sa fonction a été testée, sur base jetable) ; activation avec une vraie application d'authentification sur téléphone.
 
+## Contrôle en mode production et messages de validation (2026-12-21)
+
+- Contrôle de la grille en **mode production** : vrai serveur (`src/server.js`, `NODE_ENV=production`, `TRUST_PROXY=1`, `FRONTEND_DIST_DIR`) sur une base temporaire fictive, proxy HTTPS simulé par `X-Forwarded-Proto`, configuration explicite (sans `.env`). **43/43 vérifications réussies** : refus de démarrage (origine HTTP, journal coupé, secret court), seed refusé, redirection 308, en-têtes (HSTS, CSP de production, nosniff), CORS et CSRF, fichiers sensibles non servis, pas de carte de source, cookie `__Host-` Secure/HttpOnly/SameSite=Strict, déconnexion, MFA exigée, verrouillage et 429, alertes au journal, journal sans donnée sensible, erreurs neutres, IA indisponible → 503. `npm audit --omit=dev` : 0 vulnérabilité dans les deux projets. Script de contrôle laissé hors du projet (dossier temporaire de session).
+- Défaut trouvé et corrigé : messages anglais de zod renvoyés au client pour un corps absent ou mal typé. `src/schemas/validation.js` : `defaultMessage` (messages français par défaut, appliqués par zod uniquement là où le schéma n'en fournit pas). Test : `tests/validation.test.js` (4 tests ; 3 échouent sans la correction).
+
+Vérifié : `npm test` → **312 tests réussis, 0 échec**.
+
+Non vérifié : le vrai TLS par Caddy et la console du navigateur en production (à faire par l'humain sur https://localhost).
+
 ## Points partiels de l'audit OWASP : 3.2/8.1, 4.1, 11.3 (2026-12-21)
 
 Décisions de l'humain (2026-12-21) : GitHub Actions avec Dependabot ; pas de budget de jetons dans l'application (16.1 reste au plafond du tableau de bord OpenAI, **fixé à 10,00 $ par l'humain le 2026-12-21** : contrôle conforme) ; essai réel d'OpenAI autorisé, avec données fictives.
