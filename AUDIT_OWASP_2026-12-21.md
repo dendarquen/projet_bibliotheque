@@ -228,7 +228,7 @@ Les corrections des points 1 à 6 ci-dessous, et des points partiels traités en
 **6.2 : Modélisation des menaces**. ✅ Conforme
 
 - **Observé.** `docs/threat-model.md` décrit 21 cas d'abus, chacun avec sa contre-mesure et les tests qui le couvrent. Il est à jour au 18 décembre.
-- **Petite correction à faire.** Le numéro **AB20** est utilisé deux fois (listes de souhaits et interface servie par l'API).
+- **Petite correction faite le 22/12.** Le numéro **AB20** était utilisé deux fois (listes de souhaits et interface servie par l'API). L'interface servie par l'API est devenue **AB27**, et les deux tableaux sont remis dans l'ordre (AB1 à AB27).
 
 ### A07 : Défaillances d'authentification
 
@@ -541,7 +541,7 @@ Les corrections des points 1 à 6 ci-dessous, et des points partiels traités en
 | 4 | Pipeline CI (tests + `npm audit`) et branche protégée (**écrit le 21/12** ; reste : pousser, puis protéger `main`) | 8.1, 3.2 |
 | 5 | Vérifier les conditions RGPD d'OpenAI (**fait le 21/12** : registre créé, DPA v.010126 accepté le 18/12 ; reste conseillé : désactiver MCP et File search), puis faire un essai réel avec des données fictives (**fait le 21/12** : aucun piège suivi) | 14.1, 11.3 |
 | 6 | Au déploiement : TLS, chiffrement du disque, règle d'alerte dans l'outil de l'hébergeur (`"event":"alert"`) — liste de contrôle dans `LIVRAISON.md`, section 8 bis (plafond de coût OpenAI : **fait le 21/12, 10,00 $**) | 4.1, 4.3, 9.2, 16.1 |
-| 7 | Petites corrections : AB20 en double dans le modèle de menaces ; texte long qui déborde de la carte de recommandation | 6.2, 5.2 |
+| 7 | Petites corrections : ~~AB20 en double dans le modèle de menaces~~ ✅ fait le 22/12 (devenu AB27) ; texte long qui déborde de la carte de recommandation | 6.2, 5.2 |
 
 ---
 

@@ -54,6 +54,11 @@ Vérifié : `npm test` → **289 tests réussis, 0 échec** (bases jetables) ; d
 
 Non vérifié : migrations 008 et 009 sur la base locale du `.env` (laissées à l'humain) ; commande `npm run mfa:reset` lancée en vrai (seule sa fonction a été testée, sur base jetable) ; activation avec une vraie application d'authentification sur téléphone.
 
+## Numérotation du modèle de menaces (2026-12-22)
+
+- `docs/threat-model.md` : le second **AB20** (interface servie par l'API) devient **AB27** ; les deux tableaux (menaces et couverture par les tests) sont triés de AB1 à AB27. Aucun texte modifié en dehors du numéro ; aucun fichier de code ne citait ce cas. Plus bas dans ce fichier, « AB20 » de la section des listes de souhaits reste AB20 ; celui de la section qui ajoute `frontendServing.test.js` et `backup.test.js` (« AB19 et AB20 ») désigne le cas devenu AB27.
+- `AUDIT_OWASP_2026-12-21.md` : correction notée faite (contrôle 6.2, point 7 de la liste).
+
 ## Contrôle en mode production et messages de validation (2026-12-21)
 
 - Contrôle de la grille en **mode production** : vrai serveur (`src/server.js`, `NODE_ENV=production`, `TRUST_PROXY=1`, `FRONTEND_DIST_DIR`) sur une base temporaire fictive, proxy HTTPS simulé par `X-Forwarded-Proto`, configuration explicite (sans `.env`). **43/43 vérifications réussies** : refus de démarrage (origine HTTP, journal coupé, secret court), seed refusé, redirection 308, en-têtes (HSTS, CSP de production, nosniff), CORS et CSRF, fichiers sensibles non servis, pas de carte de source, cookie `__Host-` Secure/HttpOnly/SameSite=Strict, déconnexion, MFA exigée, verrouillage et 429, alertes au journal, journal sans donnée sensible, erreurs neutres, IA indisponible → 503. `npm audit --omit=dev` : 0 vulnérabilité dans les deux projets. Script de contrôle laissé hors du projet (dossier temporaire de session).
