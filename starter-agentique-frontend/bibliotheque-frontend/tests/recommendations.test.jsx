@@ -20,7 +20,15 @@ vi.mock('../src/api/recommendationsApi.js', () => ({
   requestRecommendations: vi.fn(),
 }));
 
+// Liste de souhaits depuis l'historique (2026-12-22) : seule la création est
+// simulée ; le reste du module (limites, refusedIsbns) est le vrai.
+vi.mock('../src/api/wishlistsApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  createWishlist: vi.fn(),
+}));
+
 const api = await import('../src/api/recommendationsApi.js');
+const wishApi = await import('../src/api/wishlistsApi.js');
 
 const BOOK = {
   isbn: '9791099999030', title: 'Une saison à Valdorne', category: 'Roman', authors: ['Margaux Aubin'], available: true,
@@ -192,6 +200,114 @@ describe('Mes recommandations', () => {
     });
     await screen.findByText('1 livre proposé');
     expect(container.querySelector('details.reco-entry').open).toBe(false);
+  });
+});
+
+// Ajout du 2026-12-22 : cocher des livres de l'historique, puis les enregistrer
+// comme liste de souhaits. L'API est simulée : on vérifie ce que la page envoie
+// et comment elle réagit aux refus du serveur (qui reste seul juge).
+describe('Ajouter dans une liste de souhaits depuis l\'historique', () => {
+  const OTHER = { ...BOOK, isbn: '9791099999047', title: 'Les Jardins de Morlaix' };
+  const UNAVAILABLE = { ...BOOK, isbn: '9791099999061', title: 'Le Quai des silences', available: false };
+  const historyWith = (...entries) => ({
+    items: entries.map((books, index) => ({ id: 20 - index, createdAt: new Date().toISOString(), attempt: 1, books })),
+    page: 1, pageSize: 5, total: entries.length,
+  });
+  const choose = (title) => screen.findByRole('checkbox', { name: `Choisir « ${title} » pour une liste de souhaits` });
+  const addButton = (count) => screen.getByRole('button', { name: `Ajouter dans une liste de souhaits (${count})` });
+
+  it('case seulement sur un livre disponible ; bouton grisé tant que rien n\'est coché', async () => {
+    renderPage({ history: historyWith([BOOK, UNAVAILABLE]) });
+    expect(await choose(BOOK.title)).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: new RegExp(UNAVAILABLE.title) })).toBeNull();
+    expect(addButton(0).disabled).toBe(true);
+    await userEvent.click(await choose(BOOK.title));
+    expect(addButton(1).disabled).toBe(false);
+  });
+
+  it("envoie seulement les ISBN, dans l'ordre des coches, une seule fois malgré un double clic", async () => {
+    let resolve;
+    wishApi.createWishlist.mockReturnValue(new Promise((done) => { resolve = done; }));
+    renderPage({ history: historyWith([BOOK, OTHER]) });
+    await userEvent.click(await choose(OTHER.title));
+    await userEvent.click(await choose(BOOK.title));
+
+    const button = addButton(2);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(wishApi.createWishlist).toHaveBeenCalledTimes(1);
+    expect(wishApi.createWishlist).toHaveBeenCalledWith([OTHER.isbn, BOOK.isbn]);
+
+    resolve({ wishlist: { id: 'w1', createdAt: '2026-12-22T10:00:00Z', processedAt: null, books: [OTHER, BOOK] } });
+    const panel = await screen.findByRole('region', { name: 'Liste de souhaits enregistrée' });
+    expect(within(panel).getByText(/2 livres enregistrés/)).toBeTruthy();
+    expect(within(panel).getByRole('link', { name: 'Voir mes listes de souhaits' }).getAttribute('href')).toBe('/mon-espace/souhaits');
+    // Sélection vidée après l'enregistrement.
+    expect((await choose(BOOK.title)).checked).toBe(false);
+    expect(addButton(0).disabled).toBe(true);
+  });
+
+  it('un même livre présent dans deux demandes est coché partout à la fois', async () => {
+    const { container } = renderPage({ history: historyWith([BOOK], [BOOK]) });
+    // Deux cases du même nom : on coche la première.
+    const [first] = await screen.findAllByRole('checkbox', { name: `Choisir « ${BOOK.title} » pour une liste de souhaits` });
+    await userEvent.click(first);
+    const boxes = container.querySelectorAll('.reco-card-select input');
+    expect(boxes).toHaveLength(2);
+    expect([...boxes].every((box) => box.checked)).toBe(true);
+    expect(addButton(1)).toBeTruthy();
+  });
+
+  it('au plus 10 livres : les autres cases sont grisées', async () => {
+    const books = Array.from({ length: 11 }, (_, index) => ({
+      ...BOOK, isbn: `97910999991${String(index).padStart(2, '0')}`, title: `Livre fictif ${index + 1}`,
+    }));
+    const { container } = renderPage({ history: historyWith(books) });
+    await choose('Livre fictif 1');
+    const boxes = [...container.querySelectorAll('.reco-card-select input')];
+    for (const box of boxes.slice(0, 10)) await userEvent.click(box);
+    expect(boxes[10].disabled).toBe(true);
+    expect(screen.getByText('Maximum atteint : 10 livres par liste de souhaits.')).toBeTruthy();
+    expect(addButton(10)).toBeTruthy();
+  });
+
+  it('livre devenu indisponible (400) : message clair, livre retiré de la sélection, historique rechargé', async () => {
+    wishApi.createWishlist.mockRejectedValue(new ApiError({
+      status: 400, code: 'VALIDATION_ERROR', message: 'Données invalides.',
+      fields: { 'isbns.1': "Ce livre n'est plus disponible." },
+    }));
+    renderPage({ history: historyWith([BOOK, OTHER]) });
+    await userEvent.click(await choose(BOOK.title));
+    await userEvent.click(await choose(OTHER.title));
+    const callsBefore = api.fetchRecommendationHistory.mock.calls.length;
+    await userEvent.click(addButton(2));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('ont été retirés de votre sélection');
+    // OTHER (position 1 dans l'envoi) est décoché ; BOOK reste choisi.
+    expect(addButton(1)).toBeTruthy();
+    expect((await choose(BOOK.title)).checked).toBe(true);
+    expect(api.fetchRecommendationHistory.mock.calls.length).toBeGreaterThan(callsBefore);
+  });
+
+  it('limite de 5 listes par 24 h (429) : indique quand réessayer et garde la sélection', async () => {
+    const next = '2026-12-23T09:00:00Z';
+    wishApi.createWishlist.mockRejectedValue(new ApiError({
+      status: 429, code: 'QUOTA_EXCEEDED', message: 'Limite atteinte.', nextAvailableAt: next,
+    }));
+    renderPage({ history: historyWith([BOOK]) });
+    await userEvent.click(await choose(BOOK.title));
+    await userEvent.click(addButton(1));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('5 listes de souhaits sur 24 heures');
+    expect(alert.textContent).toContain(formatDateTime(next));
+    expect(addButton(1).disabled).toBe(false);
+  });
+
+  it("la sélection reste dans la page : rien n'est écrit dans le stockage du navigateur", async () => {
+    renderPage({ history: historyWith([BOOK]) });
+    await userEvent.click(await choose(BOOK.title));
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
   });
 });
 

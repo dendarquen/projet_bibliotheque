@@ -1199,6 +1199,27 @@ textarea {
   margin-top: auto;
 }
 
+/* « Demander des recommandations » et « Ajouter dans une liste de souhaits »
+   côte à côte ; sur un écran étroit, le second passe dessous. */
+.reco-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+/* Case « Choisir » calée en bas de la carte : les cases d'une même ligne
+   restent alignées, quelle que soit la longueur du texte au-dessus. */
+.reco-card-select {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 0.6rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
 .category-tag {
   display: inline-block;
   padding: 0.15rem 0.65rem;

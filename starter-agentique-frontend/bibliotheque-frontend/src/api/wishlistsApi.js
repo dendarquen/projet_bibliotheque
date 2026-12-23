@@ -19,6 +19,20 @@ export const WISHLIST_STATUSES = Object.freeze({ all: 'all', pending: 'pending',
 
 export const createWishlist = (isbns) => http.post('/me/wishlists', { isbns });
 
+// ISBN refusés par le serveur (livre plus disponible) lors d'une création.
+// Pourquoi d'après les champs « isbns.N » : ils désignent la position du livre
+// dans la liste ENVOYÉE (pas dans la liste affichée, qui a pu changer).
+// Partagé par « Ma liste de souhaits » et « Mes recommandations ».
+export function refusedIsbns(error, sentIsbns) {
+  if (error.code !== 'VALIDATION_ERROR' || !error.fields) return new Set();
+  const refused = new Set();
+  for (const key of Object.keys(error.fields)) {
+    const match = /^isbns\.(\d+)$/.exec(key);
+    if (match && sentIsbns[Number(match[1])]) refused.add(sentIsbns[Number(match[1])]);
+  }
+  return refused;
+}
+
 export const fetchMyWishlists = ({ page = 1 } = {}, options) =>
   http.get(`/me/wishlists?page=${page}&pageSize=${MY_WISHLISTS_PAGE_SIZE}`, options);
 

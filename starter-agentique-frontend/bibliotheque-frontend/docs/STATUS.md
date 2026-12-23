@@ -1,6 +1,6 @@
 # État du projet — Frontend
 
-Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 7.2)
+Dernière mise à jour : 2026-12-22 (liste de souhaits depuis « Mes recommandations »)
 
 ## En cours
 
@@ -18,6 +18,17 @@ Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 7.2)
 - [ ] Essayer l'activation de la double authentification avec une vraie application d'authentification sur téléphone
 - [ ] Test avec un vrai lecteur d'écran (NVDA ou Narrateur) par une personne : les contrôles automatiques ne remplacent pas cet essai
 - [ ] Configurer les en-têtes d'ADR-003 (avec `upgrade-insecure-requests` et HSTS) chez l'hébergeur de production (jalon 8)
+
+## Liste de souhaits depuis « Mes recommandations » (2026-12-22)
+
+- `MyRecommendationsPage.jsx` : case « Choisir » sur chaque livre **disponible** de l'historique (aria-label avec le titre ; même livre coché partout ; sélection gardée en changeant de page ; 10 au plus, cases suivantes grisées) ; bouton « Ajouter dans une liste de souhaits (n) » à droite de « Demander des recommandations » (`.reco-actions`) ; envoi direct par `POST /api/me/wishlists` (route existante, **contrat inchangé**), ISBN seuls, dans l'ordre des coches ; protection double clic (ref) ; encadré de réussite avec lien vers « Ma liste de souhaits » ; 400 (livre plus disponible) → livre retiré de la sélection et historique rechargé ; 429 → heure de la prochaine possibilité, sélection gardée. Sélection uniquement dans l'état de la page.
+- `refusedIsbns` déplacé de `MyWishlistPage.jsx` vers `src/api/wishlistsApi.js` (partagé, comportement identique).
+- `global.css` : `.reco-actions`, `.reco-card-select`.
+- `tests/auth.test.jsx` : test « renvoie un visiteur vers la connexion… » rendu stable. Machine chargée (fichiers de test en parallèle), le focus déplacé par `Layout` (requestAnimationFrame) arrivait pendant la saisie de l'e-mail ; le test attend désormais le titre de l'onglet, posé dans la même image. Défaut du test, pas de l'application.
+
+Vérifié (PowerShell) : `npm test` → **250 tests réussis**, 9 ignorés, **6 exécutions sur 6** ; `npm run lint` sans erreur ; `npm run build` réussi. `tests/recommendations.test.jsx` : 7 nouveaux tests (case absente sur un livre indisponible, bouton grisé sans sélection, seuls les ISBN dans l'ordre des coches, un seul envoi malgré un double clic, livre en double coché partout, plafond de 10, refus 400 avec retrait du livre et rechargement, refus 429, aucun stockage navigateur) ; contrôle d'accessibilité axe-core de la page inchangé et réussi. Le test du refus 400 échoue si le retrait du livre refusé est désactivé. Le test du double clic ne prouve pas à lui seul la protection par ref : le bouton déjà grisé bloque aussi le second clic simulé.
+
+Non vérifié : rendu dans un vrai navigateur (alignement des boutons, case en bas des cartes) ; enregistrement contre le backend réel.
 
 ## Corrections de l'audit OWASP (2026-12-21)
 

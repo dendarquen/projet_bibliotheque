@@ -6,7 +6,7 @@
 // Pourquoi tester aussi l'absence de stockage : la session ne doit exister que
 // dans le cookie HttpOnly géré par le navigateur, jamais dans localStorage.
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -122,6 +122,13 @@ describe('Gardes de route', () => {
     renderApp('/gestion');
 
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeTruthy();
+    // Après la redirection, Layout met à jour le titre de l'onglet et, selon
+    // le rythme d'affichage, déplace le focus sur le contenu principal, dans
+    // la même image (requestAnimationFrame). Pourquoi attendre ce titre : sur
+    // une machine chargée, le déplacement survenait APRÈS le début de la
+    // saisie et l'e-mail tapé partait ailleurs (test instable, pas un défaut
+    // de l'application). Titre posé = focus réglé : la saisie est sûre.
+    await waitFor(() => expect(document.title).toBe('Connexion — Bibliothèque'));
     await fillLogin(user);
     expect(await screen.findByRole('heading', { name: 'Gestion' })).toBeTruthy();
   });

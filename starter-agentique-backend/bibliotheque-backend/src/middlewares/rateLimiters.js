@@ -8,6 +8,7 @@
 // verrouillage par compte, lui, est partagé via la base.
 
 // Export nommé : l'export par défaut est déprécié (avertissement au démarrage).
+// Protection contre les attaques par force brute
 import { rateLimit } from 'express-rate-limit';
 import { AppError } from '../errors.js';
 

@@ -23,6 +23,7 @@ import {
   createWishlist,
   fetchMyWishlists,
   MAX_BOOKS_PER_WISHLIST,
+  refusedIsbns,
   WISHLIST_DAILY_LIMIT,
 } from '../api/wishlistsApi.js';
 import { AvailabilityBadge } from '../components/AvailabilityBadge.jsx';
@@ -54,18 +55,6 @@ function messageFor(error) {
     default:
       return error.message;
   }
-}
-
-// ISBN refusés par le serveur : les champs « isbns.N » désignent la position
-// du livre dans la liste ENVOYÉE (pas dans la liste affichée, qui a pu changer).
-function refusedIsbns(error, sentIsbns) {
-  if (error.code !== 'VALIDATION_ERROR' || !error.fields) return new Set();
-  const refused = new Set();
-  for (const key of Object.keys(error.fields)) {
-    const match = /^isbns\.(\d+)$/.exec(key);
-    if (match && sentIsbns[Number(match[1])]) refused.add(sentIsbns[Number(match[1])]);
-  }
-  return refused;
 }
 
 // Résultats de recherche : un livre par ligne ; « Ajouter » seulement s'il est
