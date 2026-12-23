@@ -97,8 +97,14 @@ export async function createLoan({ isbn, clientId, loanDate, copyId }) {
         if (!copy) throw invalid({ copyId: "Cet exemplaire n'appartient pas à ce livre." });
         if (copy.onLoan) throw conflict('Cet exemplaire est déjà emprunté.');
         if (copy.reservedForOther) throw conflict('Cet exemplaire est réservé pour un autre client.');
+        // Prêt antidaté : sa période (de loanDate à aujourd'hui) recouvrirait
+        // un prêt déjà rendu. Le même jour reste permis (rendu puis reprêté).
+        // Comparaison de textes AAAA-MM-JJ : l'ordre alphabétique est celui des dates.
+        if (copy.lastReturn && loanDate < copy.lastReturn) {
+          throw conflict(`Cet exemplaire a été rendu le ${copy.lastReturn} : la date d'emprunt ne peut pas être antérieure.`);
+        }
       } else {
-        chosenCopyId = await lockFirstAvailableCopy(db, { isbn, clientId });
+        chosenCopyId = await lockFirstAvailableCopy(db, { isbn, clientId, loanDate });
         if (!chosenCopyId) throw conflict(NO_COPY);
       }
       const loanId = await insertLoan(db, { clientId, loanDate, copyId: chosenCopyId });
@@ -107,8 +113,9 @@ export async function createLoan({ isbn, clientId, loanDate, copyId }) {
     });
     return toLine(line);
   } catch (error) {
-    // Deux prêts simultanés du même exemplaire (index unique) ou livre retiré
-    // entre-temps (trigger concerne_verifier) : refus propre, pas de 500.
+    // Deux prêts simultanés du même exemplaire (index unique), livre retiré
+    // entre-temps (trigger concerne_verifier) ou période recouvrant un prêt
+    // enregistré entre-temps (migration 010) : refus propre, pas de 500.
     if (isPgError(error, PG_UNIQUE_VIOLATION)) throw conflict('Cet exemplaire est déjà emprunté.');
     if (isPgError(error, PG_CHECK_VIOLATION)) throw conflict('Cet emprunt est impossible pour ce livre.');
     throw error;

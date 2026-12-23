@@ -105,6 +105,7 @@ Session     = (Sid VARCHAR, Sess JSON, Expire TIMESTAMPTZ);
 ## Règles d'intégrité
 
 - `Concerne` : au plus un emprunt **en cours** (`Date_Retour IS NULL`) par exemplaire (index unique partiel sur `Id_Exemplaire`) ; `Date_Retour >= Emprunt.Date_Emprunt`.
+- `Concerne` (migration 010, demande du 2026-12-23) : les périodes d'emprunt d'un même exemplaire (de `Emprunt.Date_Emprunt` à `Date_Retour`, sans fin si en cours) ne se recouvrent pas ; un retour et un nouveau prêt le même jour sont permis. Déclencheurs `concerne_verifier_periode` (création, retour) et `emprunt_verifier_periode` (correction de la date d'emprunt), contrainte nommée `concerne_periodes_disjointes`.
 - `Exemplaire` : contrainte unique sur `(ISBN, Numero_Exemplaire)`.
 - `Livre.Retire` remplace la suppression physique ; un livre retiré n'a plus d'exemplaire disponible.
 - `Auteur.Style_Ecriture` (migration 005) : facultatif ; `NULL` = pas de description, jamais une chaîne vide ou faite d'espaces (contrainte `auteur_style_non_vide`). Écart au MLD validé, ajouté à la demande de l'humain le 2026-12-16.

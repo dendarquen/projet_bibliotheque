@@ -26,6 +26,10 @@ export async function findBookState(db, isbn) {
   return row;
 }
 
+// Dernier retour enregistré de l'exemplaire (texte AAAA-MM-JJ, NULL s'il n'a
+// jamais été rendu). Pourquoi : un nouveau prêt ne peut pas commencer avant,
+// sinon sa période recouvrirait un prêt clôturé (migration 010).
+const LAST_RETURN = `(SELECT max(c.date_retour)::text FROM concerne c WHERE c.id_exemplaire = x.id_exemplaire)`;
 const OPEN_LOAN = `EXISTS (SELECT 1 FROM concerne c WHERE c.id_exemplaire = x.id_exemplaire AND c.date_retour IS NULL)`;
 // Réservation EN COURS de l'exemplaire pour un AUTRE client que $2 (migration
 // 007) : la copie lui est promise, elle ne peut pas être prêtée à quelqu'un
@@ -45,29 +49,31 @@ export async function lockCopyOfBook(db, { copyId, isbn, clientId }) {
   );
   if (!row) return undefined;
   const { rows: [state] } = await db.query(
-    `SELECT ${OPEN_LOAN} AS on_loan, ${RESERVED_FOR_OTHER} AS reserved_for_other
+    `SELECT ${OPEN_LOAN} AS on_loan, ${RESERVED_FOR_OTHER} AS reserved_for_other, ${LAST_RETURN} AS last_return
        FROM exemplaire x WHERE id_exemplaire = $1`,
     [copyId, clientId],
   );
-  return { onLoan: state.on_loan, reservedForOther: state.reserved_for_other };
+  return { onLoan: state.on_loan, reservedForOther: state.reserved_for_other, lastReturn: state.last_return };
 }
 
 // Premier exemplaire disponible POUR CE CLIENT, verrouillé : d'abord celui
 // qui lui est réservé (liste de souhaits actée), sinon le plus petit numéro
-// libre ; jamais une copie réservée pour un autre client.
+// libre ; jamais une copie réservée pour un autre client, ni une copie rendue
+// APRÈS la date d'emprunt $3 (prêt antidaté qui recouvrirait un prêt clôturé).
 // Pourquoi SKIP LOCKED : deux prêts simultanés du même livre prennent chacun
 // une copie différente au lieu de se bloquer ou de viser la même.
-export async function lockFirstAvailableCopy(db, { isbn, clientId }) {
+export async function lockFirstAvailableCopy(db, { isbn, clientId, loanDate }) {
   const { rows: [row] } = await db.query(
     `SELECT x.id_exemplaire FROM exemplaire x
       WHERE x.isbn = $1 AND NOT ${OPEN_LOAN} AND NOT ${RESERVED_FOR_OTHER}
+        AND NOT EXISTS (SELECT 1 FROM concerne c WHERE c.id_exemplaire = x.id_exemplaire AND c.date_retour > $3)
       ORDER BY EXISTS (SELECT 1 FROM reservation r
                         WHERE r.id_exemplaire = x.id_exemplaire AND r.date_fin IS NULL
                           AND r.date_expiration > now() AND r.id_client = $2) DESC,
                x.numero_exemplaire
       LIMIT 1
       FOR UPDATE SKIP LOCKED`,
-    [isbn, clientId],
+    [isbn, clientId, loanDate],
   );
   return row?.id_exemplaire;
 }

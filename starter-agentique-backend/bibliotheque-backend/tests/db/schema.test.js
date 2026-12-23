@@ -47,7 +47,7 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
     assert.deepEqual(tempDatabase.applied, [
       '001_schema_initial.sql', '002_recherche_sans_accents.sql', '003_verrouillage_comptes.sql', '004_resume_livre.sql',
       '005_style_auteur.sql', '006_listes_souhaits.sql', '007_traitement_souhaits.sql',
-      '008_mot_de_passe_provisoire.sql', '009_double_authentification.sql',
+      '008_mot_de_passe_provisoire.sql', '009_double_authentification.sql', '010_periodes_emprunt_disjointes.sql',
     ]);
     ownerUrl = tempDatabase.ownerUrl;
 
@@ -181,7 +181,9 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
       await appDb.query('INSERT INTO concerne (id_emprunt, id_exemplaire) VALUES ($1, $2)', [first.id_emprunt, copyId]);
       assert.equal(await copyAvailable(), false);
 
-      const second = await createLoan();
+      // Pourquoi le 5 : le second prêt suit le retour du premier (même jour
+      // permis) ; daté du 1er, il recouvrirait ce retour (migration 010).
+      const second = await createLoan('2026-12-05');
       await rejectsWithCode(
         appDb.query('INSERT INTO concerne (id_emprunt, id_exemplaire) VALUES ($1, $2)', [second.id_emprunt, copyId]),
         UNIQUE_VIOLATION,
@@ -215,6 +217,32 @@ describe('Schéma PostgreSQL — migrations, contraintes et privilèges', { skip
       ]);
       await rejectsWithCode(
         appDb.query('UPDATE emprunt SET date_emprunt = $1 WHERE id_emprunt = $2', ['2026-12-12', loan.id_emprunt]),
+        CHECK_VIOLATION,
+      );
+    });
+
+    it("refuse une période d'emprunt qui englobe ou recouvre un prêt rendu (migration 010)", async () => {
+      // Historique de la copie à ce stade : [01/12 → 05/12], [05/12 → 06/12], [10/12 → 11/12].
+      const insertLine = (loan, returnDate = null) => appDb.query(
+        'INSERT INTO concerne (id_emprunt, id_exemplaire, date_retour) VALUES ($1, $2, $3)',
+        [loan.id_emprunt, copyId, returnDate],
+      );
+      // Prêt en cours antidaté qui englobe [10/12 → 11/12].
+      await rejectsWithCode(insertLine(await createLoan('2026-12-09')), CHECK_VIOLATION);
+      // Prêt clôturé qui englobe une période existante.
+      await rejectsWithCode(insertLine(await createLoan('2026-11-30'), '2026-12-07'), CHECK_VIOLATION);
+      // Chevauchement partiel.
+      await rejectsWithCode(insertLine(await createLoan('2026-12-07'), '2026-12-11'), CHECK_VIOLATION);
+      // Période libre entre deux prêts : acceptée (bornes du même jour comprises).
+      await insertLine(await createLoan('2026-12-06'), '2026-12-10');
+
+      // Corriger après coup la date d'emprunt pour recouvrir le prêt précédent : refusé.
+      const { rows: [last] } = await appDb.query(
+        "SELECT c.id_emprunt FROM concerne c JOIN emprunt e USING (id_emprunt) WHERE c.id_exemplaire = $1 AND e.date_emprunt = '2026-12-06'",
+        [copyId],
+      );
+      await rejectsWithCode(
+        appDb.query('UPDATE emprunt SET date_emprunt = $1 WHERE id_emprunt = $2', ['2026-12-04', last.id_emprunt]),
         CHECK_VIOLATION,
       );
     });

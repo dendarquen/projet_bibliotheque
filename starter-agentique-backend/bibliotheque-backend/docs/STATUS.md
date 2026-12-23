@@ -1,6 +1,6 @@
 # État du projet — Backend
 
-Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 9.1, 7.2, 9.2, 14.1, 3.2/8.1, 4.1, 11.3)
+Dernière mise à jour : 2026-12-23 (périodes d'emprunt d'un exemplaire sans chevauchement, migration 010)
 
 ## En cours
 
@@ -14,7 +14,7 @@ Dernière mise à jour : 2026-12-21 (corrections de l'audit OWASP : 7.4, 9.1, 7.
 
 ## À faire
 
-- [ ] **Appliquer les migrations 006 à 009** sur la base locale : `npm run db:migrate` (puis, si souhaité, `npm run db:seed` pour les listes fictives de Bruno et Emma) — non lancé par l'agent. Après 009, le bibliothécaire devra activer la double authentification à sa prochaine connexion.
+- [ ] **Appliquer les migrations 006 à 010** sur la base locale : `npm run db:migrate` (puis, si souhaité, `npm run db:seed` pour les listes fictives de Bruno et Emma) — non lancé par l'agent. Après 009, le bibliothécaire devra activer la double authentification à sa prochaine connexion.
 - [ ] Adapter le test de bout en bout `e2e/parcours.spec.js` (frontend) : la connexion du bibliothécaire demande désormais un code TOTP
 - [ ] Au déploiement : configurer chez l'hébergeur la règle « prévenir dès qu'une ligne du journal contient `"event":"alert"` » (`LIVRAISON.md`, section 7 bis)
 - [ ] Registre des traitements (`docs/registre-traitements.md`) : compléter le responsable de traitement et les bases légales (ADR-006) ; conserver la preuve d'acceptation du DPA d'OpenAI ; désactiver MCP et File search dans l'organisation OpenAI
@@ -53,6 +53,18 @@ Décisions de l'humain (2026-12-21) : réinitialisation **au guichet** (pas d'e-
 Vérifié : `npm test` → **289 tests réussis, 0 échec** (bases jetables) ; dont `passwordChange.test.js` (9), `auditLog.test.js` (5), `mfa.test.js` (12 : activation imposée, refusée sans session / à un client / avec paramètres / sans `Origin`, clé chiffrée en base, codes en HMAC, session en attente sans droits, code faux, rejeu, code de secours réutilisé, délai dépassé, verrouillage même en se reconnectant entre deux essais, MFA exigée par défaut, `mfa:reset`, journal sans clé ni codes), `totp.test.js` (6, valeurs officielles RFC 4226 et 6238).
 
 Non vérifié : migrations 008 et 009 sur la base locale du `.env` (laissées à l'humain) ; commande `npm run mfa:reset` lancée en vrai (seule sa fonction a été testée, sur base jetable) ; activation avec une vraie application d'authentification sur téléphone.
+
+## Périodes d'emprunt sans chevauchement (2026-12-23)
+
+Constat : seul un second prêt **en cours** était refusé ; un prêt antidaté (date d'emprunt passée) pouvait englober ou recouvrir un prêt déjà rendu du même exemplaire.
+
+- **Base** — migration `010_periodes_emprunt_disjointes.sql` : fonction `concerne_periode_chevauche` (verrou consultatif par exemplaire pour sérialiser deux écritures simultanées) ; déclencheurs `concerne_verifier_periode` (création, retour) et `emprunt_verifier_periode` (correction de la date d'emprunt) ; erreur `check_violation`, contrainte `concerne_periodes_disjointes`. Deux prêts en cours restent tranchés par l'index unique (erreur inchangée).
+- **Service** — `createLoan` : avec `copyId`, `loanDate` antérieure au dernier retour de la copie → 409 avec la date du retour ; sans `copyId`, `lockFirstAvailableCopy` écarte ces copies. Le jour même du retour est permis.
+- **Docs** — `api-contract.md` (POST `/api/loans`), `data-model.md`, `PROJECT.md` (critère F5).
+
+Vérifié : `npm test` → **314 tests réussis, 0 échec** (bases jetables) ; nouveaux cas : `schema.test.js` (période englobante en cours ou clôturée, chevauchement partiel, période libre entre deux prêts acceptée, correction de date d'emprunt refusée), `clientsLoans.test.js` (409 englobant / partiel, choix automatique d'une autre copie, même jour accepté, copie rendue aujourd'hui non reprêtable hier).
+
+Non vérifié : migration 010 sur la base locale du `.env` (laissée à l'humain) ; contrôle de la base existante (aucune donnée du seed ne se recouvre, mais une base réelle ayant déjà des périodes qui se recouvrent n'est pas corrigée : le déclencheur ne bloquerait que leur modification) ; concurrence entre deux écritures simultanées non testée spécifiquement (verrou consultatif).
 
 ## Numérotation du modèle de menaces (2026-12-22)
 

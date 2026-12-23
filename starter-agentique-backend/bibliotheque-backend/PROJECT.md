@@ -73,6 +73,7 @@ Critères d'acceptation :
 - [ ] Un exemplaire déjà emprunté et non rendu ne peut pas être emprunté à nouveau (409).
 - [ ] Un emprunt sélectionne un exemplaire disponible du livre demandé ; s'il n'en reste aucun, la demande renvoie 409.
 - [ ] La date de retour portée par `Concerne` ne peut pas être antérieure à la date d'emprunt (400).
+- [ ] Un exemplaire emprunté sur une période ne peut pas être emprunté sur une période qui englobe ou recouvre la précédente (prêt antidaté avant le dernier retour → 409 ; le jour même du retour est permis).
 - [ ] `GET /api/me/loans` ne renvoie que les emprunts du client connecté ; demander l'emprunt d'un autre client renvoie 404 (pas d'information sur son existence).
 
 ### F6 — Recommandations d'emprunts par IA

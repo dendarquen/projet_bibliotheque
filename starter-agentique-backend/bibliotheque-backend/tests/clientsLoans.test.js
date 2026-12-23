@@ -251,6 +251,28 @@ describe('Clients et emprunts', { skip }, () => {
       assert.equal(copies.find((copy) => copy.id === loan.copyId).available, true);
     });
 
+    it("refuse un prêt antidaté dont la période englobe ou recouvre un prêt rendu (409)", async () => {
+      // Livre 7 : copie 1 prêtée de J-30 à J-20 (seed), copie 2 jamais prêtée.
+      const [copy1, copy2] = (await librarian().get(`/api/books/${isbnFor(7)}/copies`)).body.items;
+      const body = { isbn: isbnFor(7), clientId: aliceId, copyId: copy1.id };
+      const englobing = await librarian().post('/api/loans', { ...body, loanDate: isoDay(-35) });
+      assert.equal(englobing.status, 409, 'période englobant [J-30, J-20]');
+      assert.equal((await librarian().post('/api/loans', { ...body, loanDate: isoDay(-25) })).status, 409, 'chevauchement partiel');
+
+      // Sans copie désignée, la copie 1 est écartée : la copie 2 est prise.
+      const auto = await librarian().post('/api/loans', { isbn: isbnFor(7), clientId: aliceId, loanDate: isoDay(-25) });
+      assert.equal(auto.status, 201);
+      assert.equal(auto.body.copyId, copy2.id);
+
+      // Le jour même du retour : permis (rendu puis reprêté).
+      const sameDay = await librarian().post('/api/loans', { ...body, loanDate: isoDay(-20) });
+      assert.equal(sameDay.status, 201);
+
+      // Livre 1, copie 2 rendue aujourd'hui (test précédent) : un prêt daté d'hier est refusé.
+      const yesterday = await librarian().post('/api/loans', { isbn: isbnFor(1), clientId: aliceId, loanDate: isoDay(-1), copyId: loan.copyId });
+      assert.equal(yesterday.status, 409);
+    });
+
     it('filtre les emprunts par statut et par client', async () => {
       const open = await librarian().get('/api/loans?status=open&pageSize=100');
       assert.ok(open.body.items.length > 0 && open.body.items.every((line) => line.returnDate === null));
